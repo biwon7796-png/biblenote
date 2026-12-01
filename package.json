@@ -1,0 +1,30 @@
+{
+  "name": "bible-study-notes",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "data:krv": "node scripts/krv/build.mjs",
+    "prebuild": "node scripts/krv/build.mjs",
+    "build": "tsc -b && vite build",
+    "preview": "vite preview --host 0.0.0.0 --port 4173",
+    "typecheck": "tsc -b",
+    "test:e2e": "node tests/e2e.cjs",
+    "import-bible": "node scripts/import-bible.mjs"
+  },
+  "dependencies": {
+    "@fontsource/noto-serif-kr": "^5.3.1",
+    "idb": "^8.0.4",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "^18.3.32",
+    "@types/react-dom": "^18.3.7",
+    "@vitejs/plugin-react": "^4.7.0",
+    "typescript": "5.7",
+    "vite": "^6.4.6",
+    "vite-plugin-pwa": "1.0"
+  }
+}

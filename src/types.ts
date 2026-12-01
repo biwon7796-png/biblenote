@@ -1,0 +1,96 @@
+/** 성경 본문(읽기 전용 정적 데이터) */
+export interface TranslationIndex {
+  id: string;
+  name: string;
+  /** 정식 이름 (예: 성경전서 개역한글판) */
+  fullName?: string;
+  /** 화면·인쇄에 표시할 출처 (예: 성경전서 개역한글판 © 대한성서공회 1961) */
+  copyright?: string;
+  rights?: string;
+  notice: string;
+  /** 'book' = 권별 파일(<BOOK>.json), 'chapter'(기본) = 장별 파일(<BOOK>-<ch>.json) */
+  layout?: 'book' | 'chapter';
+  verification?: {
+    books: number;
+    chapters: number;
+    verses: number;
+    psalmSuperscriptions?: number;
+    proofreadingPending?: number;
+    status: string;
+  };
+  books: { id: string; name: string; short: string; testament: 'OT' | 'NT'; chapters: number[] }[];
+}
+export interface ChapterText {
+  book: string;
+  chapter: number;
+  superscription?: string;
+  verses: { v: number; t: string }[];
+}
+export interface BookText {
+  book: string;
+  chapters: Omit<ChapterText, 'book'>[];
+}
+export interface ChapterRef {
+  translationId: string;
+  book: string;
+  chapter: number;
+}
+
+/** 사용자 데이터(IndexedDB) — 본문 데이터와 완전히 분리 */
+interface Record_ extends ChapterRef {
+  id: string;
+  /** `${translationId}:${book}:${chapter}` — 장 단위 조회용 인덱스 */
+  chapterKey: string;
+  createdAt: string;
+  updatedAt: string;
+}
+export interface Underline extends Record_ {
+  verse: number;
+  /** 절 본문 안의 문자 위치 [start, end) */
+  start: number;
+  end: number;
+  /** 밑줄 그은 원문 — 본문 교체 시 위치 검증용 */
+  quote: string;
+  color: string;
+}
+export interface VerseNote extends Record_ {
+  verse: number;
+  underlineId: string | null;
+  text: string;
+  color: string;
+  order: number;
+}
+export interface StudyNote extends Record_ {
+  title: string;
+  body: string;
+  order: number;
+}
+
+export interface Settings {
+  fontSize: number;
+  lineHeight: number;
+  underlineColor: string;
+  noteColor: string;
+  showStudyPanel: boolean;
+  collapsedVerses: string[];
+  last: (ChapterRef & { scrollY: number }) | null;
+}
+
+export const PENS = [
+  { hex: '#B83232', name: '빨강' },
+  { hex: '#305EA8', name: '파랑' },
+  { hex: '#34734D', name: '초록' },
+  { hex: '#333333', name: '검정' },
+] as const;
+
+export const DEFAULT_SETTINGS: Settings = {
+  fontSize: 21,
+  lineHeight: 1.9,
+  underlineColor: PENS[0].hex,
+  noteColor: PENS[0].hex,
+  showStudyPanel: true,
+  collapsedVerses: [],
+  last: null,
+};
+
+export const chapterKey = (r: ChapterRef) => `${r.translationId}:${r.book}:${r.chapter}`;

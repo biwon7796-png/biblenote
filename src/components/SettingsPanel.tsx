@@ -1,0 +1,139 @@
+import { useEffect, useRef, useState } from 'react';
+import type { Settings, TranslationIndex } from '../types';
+import { downloadBackup, restoreBackup } from '../data/backup';
+import { getAll } from '../data/db';
+import { IconClose } from './Icons';
+
+interface Props {
+  settings: Settings;
+  update: (p: Partial<Settings>) => void;
+  index: TranslationIndex | null;
+  persisted: boolean;
+  onClose: () => void;
+  onRestored: () => void;
+  toast: (msg: string) => void;
+}
+
+export function SettingsPanel({ settings, update, index, persisted, onClose, onRestored, toast }: Props) {
+  const file = useRef<HTMLInputElement>(null);
+  const [counts, setCounts] = useState<{ u: number; n: number; s: number } | null>(null);
+  const refreshCounts = () =>
+    void getAll().then((d) => setCounts({ u: d.underlines.length, n: d.notes.length, s: d.studyNotes.length }));
+  useEffect(() => {
+    refreshCounts();
+    const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    document.addEventListener('keydown', k);
+    return () => document.removeEventListener('keydown', k);
+  }, [onClose]);
+
+  return (
+    <div className="modal-backdrop light" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="sheet" role="dialog" aria-modal="true" aria-label="설정">
+        <div className="sheet-head">
+          <h2>설정</h2>
+          <button type="button" className="icon-btn" aria-label="닫기" onClick={onClose}>
+            <IconClose />
+          </button>
+        </div>
+
+        <section className="sheet-sec">
+          <h3>읽기</h3>
+          <label className="slider">
+            <span>본문 크기</span>
+            <input type="range" min={16} max={28} step={1} value={settings.fontSize} onChange={(e) => update({ fontSize: +e.target.value })} />
+            <output>{settings.fontSize}px</output>
+          </label>
+          <label className="slider">
+            <span>줄 간격</span>
+            <input type="range" min={1.5} max={2.4} step={0.05} value={settings.lineHeight} onChange={(e) => update({ lineHeight: +e.target.value })} />
+            <output>{settings.lineHeight.toFixed(2)}</output>
+          </label>
+          <p className="sheet-note">필기 글씨는 본문보다 한 단계 반 작게 ({Math.round(settings.fontSize * (15 / 21))}px) 맞춰집니다.</p>
+          {settings.collapsedVerses.length > 0 && (
+            <button type="button" className="link-btn" onClick={() => update({ collapsedVerses: [] })}>
+              접어 둔 필기 모두 펼치기
+            </button>
+          )}
+        </section>
+
+        <section className="sheet-sec">
+          <h3>백업과 복원</h3>
+          {counts && (
+            <p className="sheet-note">
+              저장된 자료 — 밑줄 {counts.u} · 필기 {counts.n} · 연구 노트 {counts.s}
+              <br />
+              {persisted ? '이 기기에 영구 저장 중입니다.' : '브라우저 저장소에 보관 중입니다. 정기적으로 백업해 두세요.'}
+            </p>
+          )}
+          <div className="btn-row">
+            <button
+              type="button"
+              className="btn"
+              onClick={async () => {
+                const c = await downloadBackup();
+                toast(`백업 파일을 저장했습니다 (필기 ${c.notes}개, 밑줄 ${c.underlines}개)`);
+              }}
+            >
+              JSON 백업 내려받기
+            </button>
+            <button type="button" className="btn" onClick={() => file.current?.click()}>
+              백업에서 복원
+            </button>
+            <input
+              ref={file}
+              type="file"
+              accept="application/json,.json"
+              hidden
+              data-testid="restore-input"
+              onChange={async (e) => {
+                const f = e.target.files?.[0];
+                e.target.value = '';
+                if (!f) return;
+                try {
+                  const r = await restoreBackup(f);
+                  toast(`복원했습니다 — 새로 ${r.added}개, 갱신 ${r.updated}개, 유지 ${r.kept}개`);
+                  refreshCounts();
+                  onRestored();
+                } catch (err) {
+                  toast((err as Error).message);
+                }
+              }}
+            />
+          </div>
+          <p className="sheet-note">복원은 기존 자료를 지우지 않고 합칩니다. 같은 노트는 더 최근에 고친 쪽이 남습니다.</p>
+        </section>
+
+        <section className="sheet-sec">
+          <h3>본문</h3>
+          <p className="sheet-note">
+            <b>{index?.fullName ?? index?.name}</b>
+            <br />
+            {index?.copyright}
+            {index?.rights && (
+              <>
+                <br />
+                <span className="sheet-muted">{index.rights}</span>
+              </>
+            )}
+          </p>
+          {index?.verification && (
+            <p className="sheet-note sheet-muted">
+              {index.verification.books}권 · {index.verification.chapters.toLocaleString()}장 · {index.verification.verses.toLocaleString()}절 ·{' '}
+              {index.verification.status}
+              {!!index.verification.proofreadingPending && ` (대조할 구절 ${index.verification.proofreadingPending}개)`}
+            </p>
+          )}
+        </section>
+
+        <section className="sheet-sec">
+          <h3>정보</h3>
+          <p className="sheet-note">
+            나의 성경 v{__APP_VERSION__} · 서버 없이 이 기기에서만 동작합니다.
+            <br />
+            글꼴: Noto Serif KR (SIL Open Font License 1.1)
+          </p>
+        </section>
+      </div>
+    </div>
+  );
+}

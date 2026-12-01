@@ -1,0 +1,115 @@
+# 나의 성경 — 개인 성경 연구·묵상 노트 (V0.1 시제품)
+
+> 읽을수록 나만의 성경책이 완성된다.
+
+성경을 한 장씩 읽으며 컬러 펜으로 밑줄을 긋고, 구절 바로 아래에 작은 글씨로 필기하고,
+장마다 연구 노트를 쌓아 가는 독립형 웹앱입니다. 서버·로그인·유료 API 없이 이 기기 안에서만 동작합니다.
+JudeBible / Jude Lee OS 와 코드·데이터·저장소를 전혀 공유하지 않는 별도 프로젝트입니다.
+
+## 실행
+
+```bash
+npm install
+npm run build
+npm run preview        # http://localhost:4173
+# 개발 중에는: npm run dev
+```
+
+설치형 앱(PWA): 크롬/엣지 주소창의 설치 아이콘, iPhone·iPad 는 Safari 공유 → ‘홈 화면에 추가’.
+한 번 열면 본문·글꼴·앱 전체가 저장되어 오프라인에서도 열립니다.
+
+## 사용법
+
+| 하고 싶은 일 | 방법 |
+|---|---|
+| 밑줄 | 본문을 끌어(모바일은 길게 눌러) 선택 → **밑줄** |
+| 밑줄 + 필기 | 선택 → **밑줄 + 필기** → 구절 아래에 바로 입력 |
+| 밑줄 없이 필기 | 선택 → **필기만**, 또는 절 번호를 눌러 **필기 쓰기** |
+| 절 전체 밑줄 | 절 번호 → **절 전체 밑줄** |
+| 밑줄 색 변경·삭제 | 밑줄을 누름 → 색 / **밑줄 지우기** (연결된 필기는 남음) |
+| 필기 색 변경·삭제 | 필기를 누름 → 색 / **지우기** (내용을 모두 지우면 자동 삭제) |
+| 들여쓰기 | 필기·연구 노트에서 `Tab` / `Shift+Tab` |
+| 펜 고르기 | 상단 **가** 버튼 — 밑줄 색과 글씨 색을 따로 선택 (기본 빨강) |
+| 연구 노트 | 상단 문서 아이콘. 넓은 화면은 오른쪽 패널, 모바일은 덮개 화면 |
+| 출력·PDF | 상단 프린터 → 범위(전체/절 범위)·A4/A5·필기/연구 노트 포함 선택 → **인쇄 · PDF 저장** |
+| 글자 크기·줄 간격, 백업·복원 | 상단 설정 |
+| 장 이동 | 상단 ‹ ›, 키보드 ← →, 제목을 누르면 현재 권의 장 목록 → ‘다른 권’ 으로 66권 |
+
+## 구조
+
+```
+public/bible/<번역본ID>/      성경 본문 (읽기 전용 정적 JSON, 오프라인 캐시)
+  index.json                  번역본 정보(이름·출처·검증 상태)와 권·장 목차
+  GEN.json …                  권 본문 { book, chapters:[{ chapter, superscription?, verses:[{v,t}] }] }
+data-src/krv/                 개역한글 원본·출처 기록
+scripts/krv/                  개역한글 생성·검사·대조 도구
+scripts/import-bible.mjs      다른 번역본용 TSV → 본문 JSON 변환기
+src/data/migrations.ts        번역본 ID 이전 등 앱 수준 데이터 이전
+scripts/books.mjs             66권 ID·한글 이름
+src/data/db.ts                IndexedDB 스키마·마이그레이션 (사용자 데이터)
+src/data/backup.ts            JSON 백업·복원·백업 형식 마이그레이션
+src/data/useChapterNotes.ts   장 단위 필기 상태 + 자동 저장
+src/components/               화면 (본문, 연구 노트, 출력, 설정 …)
+src/styles/app.css            화면 조판
+src/styles/print.css          인쇄 조판 (미리보기와 공용)
+tests/e2e.cjs                 Playwright 실제 브라우저 검증 + 스크린샷
+```
+
+### 데이터
+
+본문과 사용자 데이터는 완전히 분리되어 있습니다. 본문은 정적 파일, 필기는 IndexedDB `bible-study-notes` 에 저장됩니다.
+
+| 저장소 | 주요 필드 |
+|---|---|
+| `underlines` | id, translationId, book, chapter, verse, **start, end**(절 안 문자 위치), quote(그은 원문), color, createdAt, updatedAt |
+| `notes` | id, translationId, book, chapter, verse, underlineId(없으면 null), text, color, order, createdAt, updatedAt |
+| `studyNotes` | id, translationId, book, chapter, title, body, order, createdAt, updatedAt |
+| `meta` | 설정(글자 크기, 줄 간격, 펜, 마지막 위치·스크롤 등) |
+
+- **스키마 버전**: `DB_VERSION`(IndexedDB 구조)과 `DATA_SCHEMA_VERSION`(레코드·백업 형식). 기존 단계는 고치지 않고 새 단계만 덧붙이므로, 업데이트해도 필기가 사라지지 않습니다.
+- 브라우저에 **영구 저장(persist)** 을 요청해, 저장 공간이 부족해도 자료가 자동으로 지워지지 않게 합니다.
+- **백업**: 설정 → JSON 백업 내려받기. **복원**은 기존 자료를 지우지 않고 합칩니다. 같은 항목은 수정일이 최근인 쪽이 남습니다.
+
+## 성경 본문 — 개역한글
+
+**성경전서 개역한글판 © 대한성서공회 1961** — 66권 1,189장 31,103절 전체. 저작재산권 보호기간이 만료된 판본입니다
+([대한성서공회 저작권 안내](https://www.bskorea.or.kr/bbs/board.php?bo_table=copyright_faq&wr_id=5)). 앱 화면, 권 선택, 인쇄물에 출처를 표시합니다.
+
+| 파일 | 역할 |
+|---|---|
+| `data-src/krv/ko_krv.json` | 기준 본문 원본 (받은 그대로, 수정 금지, sha256 고정) |
+| `data-src/krv/SOURCE.md` | 출처·받은 날·해시·배포 조건·기준 본문 선정 이유 |
+| `data-src/krv/psalm-superscriptions.json` | 시편 표제 116편 (기준 본문에 없어 대조본 일치분을 따로 보관) |
+| `scripts/krv/build.mjs` | 앱 데이터 생성 + 완전성 검사 (`npm run build` 전에 자동 실행, 실패하면 빌드 중단) |
+| `scripts/krv/compare-witnesses.mjs` | 독립 대조본과 비교 → 원문 대조 목록 |
+| `docs/krv/INTEGRITY.md` | 완전성 검사 결과 (66권·1,189장·권별 장 수·빈 절·판본 표지 …) |
+| `docs/krv/WITNESS-COMPARISON.md` | 대조 결과 요약 |
+| `docs/krv/proofreading-list.tsv` | **공인 본문과 사람이 대조할 구절 576개** (스프레드시트로 열림) |
+
+원칙: 본문 글자·맞춤법·문장부호를 고치지 않는다(1961 맞춤법 ‘…할찌니’, ‘세째’ 그대로). 정규화는 유니코드 NFC·공백 정리뿐이다.
+대조에서 의심 구절이 나와도 자동으로 고치지 않고 목록으로 남긴다.
+
+## 다른 번역본 추가 (예: 이용 허락을 받은 개역개정)
+
+번역본마다 `public/bible/<ID>/` 폴더 하나이고, 사용자 필기는 `translationId` 로만 본문을 가리키므로 서로 섞이지 않습니다.
+
+1. 허락받은 데이터를 TSV(`책ID<TAB>장<TAB>절<TAB>본문`, 표제는 절 `0`)로 맞춥니다. 책ID는 `scripts/books.mjs`.
+2. `node scripts/import-bible.mjs --src rnksv.tsv --id rnksv --name "개역개정" --full-name "성경전서 개역개정판" --copyright "성경전서 개역개정판 © 대한성서공회 1998"`
+   (권별 장 수·절 번호 연속성을 검사해 경고합니다)
+3. `src/data/bible.ts` 의 `TRANSLATIONS` 에 `'rnksv'` 를 추가합니다. 기본 번역본을 바꾸려면 `DEFAULT_TRANSLATION`.
+
+개역한글로 쓴 필기는 그대로 남고, 개역개정 장에는 개역개정용 필기가 따로 쌓입니다.
+밑줄에는 그은 원문(`quote`)이 저장되어 있어 번역본 사이 필기 이전 도구를 만들 수 있습니다
+(시제품 샘플 본문 → 개역한글 이전이 `src/data/migrations.ts` 에 그 방식으로 구현되어 있습니다).
+
+## 검증
+
+```bash
+npm run build && npm run preview   # 다른 창
+npm run test:e2e                   # docs/screenshots/ 에 스크린샷·PDF·결과 저장
+```
+
+## 라이선스
+
+- 글꼴: Noto Serif KR — SIL Open Font License 1.1 (`@fontsource/noto-serif-kr`, 앱에 포함되어 오프라인 사용 가능)
+- 성경 본문: 성경전서 개역한글판 © 대한성서공회 1961 (저작재산권 보호기간 만료). 출처 기록은 `data-src/krv/SOURCE.md`.

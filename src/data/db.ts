@@ -1,0 +1,115 @@
+import { openDB, type DBSchema, type IDBPDatabase, type IDBPTransaction, type StoreNames } from 'idb';
+import { DEFAULT_SETTINGS, type Settings, type StudyNote, type Underline, type VerseNote } from '../types';
+
+/**
+ * IndexedDB 스키마.
+ * - DB_VERSION: IndexedDB 구조(스토어·인덱스) 버전. 바꿀 때는 MIGRATIONS 에 단계를 추가한다.
+ * - DATA_SCHEMA_VERSION: 레코드/백업 파일 형식 버전 (backup.ts 의 마이그레이션과 짝).
+ * 기존 단계는 절대 수정하지 않고, 새 단계만 덧붙인다 → 업데이트해도 필기가 보존된다.
+ */
+export const DB_NAME = 'bible-study-notes';
+export const DB_VERSION = 1;
+export const DATA_SCHEMA_VERSION = 1;
+
+interface NotesDB extends DBSchema {
+  underlines: { key: string; value: Underline; indexes: { chapterKey: string } };
+  notes: { key: string; value: VerseNote; indexes: { chapterKey: string } };
+  studyNotes: { key: string; value: StudyNote; indexes: { chapterKey: string } };
+  meta: { key: string; value: { key: string; value: unknown } };
+}
+type Tx = IDBPTransaction<NotesDB, StoreNames<NotesDB>[], 'versionchange'>;
+export type RecordStore = 'underlines' | 'notes' | 'studyNotes';
+
+const MIGRATIONS: Record<number, (db: IDBPDatabase<NotesDB>, tx: Tx) => void> = {
+  1: (db) => {
+    for (const name of ['underlines', 'notes', 'studyNotes'] as const) {
+      db.createObjectStore(name, { keyPath: 'id' }).createIndex('chapterKey', 'chapterKey');
+    }
+    db.createObjectStore('meta', { keyPath: 'key' });
+  },
+  // 2: (db, tx) => { ... 다음 버전에서 추가 ... },
+};
+
+let dbPromise: Promise<IDBPDatabase<NotesDB>> | null = null;
+export function getDB() {
+  dbPromise ??= openDB<NotesDB>(DB_NAME, DB_VERSION, {
+    upgrade(db, oldVersion, newVersion, tx) {
+      for (let v = oldVersion + 1; v <= (newVersion ?? DB_VERSION); v++) MIGRATIONS[v]?.(db, tx);
+    },
+    blocking() {
+      // 새 버전의 앱(다른 탭)이 업그레이드하려 하면 연결을 닫아 막지 않는다
+      void dbPromise?.then((db) => db.close());
+      dbPromise = null;
+    },
+  });
+  return dbPromise;
+}
+
+export async function loadChapterRecords(key: string) {
+  const db = await getDB();
+  const [underlines, notes, studyNotes] = await Promise.all([
+    db.getAllFromIndex('underlines', 'chapterKey', key),
+    db.getAllFromIndex('notes', 'chapterKey', key),
+    db.getAllFromIndex('studyNotes', 'chapterKey', key),
+  ]);
+  return { underlines, notes, studyNotes };
+}
+
+export async function putRecord(store: 'underlines', v: Underline): Promise<void>;
+export async function putRecord(store: 'notes', v: VerseNote): Promise<void>;
+export async function putRecord(store: 'studyNotes', v: StudyNote): Promise<void>;
+export async function putRecord(store: RecordStore, v: Underline | VerseNote | StudyNote) {
+  await (await getDB()).put(store, v as never);
+}
+export async function deleteRecord(store: RecordStore, id: string) {
+  await (await getDB()).delete(store, id);
+}
+
+export async function loadSettings(): Promise<Settings> {
+  const row = await (await getDB()).get('meta', 'settings');
+  return { ...DEFAULT_SETTINGS, ...((row?.value as Partial<Settings>) ?? {}) };
+}
+export async function saveSettings(s: Settings) {
+  await (await getDB()).put('meta', { key: 'settings', value: s });
+}
+
+export async function getAll() {
+  const db = await getDB();
+  return {
+    underlines: await db.getAll('underlines'),
+    notes: await db.getAll('notes'),
+    studyNotes: await db.getAll('studyNotes'),
+  };
+}
+
+/** 병합 복원: 같은 ID 는 수정일이 더 최근인 쪽을 남긴다. 기존 자료를 지우지 않는다. */
+export async function mergeAll(data: Awaited<ReturnType<typeof getAll>>) {
+  const db = await getDB();
+  const tx = db.transaction(['underlines', 'notes', 'studyNotes'], 'readwrite');
+  const result = { added: 0, updated: 0, kept: 0 };
+  for (const store of ['underlines', 'notes', 'studyNotes'] as const) {
+    const s = tx.objectStore(store);
+    for (const rec of data[store]) {
+      const cur = await s.get(rec.id);
+      if (!cur) result.added++;
+      else if (cur.updatedAt < rec.updatedAt) result.updated++;
+      else {
+        result.kept++;
+        continue;
+      }
+      await s.put(rec as never);
+    }
+  }
+  await tx.done;
+  return result;
+}
+
+/** 브라우저가 저장 공간 부족 시 데이터를 임의로 지우지 않도록 영구 저장 요청 */
+export async function requestPersistence() {
+  try {
+    if (navigator.storage?.persisted && !(await navigator.storage.persisted())) await navigator.storage.persist();
+    return (await navigator.storage?.persisted?.()) ?? false;
+  } catch {
+    return false;
+  }
+}
