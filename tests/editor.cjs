@@ -450,7 +450,7 @@ const contrast = (page, fgSel, bgSel) =>
   let savedHtml = '';
   await page.click('.chapter', { position: { x: 5, y: 5 } });
   await page.waitForTimeout(150);
-  await page.evaluate(() => document.querySelector('.study').scrollTo(0, 0));
+  await page.evaluate(() => document.querySelector('.study-scroll').scrollTo(0, 0));
   await shot(page, '15-pc-연구노트-편집기.png');
   await check('자동 저장 · 새로고침 후 서식 유지', async () => {
     await page.waitForTimeout(600);
@@ -467,6 +467,27 @@ const contrast = (page, fgSel, bgSel) =>
     }
     assert(rec.body.includes(HEB) && rec.body.includes(GRK) && rec.body.includes(MIX), '일반 텍스트 본문에 원어 손실');
     return `서식 ${rec.rich.length.toLocaleString()}자 HTML · 13가지 서식 모두 유지`;
+  });
+
+  await check('서식 도구 모음 상단 고정 (노트만 스크롤, 도구 모음 아래로 글자가 지나가지 않음)', async () => {
+    const r = await page.evaluate(async () => {
+      const tb = document.querySelector('.rt-toolbar');
+      const sc = document.querySelector('.study-scroll');
+      const before = tb.getBoundingClientRect().top;
+      sc.scrollTo(0, sc.scrollHeight);
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      const after = tb.getBoundingClientRect().top;
+      const tbBottom = tb.getBoundingClientRect().bottom;
+      const scTop = sc.getBoundingClientRect().top;
+      // 스크롤 영역은 도구 모음 아래에서 시작하고 넘치는 글자는 잘린다 → 도구 모음과 겹쳐 보이는 글자 없음
+      const clip = getComputedStyle(sc).overflowY;
+      sc.scrollTo(0, 0);
+      return { before, after, scrolled: sc.scrollHeight > sc.clientHeight, gap: Math.round(scTop - tbBottom), clip };
+    });
+    assert(r.scrolled, '스크롤할 만큼 내용이 없음');
+    assert(r.before === r.after, `도구 모음이 움직임 ${r.before} → ${r.after}`);
+    assert(r.gap >= 0 && r.clip === 'auto', JSON.stringify(r));
+    return `노트를 끝까지 내려도 도구 모음 위치 그대로 (y=${Math.round(r.after)}), 노트 영역은 도구 모음 ${r.gap}px 아래부터`;
   });
 
   await check('편집 후에도 예전 노트 글자는 그대로 (일반 텍스트 본문 일치)', async () => {
@@ -654,7 +675,7 @@ const contrast = (page, fgSel, bgSel) =>
       const r = await mp.evaluate(() => {
         const t = document.querySelector('.rt-toolbar').getBoundingClientRect();
         const rows = [...document.querySelectorAll('.rt-row')].map((row) => [...row.querySelectorAll('.rt-btn, .rt-select')].map((c) => Math.round(c.getBoundingClientRect().top)));
-        const study = document.querySelector('.study');
+        const study = document.querySelector('.study-scroll');
         return {
           page: document.documentElement.scrollWidth - innerWidth,
           panel: study.scrollWidth - study.clientWidth,
@@ -666,6 +687,16 @@ const contrast = (page, fgSel, bgSel) =>
       });
       assert(r.page <= 0 && r.panel <= 0 && r.right, `넘침 ${JSON.stringify(r)}`);
       assert(r.rows.every((n) => n === 1), `줄바꿈 ${JSON.stringify(r.rows)}`);
+      const fixed = await mp.evaluate(async () => {
+        const tb = document.querySelector('.rt-toolbar'), sc = document.querySelector('.study-scroll');
+        const y = tb.getBoundingClientRect().top;
+        sc.scrollTo(0, sc.scrollHeight);
+        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+        const y2 = tb.getBoundingClientRect().top;
+        sc.scrollTo(0, 0);
+        return y === y2 && sc.getBoundingClientRect().top >= tb.getBoundingClientRect().bottom;
+      });
+      assert(fixed, '모바일 도구 모음이 고정되지 않음');
       await mp.tap(tb('더보기: 위·아래첨자, 들여쓰기, 정렬, 서식 지우기'));
       await mp.waitForSelector('.rt-pop');
       const popIn = await mp.evaluate(() => { const b = document.querySelector('.rt-pop').getBoundingClientRect(); return b.left >= 0 && b.right <= innerWidth; });
