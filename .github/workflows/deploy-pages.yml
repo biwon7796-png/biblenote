@@ -26,11 +26,15 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      # Pages 사이트가 "GitHub Actions" 소스로 활성화되어 있는지 검증한다 (꺼져 있으면 여기서 실패).
+      # enablement: true 는 GITHUB_TOKEN 으로는 동작하지 않으므로(관리자 권한 PAT 필요) 사용하지 않는다.
+      - id: pages
+        uses: actions/configure-pages@v5
       - run: npm ci
       # prebuild 단계에서 scripts/krv/build.mjs 가 66권·1,189장 완전성을 검사하고, 실패하면 배포하지 않는다
       - run: npm run build
         env:
-          BASE_PATH: /${{ github.event.repository.name }}/
+          BASE_PATH: ${{ steps.pages.outputs.base_path }}/
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
