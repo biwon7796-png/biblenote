@@ -35,47 +35,52 @@ export function StudyPanel(p: Props) {
   const release = useCallback((ed: Editor) => setActive((cur) => (cur === ed ? null : cur)), []);
   return (
     <aside className={`study ${p.overlay ? 'overlay' : ''}`} aria-label="연구 노트">
-      <div className="study-head">
-        <div>
-          <div className="study-kicker">연구 노트</div>
-          <div className="study-ref">{p.label}</div>
+      {/* 머리와 서식 도구 모음은 위에 고정, 노트만 아래에서 스크롤 */}
+      <div className={`study-top ${sorted.length > 0 ? 'with-toolbar' : ''}`}>
+        <div className="study-head">
+          <div>
+            <div className="study-kicker">연구 노트</div>
+            <div className="study-ref">{p.label}</div>
+          </div>
+          <button type="button" className="icon-btn" aria-label="연구 노트 닫기" onClick={p.onClose}>
+            <IconClose />
+          </button>
         </div>
-        <button type="button" className="icon-btn" aria-label="연구 노트 닫기" onClick={p.onClose}>
-          <IconClose />
-        </button>
+        {sorted.length > 0 && (
+          <Suspense fallback={<div className="rt-toolbar rt-toolbar-loading" aria-hidden="true" />}>
+            <RichToolbar editor={active} />
+          </Suspense>
+        )}
       </div>
-      {sorted.length > 0 && (
-        <Suspense fallback={<div className="rt-toolbar rt-toolbar-loading" aria-hidden="true" />}>
-          <RichToolbar editor={active} />
-        </Suspense>
-      )}
-      {sorted.length === 0 && (
-        <p className="study-empty">
-          이 장을 공부하며 관찰한 것, 구조와 단락, 개요, 통찰과 묵상을 자유롭게 적어 두세요. 제목은 원하는 대로 붙이면 됩니다.
-        </p>
-      )}
-      {sorted.map((n) => (
-        <StudyEntry
-          key={n.id}
-          note={n}
-          autoFocus={n.id === p.focusId}
-          onFocusHandled={p.onFocusHandled}
-          onChange={p.onChange}
-          onDelete={p.onDelete}
-          onActivate={setActive}
-          onRelease={release}
-        />
-      ))}
-      <div className="study-add">
-        <button type="button" className="link-btn" onClick={() => add()}>
-          + 새 연구 노트
-        </button>
-        <div className="study-suggest" aria-label="제목 제안">
-          {SUGGESTED.filter((t) => !used.has(t)).map((t) => (
-            <button key={t} type="button" className="chip" onClick={() => add(t)}>
-              {t}
-            </button>
-          ))}
+      <div className="study-scroll">
+        {sorted.length === 0 && (
+          <p className="study-empty">
+            이 장을 공부하며 관찰한 것, 구조와 단락, 개요, 통찰과 묵상을 자유롭게 적어 두세요. 제목은 원하는 대로 붙이면 됩니다.
+          </p>
+        )}
+        {sorted.map((n) => (
+          <StudyEntry
+            key={n.id}
+            note={n}
+            autoFocus={n.id === p.focusId}
+            onFocusHandled={p.onFocusHandled}
+            onChange={p.onChange}
+            onDelete={p.onDelete}
+            onActivate={setActive}
+            onRelease={release}
+          />
+        ))}
+        <div className="study-add">
+          <button type="button" className="link-btn" onClick={() => add()}>
+            + 새 연구 노트
+          </button>
+          <div className="study-suggest" aria-label="제목 제안">
+            {SUGGESTED.filter((t) => !used.has(t)).map((t) => (
+              <button key={t} type="button" className="chip" onClick={() => add(t)}>
+                {t}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
     </aside>
