@@ -68,6 +68,8 @@ public/bible/<번역본ID>/      성경 본문 (읽기 전용 정적 JSON, 오�
   index.json                  번역본 정보(이름·출처·검증 상태)와 권·장 목차
   GEN.json …                  권 본문 { book, chapters:[{ chapter, superscription?, verses:[{v,t}] }] }
 data-src/krv/                 개역한글 원본·출처 기록
+data-src/brand/               로고 원본 (app-icon.webp 정사각형 · og-banner.webp 가로 배너)
+scripts/make-brand-assets.cjs 로고 원본 → 파비콘·앱 아이콘·상단 로고(public/icons)·공유 이미지(public/og-image.jpg)
 scripts/krv/                  개역한글 생성·검사·대조 도구
 scripts/import-bible.mjs      다른 번역본용 TSV → 본문 JSON 변환기
 src/data/migrations.ts        번역본 ID 이전 등 앱 수준 데이터 이전

@@ -127,6 +127,7 @@ export function SettingsPanel({ settings, update, index, persisted, onClose, onR
 
         <section className="sheet-sec">
           <h3>정보</h3>
+          <img className="about-logo" src={`${import.meta.env.BASE_URL}icons/logo.png`} alt="" width={63} height={48} />
           <p className="sheet-note">
             <b>BibleNote</b> 바이블노트 v{__APP_VERSION__}
             <br />

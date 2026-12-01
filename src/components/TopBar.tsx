@@ -28,6 +28,13 @@ export function TopBar(p: Props) {
   return (
     <header className="topbar">
       <div className="tb-inner">
+        <div className="tb-brand" role="img" aria-label="BibleNote 바이블노트">
+          <img className="tb-logo" src={`${import.meta.env.BASE_URL}icons/logo.png`} alt="" width={42} height={32} />
+          <span className="tb-wordmark" aria-hidden="true">
+            <span className="tb-name">BibleNote</span>
+            <span className="tb-name-ko">바이블노트</span>
+          </span>
+        </div>
         <button
           type="button"
           className="tb-title"
