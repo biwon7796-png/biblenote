@@ -11,9 +11,9 @@ export default defineConfig({
       injectRegister: 'auto',
       includeAssets: ['icons/*.svg', 'icons/*.png'],
       manifest: {
-        name: '나의 성경 — 연구·묵상 노트',
-        short_name: '나의 성경',
-        description: '성경을 한 장씩 읽으며 밑줄과 필기를 쌓아 가는 개인 연구·묵상 노트',
+        name: 'BibleNote 바이블노트',
+        short_name: 'BibleNote',
+        description: '읽을수록 완성되는 나만의 성경책 — 성경을 한 장씩 읽으며 밑줄과 필기를 쌓아 가는 개인 연구·묵상 노트',
         lang: 'ko',
         start_url: '.',
         scope: '.',

@@ -128,7 +128,11 @@ export function SettingsPanel({ settings, update, index, persisted, onClose, onR
         <section className="sheet-sec">
           <h3>정보</h3>
           <p className="sheet-note">
-            나의 성경 v{__APP_VERSION__} · 서버 없이 이 기기에서만 동작합니다.
+            <b>BibleNote</b> 바이블노트 v{__APP_VERSION__}
+            <br />
+            읽을수록 완성되는 나만의 성경책
+            <br />
+            서버 없이 이 기기에서만 동작합니다.
             <br />
             글꼴: Noto Serif KR (SIL Open Font License 1.1)
           </p>

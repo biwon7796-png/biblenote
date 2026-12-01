@@ -7,6 +7,7 @@ import { DEFAULT_SETTINGS, type Settings, type StudyNote, type Underline, type V
  * - DATA_SCHEMA_VERSION: 레코드/백업 파일 형식 버전 (backup.ts 의 마이그레이션과 짝).
  * 기존 단계는 절대 수정하지 않고, 새 단계만 덧붙인다 → 업데이트해도 필기가 보존된다.
  */
+/** 저장소 이름 — 앱 이름(BibleNote)과 무관한 고정값. 바꾸면 기존 필기가 보이지 않게 된다. */
 export const DB_NAME = 'bible-study-notes';
 export const DB_VERSION = 1;
 export const DATA_SCHEMA_VERSION = 1;

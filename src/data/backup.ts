@@ -1,6 +1,7 @@
 import { DATA_SCHEMA_VERSION, getAll, mergeAll } from './db';
 import type { StudyNote, Underline, VerseNote } from '../types';
 
+/** 백업 형식 ID — 앱 이름(BibleNote)과 무관한 고정값. 바꾸면 기존 백업을 복원할 수 없다. */
 export const BACKUP_FORMAT = 'bible-study-notes-backup';
 
 export interface BackupFile {
@@ -36,7 +37,7 @@ export async function downloadBackup() {
   const d = new Date();
   const stamp = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}-${String(d.getHours()).padStart(2, '0')}${String(d.getMinutes()).padStart(2, '0')}`;
   a.href = URL.createObjectURL(blob);
-  a.download = `my-bible-backup-${stamp}.json`; // ASCII 파일명: 일부 브라우저는 한글 파일명을 거부
+  a.download = `biblenote-backup-${stamp}.json`; // ASCII 파일명: 일부 브라우저는 한글 파일명을 거부
   document.body.append(a);
   a.click();
   setTimeout(() => {

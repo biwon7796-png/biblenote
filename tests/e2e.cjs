@@ -73,7 +73,9 @@ const counts = (page) => page.evaluate(() => ({
   await check('첫 화면에서 본문이 바로 펼쳐짐', async () => {
     const t = await page.locator('[data-vt="1"]').textContent();
     assert(t.includes('태초에'), '본문 없음');
-    return `1절: ${t}`;
+    const title = await page.title();
+    assert(title === 'BibleNote 바이블노트', title);
+    return `1절: ${t} · 제목 “${title}”`;
   });
   await check('본문 글꼴·크기 (Noto Serif KR, 21px)', async () => {
     const r = await page.evaluate(() => ({
@@ -308,7 +310,7 @@ const counts = (page) => page.evaluate(() => ({
   await check('JSON 백업 내려받기', async () => {
     const [dl] = await Promise.all([page.waitForEvent('download'), page.click('button:has-text("JSON 백업 내려받기")')]);
     backupPath = path.join(TMP, 'backup.json');
-    assert(dl.suggestedFilename().endsWith('.json'), `파일명: ${dl.suggestedFilename()}`);
+    assert(/^biblenote-backup-\d{8}-\d{4}\.json$/.test(dl.suggestedFilename()), `파일명: ${dl.suggestedFilename()}`);
     await dl.saveAs(backupPath);
     const b = JSON.parse(fs.readFileSync(backupPath, 'utf8'));
     assert(b.format === 'bible-study-notes-backup' && b.schemaVersion === 1, '형식');
