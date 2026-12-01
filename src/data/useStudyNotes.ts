@@ -1,0 +1,110 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { chapterKey, type ChapterRef, type StudyNote, type VerseRef } from '../types';
+import { deleteRecord, getAllStudyNotes, putRecord } from './db';
+import { cancelSave, now, saveLater, uid } from '../lib/util';
+import { buildChapterIndex, chapterOrder, normalizeRefs, pickColor } from '../lib/refs';
+
+export type StudyPatch = Partial<Pick<StudyNote, 'title' | 'body' | 'rich' | 'tags' | 'color' | 'refs'>>;
+
+/**
+ * 연구 노트 저장소 — 세 보기 모드가 함께 쓰는 단 하나의 연구 데이터.
+ * 시작할 때 한 번 모두 읽어 메모리에 두고, 장별 연결 색인을 만들어 현재 장의 연구만 빠르게 꺼낸다.
+ * 글자 편집은 300ms 마다 모아서, 구조 변경(연결 범위·색·태그·삭제)은 바로 저장한다.
+ */
+export function useStudyNotes() {
+  const [all, setAll] = useState<StudyNote[] | null>(null);
+  const ref = useRef(all);
+  ref.current = all;
+
+  const reload = useCallback(() => void getAllStudyNotes().then(setAll), []);
+  useEffect(reload, [reload]);
+
+  const index = useMemo(() => buildChapterIndex(all ?? []), [all]);
+  const byId = useMemo(() => new Map((all ?? []).map((n) => [n.id, n])), [all]);
+
+  /** 현재 장과 관계된 연구 (표시 번호 순) */
+  const forChapter = useCallback(
+    (c: ChapterRef | null) => {
+      if (!c || !all) return [];
+      const ids = index.get(chapterKey(c));
+      return ids ? chapterOrder([...ids].map((id) => byId.get(id)!).filter(Boolean), c) : [];
+    },
+    [all, index, byId],
+  );
+
+  const api = useMemo(() => {
+    const find = (id: string) => ref.current?.find((n) => n.id === id);
+    const write = (n: StudyNote) => setAll((xs) => (xs ? (xs.some((x) => x.id === n.id) ? xs.map((x) => (x.id === n.id ? n : x)) : [...xs, n]) : xs));
+    return {
+      /**
+       * 새 연구 노트. refs 가 있으면 그 절들에 연결(첫 절의 장이 노트의 장), 없으면 c 장의 장 단위 연구.
+       * 색은 그 장에서 아직 쓰지 않은 연구 색.
+       */
+      add(c: ChapterRef, opts: { refs?: VerseRef[]; title?: string; chapterNotes?: StudyNote[] } = {}) {
+        const refs = normalizeRefs(opts.refs ?? []);
+        const home = refs[0] ? { ...c, book: refs[0].book, chapter: refs[0].chapter } : c;
+        const list = opts.chapterNotes ?? [];
+        const t = now();
+        const sn: StudyNote = {
+          id: uid(),
+          translationId: home.translationId,
+          book: home.book,
+          chapter: home.chapter,
+          chapterKey: chapterKey(home),
+          createdAt: t,
+          updatedAt: t,
+          title: opts.title ?? '',
+          body: '',
+          order: list.length ? Math.max(...list.map((n) => n.order)) + 1 : 0,
+          color: pickColor(list),
+          ...(refs.length ? { refs } : {}),
+        };
+        write(sn);
+        void putRecord('studyNotes', sn);
+        return sn;
+      },
+      update(id: string, patch: StudyPatch, { immediate = false } = {}) {
+        const cur = find(id);
+        if (!cur) return;
+        const next: StudyNote = { ...cur, ...patch, updatedAt: now() };
+        if (patch.refs) {
+          // 연결 범위를 바꾸면 노트의 장도 첫 연결 절의 장으로 (범위를 모두 풀면 원래 장의 장 단위 연구로 남는다)
+          const refs = normalizeRefs(patch.refs);
+          if (refs.length) {
+            next.refs = refs;
+            next.book = refs[0].book;
+            next.chapter = refs[0].chapter;
+            next.chapterKey = chapterKey(next);
+          } else delete next.refs;
+        }
+        if (patch.tags) next.tags = [...new Set(patch.tags.map((t) => t.trim().replace(/^#/, '')).filter(Boolean))];
+        write(next);
+        ref.current = ref.current?.map((x) => (x.id === id ? next : x)) ?? null;
+        if (immediate) {
+          cancelSave(`study:${id}`);
+          void putRecord('studyNotes', next);
+        } else
+          saveLater(`study:${id}`, () => {
+            const n = find(id);
+            if (n) return putRecord('studyNotes', n);
+          });
+      },
+      /** 지우고, 되돌리기용 원본을 돌려준다 */
+      remove(id: string) {
+        const cur = find(id);
+        cancelSave(`study:${id}`);
+        setAll((xs) => xs?.filter((x) => x.id !== id) ?? xs);
+        void deleteRecord('studyNotes', id);
+        return cur ?? null;
+      },
+      /** 지운 노트 되살리기 (같은 id·내용·작성일) */
+      restore(n: StudyNote) {
+        write(n);
+        void putRecord('studyNotes', n);
+      },
+    };
+  }, []);
+
+  return { all, ready: all !== null, forChapter, byId, reload, ...api };
+}
+export type StudyStore = ReturnType<typeof useStudyNotes>;

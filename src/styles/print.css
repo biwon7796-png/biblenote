@@ -65,3 +65,5 @@
   #root, .popover, .sel-toolbar, .toast { display: none !important; }
   #print-root { display: block; }
 }
+
+.pd-study-ref { font-weight: 400; color: #8a8174; font-size: 0.9em; }

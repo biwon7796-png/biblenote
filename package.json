@@ -13,6 +13,7 @@
     "test:e2e": "node tests/e2e.cjs",
     "test:editor": "node tests/editor.cjs",
     "test:marks": "node tests/marks.cjs",
+    "test:research": "node tests/research.cjs",
     "import-bible": "node scripts/import-bible.mjs"
   },
   "dependencies": {

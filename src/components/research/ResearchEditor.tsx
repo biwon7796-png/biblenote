@@ -1,0 +1,231 @@
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import type { Editor } from '@tiptap/react';
+import { RESEARCH_COLORS, type StudyNote } from '../../types';
+import type { StudyPatch } from '../../data/useStudyNotes';
+import type { RichEditorHandle } from '../../editor/RichEditor';
+import { Popover } from '../Popover';
+import { numText } from '../../lib/refs';
+import '../../editor/rich.css';
+
+import { loadEditor, loadedEditor } from '../../editor/load';
+
+const editorModule = loadEditor;
+const RichEditor = lazy(() => editorModule().then((m) => ({ default: m.RichEditor })));
+const RichToolbar = lazy(() => editorModule().then((m) => ({ default: m.RichToolbar })));
+
+interface Props {
+  note: StudyNote;
+  num: number | null;
+  color: string;
+  refLabel: string;
+  fullscreen: boolean;
+  /** 모바일 덮개 화면 (닫기 버튼으로 본문 위치로 돌아감) */
+  overlay: boolean;
+  editingRange: boolean;
+  focusTitle: boolean;
+  onFocusHandled: () => void;
+  onChange: (patch: StudyPatch, immediate?: boolean) => void;
+  onRefsClick: () => void;
+  onEditRange: () => void;
+  onUnlink: () => void;
+  onDelete: () => void;
+  onFullscreen: (on: boolean) => void;
+  onCollapse?: () => void;
+  onClose?: () => void;
+}
+
+/**
+ * 연구 모드 오른쪽: 활성 연구 노트 편집기.
+ * 머리(번호·제목·연결 범위·태그·색)와 서식 도구 모음은 위에 고정하고, 연구 내용만 아래에서 스크롤한다.
+ */
+export function ResearchEditor(p: Props) {
+  const [editor, setEditor] = useState<Editor | null>(null);
+  const [menu, setMenu] = useState<HTMLElement | null>(null);
+  const [tagDraft, setTagDraft] = useState('');
+  const title = useRef<HTMLInputElement>(null);
+  const body = useRef<RichEditorHandle | null>(null);
+  // 편집기(지연 로딩)가 아직 열리지 않았을 때 Enter → 열리는 즉시 본문으로 커서를 옮긴다
+  const wantBody = useRef(false);
+  const bodyRef = useCallback((h: RichEditorHandle | null) => {
+    body.current = h;
+    if (h && wantBody.current) {
+      wantBody.current = false;
+      h.focus();
+    }
+  }, []);
+  const release = useCallback((ed: Editor) => setEditor((cur) => (cur === ed ? null : cur)), []);
+
+  const focusHandled = useRef(p.onFocusHandled);
+  focusHandled.current = p.onFocusHandled;
+  useEffect(() => {
+    if (!p.focusTitle) return;
+    title.current?.focus();
+    focusHandled.current();
+  }, [p.focusTitle]);
+
+  // 이미 불러온 편집기는 바로 그린다 (Suspense 한 박자 없이)
+  const [Mod] = useState(loadedEditor);
+  const editorProps = {
+    rich: p.note.rich,
+    body: p.note.body,
+    placeholder: '관찰, 구조, 원어, 통찰, 설교 아이디어를 적으세요. 위 도구 모음으로 서식을 바꿀 수 있습니다.',
+    onChange: (patch: { body: string; rich: string }) => p.onChange(patch),
+    onActivate: setEditor,
+    onRelease: release,
+  };
+
+  const addTag = () => {
+    const t = tagDraft.trim().replace(/^#/, '');
+    if (t) p.onChange({ tags: [...(p.note.tags ?? []), t] }, true);
+    setTagDraft('');
+  };
+
+  return (
+    <aside
+      className={`rx-editor ${p.fullscreen ? 'fullscreen' : ''} ${p.overlay ? 'overlay' : ''}`}
+      aria-label="연구 노트 편집"
+      style={{ ['--rc' as string]: p.color }}
+      data-rx-editor={p.note.id}
+    >
+      <div className="rx-top">
+        <div className="rx-head">
+          <span className="rx-kicker">
+            연구 노트
+          </span>
+          {p.num && (
+            <span className="rx-num big" aria-label={`연구 ${numText(p.num)}`}>
+              {numText(p.num)}
+            </span>
+          )}
+          <span className="rx-spacer" />
+          <button type="button" className="icon-btn" aria-label="연구 노트 관리" title="관리" onClick={(e) => setMenu(menu ? null : e.currentTarget)}>
+            ⋯
+          </button>
+          <button
+            type="button"
+            className="icon-btn"
+            aria-label={p.fullscreen ? '전체 화면 끝내기' : '전체 화면 편집'}
+            title={p.fullscreen ? '전체 화면 끝내기' : '전체 화면 편집'}
+            onClick={() => p.onFullscreen(!p.fullscreen)}
+          >
+            {p.fullscreen ? '⤡' : '⤢'}
+          </button>
+          {p.onCollapse && !p.fullscreen && (
+            <button type="button" className="icon-btn" aria-label="편집 패널 접기" title="패널 접기" onClick={p.onCollapse}>
+              ›
+            </button>
+          )}
+          {p.onClose && (
+            <button type="button" className="icon-btn" aria-label="연구 노트 닫기" onClick={p.onClose}>
+              ✕
+            </button>
+          )}
+        </div>
+        <input
+          ref={title}
+          data-curve-anchor
+          className="study-title rx-title"
+          value={p.note.title}
+          placeholder="연구 제목"
+          aria-label="연구 제목"
+          onChange={(e) => p.onChange({ title: e.target.value })}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+              e.preventDefault();
+              if (body.current) body.current.focus();
+              else wantBody.current = true;
+              // 편집기 명령이 아직 초점을 옮기지 못했으면(막 만들어진 직후 등) 편집 영역에 직접 초점을 준다
+              const pm = e.currentTarget.closest('.rx-editor')?.querySelector<HTMLElement>('.rx-scroll .ProseMirror');
+              if (pm && document.activeElement === e.currentTarget) {
+                wantBody.current = false;
+                pm.focus();
+              }
+            }
+          }}
+        />
+        <div className="rx-meta">
+          <button type="button" className="rx-ref" onClick={p.onRefsClick} title="연결된 본문으로 이동" aria-label={`연결 본문 ${p.refLabel}로 이동`}>
+            {p.refLabel}
+          </button>
+          <button type="button" className={`link-btn rx-range-btn ${p.editingRange ? 'on' : ''}`} onClick={p.onEditRange}>
+            {p.editingRange ? '범위 수정 중…' : '범위 수정'}
+          </button>
+          <span className="rx-colors" role="radiogroup" aria-label="연구 색">
+            {RESEARCH_COLORS.map((c) => (
+              <button
+                key={c.hex}
+                type="button"
+                role="radio"
+                aria-checked={p.color === c.hex}
+                aria-label={`연구 색 ${c.name}`}
+                title={c.name}
+                className={`rx-color ${p.color === c.hex ? 'on' : ''}`}
+                style={{ ['--rc' as string]: c.hex }}
+                onClick={() => p.onChange({ color: c.hex }, true)}
+              />
+            ))}
+          </span>
+        </div>
+        <div className="rx-tagline">
+          {(p.note.tags ?? []).map((t) => (
+            <span key={t} className="rx-tag chip-on">
+              #{t}
+              <button type="button" aria-label={`태그 ${t} 빼기`} onClick={() => p.onChange({ tags: (p.note.tags ?? []).filter((x) => x !== t) }, true)}>
+                ×
+              </button>
+            </span>
+          ))}
+          <input
+            className="rx-tag-input"
+            value={tagDraft}
+            placeholder="+ 태그"
+            aria-label="태그 추가"
+            onChange={(e) => setTagDraft(e.target.value)}
+            onKeyDown={(e) => {
+              if ((e.key === 'Enter' || e.key === ',') && !e.nativeEvent.isComposing) {
+                e.preventDefault();
+                addTag();
+              }
+            }}
+            onBlur={addTag}
+          />
+        </div>
+        {Mod ? (
+          <Mod.RichToolbar editor={editor} />
+        ) : (
+          <Suspense fallback={<div className="rt-toolbar rt-toolbar-loading" aria-hidden="true" />}>
+            <RichToolbar editor={editor} />
+          </Suspense>
+        )}
+      </div>
+      <div className="rx-scroll">
+        <div className="rx-body-label">연구 내용</div>
+        {Mod ? (
+          <Mod.RichEditor key={p.note.id} ref={bodyRef} {...editorProps} />
+        ) : (
+          <Suspense fallback={<div className="study-body-fallback">{p.note.body}</div>}>
+            <RichEditor key={p.note.id} ref={bodyRef} {...editorProps} />
+          </Suspense>
+        )}
+      </div>
+      {menu && (
+        <Popover anchor={menu} onClose={() => setMenu(null)} align="end" className="rx-menu">
+          <button type="button" onClick={() => (p.onEditRange(), setMenu(null))}>
+            연결 범위 수정
+          </button>
+          {!!p.note.refs?.length && (
+            <button type="button" onClick={() => (p.onUnlink(), setMenu(null))}>
+              본문 연결만 해제
+            </button>
+          )}
+          <button type="button" onClick={() => (p.onFullscreen(!p.fullscreen), setMenu(null))}>
+            {p.fullscreen ? '전체 화면 끝내기' : '전체 화면 편집'}
+          </button>
+          <button type="button" className="danger" onClick={() => (p.onDelete(), setMenu(null))}>
+            연구 노트 삭제
+          </button>
+        </Popover>
+      )}
+    </aside>
+  );
+}

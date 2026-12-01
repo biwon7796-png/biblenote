@@ -86,10 +86,17 @@ export async function deleteRecord(store: RecordStore, id: string) {
 
 export async function loadSettings(): Promise<Settings> {
   const row = await (await getDB()).get('meta', 'settings');
-  return { ...DEFAULT_SETTINGS, ...((row?.value as Partial<Settings>) ?? {}) };
+  const v = (row?.value as Partial<Settings>) ?? {};
+  // 새로 생긴 묶음 설정은 기본값 위에 합친다 (예전 설정에는 없음)
+  return { ...DEFAULT_SETTINGS, ...v, display: { ...DEFAULT_SETTINGS.display, ...v.display }, panels: { ...DEFAULT_SETTINGS.panels, ...v.panels } };
 }
 export async function saveSettings(s: Settings) {
   await (await getDB()).put('meta', { key: 'settings', value: s });
+}
+
+/** 모든 연구 노트 (연구 목록·검색·장별 연결 색인을 메모리에서 만든다) */
+export async function getAllStudyNotes() {
+  return (await getDB()).getAll('studyNotes');
 }
 
 export async function getAll() {

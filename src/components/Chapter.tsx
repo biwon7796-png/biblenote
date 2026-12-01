@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import type { ChapterText, Underline, VerseNote } from '../types';
+import type { ChapterText, Underline, VerseNote, ViewMode } from '../types';
+import { numText } from '../lib/refs';
 import { segmentVerse } from '../lib/segments';
 import { autosize, handleIndentKey } from '../lib/util';
 import { PenDots } from './Popover';
@@ -14,6 +15,33 @@ export interface ChapterHandlers {
   onFocusHandled: () => void;
 }
 
+/** 한 절에 연결된 연구 하나의 표시 정보 (번호는 표시용, 연결은 id) */
+export interface VerseStudy {
+  id: string;
+  num: number;
+  color: string;
+  /** 연속 구간의 첫 절·끝 절 (연결 브래킷) */
+  start: boolean;
+  end: boolean;
+}
+/** 연구 연결 표시·절 선택 (세 보기 모드 공통) */
+export interface StudyMarks {
+  mode: ViewMode;
+  byVerse: Map<number, VerseStudy[]>;
+  activeId: string | null;
+  selected: Set<number>;
+  showNumbers: boolean;
+  showBrackets: boolean;
+  showPlus: boolean;
+  onVnum: (verse: number, el: HTMLElement, how: { shift: boolean; long: boolean }) => void;
+  onVnumDrag: (verse: number, phase: 'start' | 'over') => void;
+  onPlus: (verse: number, el: HTMLElement) => void;
+  onBadges: (ids: string[], el: HTMLElement) => void;
+  afterVerse?: (verse: number) => React.ReactNode;
+  beforeVerses?: React.ReactNode;
+}
+const MAX_BADGES = 3;
+
 interface Props extends ChapterHandlers {
   text: ChapterText;
   bookName: string;
@@ -27,6 +55,7 @@ interface Props extends ChapterHandlers {
   notice: string;
   rootRef: React.RefObject<HTMLElement>;
   footer: React.ReactNode;
+  study: StudyMarks;
 }
 
 export const COLLAPSE_THRESHOLD = 3;
@@ -43,7 +72,7 @@ export function Chapter(props: Props) {
   }, [text, underlines, notes]);
 
   return (
-    <article className="chapter" ref={props.rootRef as React.RefObject<HTMLElement>} lang="ko">
+    <article className={`chapter mode-${props.study.mode}`} ref={props.rootRef as React.RefObject<HTMLElement>} lang="ko">
       <header className="ch-head">
         <h1>
           <span className="ch-book">{props.bookName}</span>
@@ -56,6 +85,7 @@ export function Chapter(props: Props) {
         )}
       </header>
       {text.superscription && <p className="superscription">{text.superscription}</p>}
+      {props.study.beforeVerses}
       <div className="verses">
         {text.verses.map((v) => {
           const g = byVerse.get(v.v)!;
@@ -76,6 +106,8 @@ export function Chapter(props: Props) {
               onNoteDelete={props.onNoteDelete}
               onToggleCollapse={props.onToggleCollapse}
               onFocusHandled={props.onFocusHandled}
+              study={props.study}
+              links={props.study.byVerse.get(v.v)}
             />
           );
         })}
@@ -95,23 +127,95 @@ function Verse(
     collapsed: boolean;
     focusNoteId: string | null;
     fontSize: number;
+    study: StudyMarks;
+    links: VerseStudy[] | undefined;
   },
 ) {
+  const st = p.study;
+  const links = p.links ?? [];
+  const active = links.find((l) => l.id === st.activeId);
+  const long = useRef<{ t: number; fired: boolean }>({ t: 0, fired: false });
+  const badges = st.showNumbers && links.length > 0 && (
+    <span className="vbadges">
+      {links.slice(0, links.length > MAX_BADGES ? MAX_BADGES - 1 : MAX_BADGES).map((l) => (
+        <button
+          key={l.id}
+          type="button"
+          className={`vbadge ${l.id === st.activeId ? 'on' : ''}`}
+          style={{ ['--rc' as string]: l.color }}
+          aria-label={`연구 ${numText(l.num)}`}
+          data-study-badge={l.id}
+          onClick={(e) => st.onBadges([l.id], e.currentTarget)}
+        >
+          {numText(l.num)}
+        </button>
+      ))}
+      {links.length > MAX_BADGES && (
+        <button
+          type="button"
+          className="vbadge more"
+          aria-label={`연결된 연구 ${links.length}개 모두 보기`}
+          onClick={(e) => st.onBadges(links.map((l) => l.id), e.currentTarget)}
+        >
+          +{links.length - (MAX_BADGES - 1)}
+        </button>
+      )}
+    </span>
+  );
   const segments = useMemo(() => segmentVerse(p.text, p.underlines), [p.text, p.underlines]);
   const visibleNotes = p.notes;
   const canCollapse = visibleNotes.length >= COLLAPSE_THRESHOLD;
   const hidden = canCollapse && p.collapsed;
   return (
-    <div className="verse" id={`v${p.verse}`} data-verse={p.verse}>
+    <>
+    <div
+      className={`verse ${st.selected.has(p.verse) ? 'selected' : ''} ${active ? 'v-active' : ''}`}
+      id={`v${p.verse}`}
+      data-verse={p.verse}
+      style={active ? { ['--rc' as string]: active.color } : undefined}
+    >
+      {st.showBrackets && links.length > 0 && (
+        <span className="vbars" aria-hidden="true">
+          {links.map((l, i) => (
+            <span
+              key={l.id}
+              className={`vbar ${l.start ? 'start' : ''} ${l.end ? 'end' : ''} ${l.id === st.activeId ? 'on' : ''}`}
+              style={{ ['--rc' as string]: l.color, ['--i' as string]: i }}
+              data-bar={l.id}
+            />
+          ))}
+        </span>
+      )}
       <p className="verse-line">
         <button
           type="button"
           className="vnum"
-          aria-label={`${p.verse}절 — 필기·밑줄`}
-          onClick={(e) => p.onVerseNumberClick(p.verse, e.currentTarget)}
+          aria-label={st.mode === 'study' ? `${p.verse}절 선택` : `${p.verse}절 — 필기·밑줄`}
+          aria-pressed={st.mode === 'study' ? st.selected.has(p.verse) : undefined}
+          onClick={(e) => {
+            if (long.current.fired) return void (long.current.fired = false);
+            st.onVnum(p.verse, e.currentTarget, { shift: e.shiftKey, long: false });
+          }}
+          onPointerDown={(e) => {
+            if (e.pointerType === 'mouse') {
+              if (e.button === 0 && !e.shiftKey) st.onVnumDrag(p.verse, 'start');
+              return;
+            }
+            const el = e.currentTarget;
+            window.clearTimeout(long.current.t);
+            long.current.t = window.setTimeout(() => {
+              long.current.fired = true;
+              st.onVnum(p.verse, el, { shift: false, long: true });
+            }, 480);
+          }}
+          onPointerUp={() => window.clearTimeout(long.current.t)}
+          onPointerLeave={() => window.clearTimeout(long.current.t)}
+          onPointerEnter={(e) => e.pointerType === 'mouse' && e.buttons === 1 && st.onVnumDrag(p.verse, 'over')}
+          onContextMenu={(e) => long.current.fired && e.preventDefault()}
         >
           {p.verse}
         </button>
+        {st.mode === 'study' && badges}
         <span className="vt" data-vt={p.verse}>
           {segments.map((s) =>
             s.underline || s.highlight ? (
@@ -133,7 +237,13 @@ function Verse(
             ),
           )}
         </span>
+        {st.mode !== 'study' && badges}
       </p>
+      {st.showPlus && (
+        <button type="button" className="vplus" aria-label={`${p.verse}절에 연구 노트 만들기`} title="연구 노트 만들기" onClick={(e) => st.onPlus(p.verse, e.currentTarget)}>
+          +
+        </button>
+      )}
       {visibleNotes.length > 0 && (
         <div className="verse-notes">
           {canCollapse && (
@@ -157,6 +267,8 @@ function Verse(
         </div>
       )}
     </div>
+    {st.afterVerse?.(p.verse)}
+    </>
   );
 }
 

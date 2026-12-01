@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { chapterKey, type ChapterRef, type StudyNote, type Underline, type VerseNote } from '../types';
+import { chapterKey, type ChapterRef, type Underline, type VerseNote } from '../types';
 import { applyRecordChanges, deleteRecord, loadChapterRecords, putRecord } from './db';
 import { cancelSave, now, saveLater, uid } from '../lib/util';
 import type { VerseSpan } from '../lib/selection';
@@ -21,7 +21,6 @@ interface State {
   key: string;
   underlines: Underline[];
   notes: VerseNote[];
-  studyNotes: StudyNote[];
 }
 
 /** 현재 장의 밑줄·필기·연구 노트. 모든 변경은 즉시 화면에 반영되고 IndexedDB 에 자동 저장된다. */
@@ -34,7 +33,7 @@ export function useChapterNotes(ref: ChapterRef | null) {
   useEffect(() => {
     if (!key) return;
     let alive = true;
-    void loadChapterRecords(key).then((r) => alive && setState({ key, ...r }));
+    void loadChapterRecords(key).then((r) => alive && setState({ key, underlines: r.underlines, notes: r.notes }));
     return () => {
       alive = false;
     };
@@ -47,7 +46,7 @@ export function useChapterNotes(ref: ChapterRef | null) {
 
   const api = useMemo(() => {
     const set = (fn: (s: State) => State) => setState((s) => (s ? fn(s) : s));
-    const find = <K extends 'underlines' | 'notes' | 'studyNotes'>(store: K, id: string) =>
+    const find = <K extends 'underlines' | 'notes'>(store: K, id: string) =>
       (stateRef.current?.[store] as { id: string }[] | undefined)?.find((r) => r.id === id) as State[K][number] | undefined;
 
     /**
@@ -198,27 +197,8 @@ export function useChapterNotes(ref: ChapterRef | null) {
         set((st) => ({ ...st, notes: st.notes.filter((n) => n.id !== id) }));
         void deleteRecord('notes', id);
       },
-      addStudyNote(title = '') {
-        const list = stateRef.current?.studyNotes ?? [];
-        const sn: StudyNote = { ...base(), id: uid(), title, body: '', order: list.length ? Math.max(...list.map((n) => n.order)) + 1 : 0 };
-        set((st) => ({ ...st, studyNotes: [...st.studyNotes, sn] }));
-        void putRecord('studyNotes', sn);
-        return sn;
-      },
-      updateStudyNote(id: string, patch: Partial<Pick<StudyNote, 'title' | 'body' | 'rich'>>) {
-        set((st) => ({ ...st, studyNotes: st.studyNotes.map((n) => (n.id === id ? { ...n, ...patch, updatedAt: now() } : n)) }));
-        saveLater(`study:${id}`, () => {
-          const n = find('studyNotes', id);
-          if (n) return putRecord('studyNotes', n);
-        });
-      },
-      deleteStudyNote(id: string) {
-        cancelSave(`study:${id}`);
-        set((st) => ({ ...st, studyNotes: st.studyNotes.filter((n) => n.id !== id) }));
-        void deleteRecord('studyNotes', id);
-      },
       reload() {
-        if (key) void loadChapterRecords(key).then((r) => setState({ key, ...r }));
+        if (key) void loadChapterRecords(key).then((r) => setState({ key, underlines: r.underlines, notes: r.notes }));
       },
     };
   }, [base, key]);

@@ -75,6 +75,30 @@ export interface StudyNote extends Record_ {
    */
   rich?: string;
   order: number;
+  /**
+   * 연결된 성경 절 (같은 번역본). 여러 절·비연속·다른 장도 가능. 없으면 장 단위 연구(예전 노트 포함 — 범위를 추정하지 않는다).
+   * 연결은 노트의 고유 id 로 이루어지며, 화면의 연구 번호는 표시용으로 그때그때 계산한다.
+   */
+  refs?: VerseRef[];
+  /** 연구 식별 색 (RESEARCH_COLORS 의 hex). 밑줄·형광펜 색과 별개 */
+  color?: string;
+  tags?: string[];
+}
+/** 성경 절 참조 — 기존 권 ID(GEN 등)·장·절 체계 그대로 */
+export interface VerseRef {
+  book: string;
+  chapter: number;
+  verse: number;
+}
+
+export type ViewMode = 'read' | 'study' | 'annotate';
+/** 화면 표시 설정 (데이터와 무관, 순수 읽기와 별개로 저장) */
+export interface DisplaySettings {
+  underline: boolean;
+  highlight: boolean;
+  notes: boolean;
+  studyNumbers: boolean;
+  brackets: boolean;
 }
 
 export interface Settings {
@@ -88,6 +112,13 @@ export interface Settings {
   showStudyPanel: boolean;
   collapsedVerses: string[];
   last: (ChapterRef & { scrollY: number }) | null;
+  /** 마지막으로 쓴 보기 모드 */
+  viewMode: ViewMode;
+  /** 성경 읽기 모드의 순수 읽기 (모든 개인·연구 표시를 숨김 — 데이터는 그대로) */
+  pureReading: boolean;
+  display: DisplaySettings;
+  /** 연구 모드 패널 너비(px)·접힘 */
+  panels: { list: number; editor: number; listOpen: boolean; editorOpen: boolean };
 }
 
 export const PENS = [
@@ -116,6 +147,22 @@ export const DEFAULT_SETTINGS: Settings = {
   showStudyPanel: true,
   collapsedVerses: [],
   last: null,
+  viewMode: 'read',
+  pureReading: false,
+  display: { underline: true, highlight: true, notes: true, studyNumbers: true, brackets: true },
+  panels: { list: 0, editor: 0, listOpen: true, editorOpen: true },
 };
+
+/** 연구 식별 색 — 차분한 파스텔. 번호 글자는 같은 색의 짙은 톤(CSS)으로 대비를 확보한다 */
+export const RESEARCH_COLORS = [
+  { hex: '#8DB0DC', name: '하늘' },
+  { hex: '#9BC88E', name: '연두' },
+  { hex: '#B39CD9', name: '라벤더' },
+  { hex: '#E3AE78', name: '살구' },
+  { hex: '#D896A6', name: '장미' },
+  { hex: '#7FBDB4', name: '청록' },
+  { hex: '#D2BA62', name: '겨자' },
+  { hex: '#98A4BE', name: '회청' },
+] as const;
 
 export const chapterKey = (r: ChapterRef) => `${r.translationId}:${r.book}:${r.chapter}`;

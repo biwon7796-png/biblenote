@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { chapterKey, DEFAULT_SETTINGS, HIGHLIGHT_PENS, type ChapterRef, type ChapterText, type Settings, type TranslationIndex, type Underline } from './types';
 import { DEFAULT_TRANSLATION, bookName, chapterLabel, flatChapters, loadChapter, loadIndex } from './data/bible';
@@ -16,6 +16,15 @@ import { PenDots, Popover } from './components/Popover';
 import { PrintDialog } from './components/PrintDialog';
 import { PrintDocument, pageCss, type PrintOptions } from './components/PrintDocument';
 import { SettingsPanel } from './components/SettingsPanel';
+import { loadEditor } from './editor/load';
+import { useStudyNotes, type StudyPatch } from './data/useStudyNotes';
+import { colorOf as studyColor, formatRefs, isEmptyStudy, numText, versesIn, verseRuns } from './lib/refs';
+import type { StudyMarks, VerseStudy } from './components/Chapter';
+import type { StudyNote, ViewMode } from './types';
+// 연구 모드 전용 화면은 연구 모드에 들어갈 때 불러온다 (첫 화면 용량 유지)
+const ResearchList = lazy(() => import('./components/research/ResearchList').then((m) => ({ default: m.ResearchList })));
+const ResearchEditor = lazy(() => import('./components/research/ResearchEditor').then((m) => ({ default: m.ResearchEditor })));
+import { AnnotationCard, CurveOverlay, Resizer, SelectionBar } from './components/research/Links';
 
 function useMedia(q: string) {
   const [m, setM] = useState(() => window.matchMedia(q).matches);
@@ -36,6 +45,7 @@ export default function App() {
   const [error, setError] = useState<string | null>(null);
   const [persisted, setPersisted] = useState(false);
   const notes = useChapterNotes(ref);
+  const study = useStudyNotes();
   const wide = useMedia('(min-width: 1000px)');
   const [studyOverlay, setStudyOverlay] = useState(false);
   const [focusNoteId, setFocusNoteId] = useState<string | null>(null);
@@ -196,8 +206,8 @@ export default function App() {
     if (kind === 'underline' && s.underlineColor !== color) update({ underlineColor: color }, true);
     if (kind === 'highlight' && s.highlightColor !== color) update({ highlightColor: color }, true);
   };
-  const colorOf = (kind: MarkKind) => (kind === 'underline' ? s.underlineColor : s.highlightColor);
-  const onPaint = (kind: MarkKind, spans: VerseSpan[], color = colorOf(kind)) => {
+  const penOf = (kind: MarkKind) => (kind === 'underline' ? s.underlineColor : s.highlightColor);
+  const onPaint = (kind: MarkKind, spans: VerseSpan[], color = penOf(kind)) => {
     rememberColor(kind, color);
     return notes.paint(kind, spans, color).targets;
   };
@@ -242,6 +252,324 @@ export default function App() {
     document.body.classList.toggle('sheet-open', !wide && studyOverlay);
   }, [wide, studyOverlay]);
 
+
+  // ══ 연구 노트 연결 · 세 보기 모드 ═══════════════════════════════════
+  const mode: ViewMode = s.viewMode ?? 'read';
+  const pure = mode === 'read' && s.pureReading;
+  const disp = pure ? { underline: false, highlight: false, notes: false, studyNumbers: false, brackets: false } : s.display;
+  const research = mode === 'study';
+  const chapterStudies = useMemo(() => study.forChapter(ref), [study, ref]);
+  const numMap = useMemo(() => new Map(chapterStudies.map((n, i) => [n.id, i + 1])), [chapterStudies]);
+  const refLabel = useCallback((n: StudyNote) => formatRefs(n.refs, index, { book: n.book, chapter: n.chapter }), [index]);
+  const byVerse = useMemo(() => {
+    const m = new Map<number, VerseStudy[]>();
+    if (!ref || pure) return m;
+    chapterStudies.forEach((n, i) => {
+      for (const [a, b] of verseRuns(versesIn(n, ref))) {
+        for (let v = a; v <= b; v++) {
+          const list = m.get(v) ?? m.set(v, []).get(v)!;
+          list.push({ id: n.id, num: i + 1, color: studyColor(n), start: v === a, end: v === b });
+        }
+      }
+    });
+    return m;
+  }, [chapterStudies, ref, pure]);
+
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const activeNote = activeId ? study.byId.get(activeId) ?? null : null;
+  const [selected, setSelected] = useState<Set<number>>(() => new Set());
+  const anchor = useRef<number | null>(null);
+  const drag = useRef<{ from: number; base: Set<number> } | null>(null);
+  const [rangeEdit, setRangeEdit] = useState<string | null>(null);
+  const [focusTitle, setFocusTitle] = useState(false);
+  const [fullscreen, setFullscreen] = useState(false);
+  const [listDrawer, setListDrawer] = useState(false);
+  const [editorSheet, setEditorSheet] = useState(false);
+  const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
+  const [plusPop, setPlusPop] = useState<{ verse: number; el: HTMLElement } | null>(null);
+  const [badgePop, setBadgePop] = useState<{ ids: string[]; el: HTMLElement } | null>(null);
+  const [pendingScroll, setPendingScroll] = useState<string | null>(null);
+  const [panelW, setPanelW] = useState(() => ({ list: 0, editor: 0 }));
+  const listW = panelW.list || s.panels.list || Math.round(Math.min(380, Math.max(230, window.innerWidth * 0.2)));
+  const editorW = panelW.editor || s.panels.editor || Math.round(Math.min(640, Math.max(340, window.innerWidth * 0.35)));
+
+  // 연구 모드에 들어오면 편집기 모듈을 미리 불러 둔다 (새 노트에서 제목 → Enter → 본문이 바로 이어지도록)
+  useEffect(() => {
+    if (research) {
+      void loadEditor();
+      void import('./components/research/ResearchEditor');
+    }
+  }, [research]);
+
+  // 장을 옮기면 선택·범위 수정은 그 장에만 해당하므로 비운다
+  useEffect(() => {
+    setSelected(new Set());
+    anchor.current = null;
+    setRangeEdit(null);
+    setPlusPop(null);
+    setBadgePop(null);
+  }, [key]);
+
+  /** 빈 연구 노트(제목·내용·태그 없음)는 떠날 때 지워 쌓이지 않게 한다 */
+  const dropIfEmpty = useCallback(
+    (id: string | null) => {
+      const n = id ? study.byId.get(id) : null;
+      if (n && isEmptyStudy(n)) study.remove(n.id);
+    },
+    [study],
+  );
+  const scrollToNote = useCallback(
+    (n: StudyNote) => {
+      if (!ref) return;
+      const vs = versesIn(n, ref);
+      if (!vs.length) {
+        const other = n.refs?.[0] ?? (n.chapterKey !== chapterKey(ref) ? { book: n.book, chapter: n.chapter } : null);
+        if (other) {
+          setPendingScroll(n.id);
+          go({ translationId: n.translationId, book: other.book, chapter: other.chapter });
+        }
+        return;
+      }
+      document.getElementById(`v${Math.min(...vs)}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    },
+    [ref, go],
+  );
+  const activate = useCallback(
+    (id: string, opts: { scroll?: boolean; title?: boolean } = {}) => {
+      if (activeId && activeId !== id) dropIfEmpty(activeId);
+      setActiveId(id);
+      setFocusTitle(!!opts.title);
+      if (!wide) setEditorSheet(true);
+      if (mode !== 'study') update({ viewMode: 'study' }, true);
+      const n = study.byId.get(id);
+      if (opts.scroll && n) scrollToNote(n);
+    },
+    [activeId, dropIfEmpty, wide, mode, update, study, scrollToNote],
+  );
+  // 다른 장의 연구를 고른 경우: 그 장이 열린 뒤 연결 절로 이동
+  useEffect(() => {
+    if (!pendingScroll || !ready) return;
+    const n = study.byId.get(pendingScroll);
+    setPendingScroll(null);
+    if (n && ref) {
+      const vs = versesIn(n, ref);
+      if (vs.length) requestAnimationFrame(() => document.getElementById(`v${Math.min(...vs)}`)?.scrollIntoView({ block: 'center' }));
+    }
+  }, [pendingScroll, ready, study, ref]);
+
+  const setMode = (m: ViewMode) => {
+    if (m === mode) return;
+    if (m !== 'study') {
+      dropIfEmpty(activeId);
+      setRangeEdit(null);
+      setSelected(new Set());
+      setFullscreen(false);
+      setEditorSheet(false);
+      setListDrawer(false);
+    }
+    update({ viewMode: m }, true);
+  };
+  const createStudy = (verses: number[]) => {
+    if (!ref) return;
+    const n = study.add(ref, { refs: verses.map((v) => ({ book: ref.book, chapter: ref.chapter, verse: v })), chapterNotes: chapterStudies });
+    setSelected(new Set());
+    anchor.current = null;
+    activate(n.id, { title: true });
+  };
+  const onPlus = (verse: number, el: HTMLElement) => {
+    if (rangeEdit) return;
+    if (!selected.size) createStudy([verse]);
+    else if (selected.has(verse)) createStudy([...selected]);
+    else setPlusPop({ verse, el });
+  };
+  const toggleVerse = (verse: number, shift: boolean) => {
+    setSelected((cur) => {
+      const next = new Set(cur);
+      if (shift && anchor.current !== null) {
+        const [a, b] = [Math.min(anchor.current, verse), Math.max(anchor.current, verse)];
+        for (let v = a; v <= b; v++) next.add(v);
+      } else if (next.has(verse)) next.delete(verse);
+      else next.add(verse);
+      return next;
+    });
+    if (!shift) anchor.current = verse;
+  };
+  const onVnum = (verse: number, el: HTMLElement, how: { shift: boolean; long: boolean }) => {
+    if (pure) return;
+    if (research || rangeEdit) return toggleVerse(verse, how.shift);
+    if (how.long) {
+      // 읽기·주석 모드에서 길게 누르면 연구 모드의 여러 절 선택으로
+      setMode('study');
+      setSelected(new Set([verse]));
+      anchor.current = verse;
+      return;
+    }
+    setVerseMenu({ verse, el });
+  };
+  const onVnumDrag = (verse: number, phase: 'start' | 'over') => {
+    if (!research && !rangeEdit) return;
+    if (phase === 'start') {
+      drag.current = { from: verse, base: new Set(selected) };
+      const up = () => {
+        drag.current = null;
+        window.removeEventListener('pointerup', up);
+      };
+      window.addEventListener('pointerup', up);
+      return;
+    }
+    const d = drag.current;
+    if (!d || d.from === verse) return;
+    window.getSelection()?.removeAllRanges();
+    const next = new Set(d.base);
+    for (let v = Math.min(d.from, verse); v <= Math.max(d.from, verse); v++) next.add(v);
+    setSelected(next);
+    anchor.current = verse;
+  };
+  const onBadges = (ids: string[], el: HTMLElement) => {
+    if (ids.length === 1) activate(ids[0]);
+    else setBadgePop({ ids, el });
+  };
+  const selRefs = (vs: Iterable<number>) => (ref ? [...vs].map((v) => ({ book: ref.book, chapter: ref.chapter, verse: v })) : []);
+  const startRangeEdit = (n: StudyNote) => {
+    if (!ref) return;
+    if (n.id !== activeId) activate(n.id);
+    else if (mode !== 'study') update({ viewMode: 'study' }, true);
+    setRangeEdit(n.id);
+    setSelected(new Set(versesIn(n, ref)));
+    setEditorSheet(false);
+    setListDrawer(false);
+  };
+  const finishRangeEdit = () => {
+    const n = rangeEdit ? study.byId.get(rangeEdit) : null;
+    if (n && ref) {
+      const prev = n.refs;
+      const keep = (n.refs ?? []).filter((r) => !(r.book === ref.book && r.chapter === ref.chapter));
+      study.update(n.id, { refs: [...keep, ...selRefs(selected)] }, { immediate: true });
+      toast(`연결 범위: ${formatRefs([...keep, ...selRefs(selected)], index, { book: n.book, chapter: n.chapter }) || '장 단위 연구'}`, () => {
+        study.update(n.id, { refs: prev ?? [] }, { immediate: true });
+        setToastMsg(null);
+      });
+    }
+    setRangeEdit(null);
+    setSelected(new Set());
+    if (!wide && n) setEditorSheet(true);
+  };
+  const unlinkStudy = (n: StudyNote) => {
+    const prev = n.refs ?? [];
+    study.update(n.id, { refs: [] }, { immediate: true });
+    toast('본문 연결을 해제했습니다 (연구 노트는 남아 있습니다)', () => {
+      study.update(n.id, { refs: prev }, { immediate: true });
+      setToastMsg(null);
+    });
+  };
+  const deleteStudy = (n: StudyNote) => {
+    const removed = study.remove(n.id);
+    if (activeId === n.id) {
+      setActiveId(null);
+      setEditorSheet(false);
+      setFullscreen(false);
+    }
+    if (removed && !isEmptyStudy(removed))
+      toast(`‘${removed.title.trim() || '제목 없음'}’ 연구 노트를 삭제했습니다`, () => {
+        study.restore(removed);
+        setToastMsg(null);
+      });
+  };
+  const studyPatch = (id: string) => (patch: StudyPatch, immediate?: boolean) => study.update(id, patch, { immediate: !!immediate });
+  const bibleKey = useCallback(
+    (n: StudyNote) => {
+      const r = n.refs?.[0] ?? { book: n.book, chapter: n.chapter, verse: 0 };
+      const b = index?.books.findIndex((x) => x.id === r.book) ?? 0;
+      return b * 1e6 + r.chapter * 1e3 + r.verse;
+    },
+    [index],
+  );
+  const commitPanels = (p: Partial<Settings['panels']>) => update({ panels: { ...s.panels, ...p } }, true);
+
+  // 주석 모드: 연결된 마지막 절 아래 한 번, 장 단위 연구는 장 머리 아래
+  const annot = useMemo(() => {
+    const after = new Map<number, StudyNote[]>();
+    const top: StudyNote[] = [];
+    if (!ref) return { after, top };
+    for (const n of chapterStudies) {
+      const vs = versesIn(n, ref);
+      if (!vs.length) top.push(n);
+      else {
+        const last = Math.max(...vs);
+        (after.get(last) ?? after.set(last, []).get(last)!).push(n);
+      }
+    }
+    return { after, top };
+  }, [chapterStudies, ref]);
+  const card = (n: StudyNote) => (
+    <AnnotationCard
+      key={n.id}
+      note={n}
+      num={numMap.get(n.id) ?? null}
+      color={studyColor(n)}
+      refLabel={refLabel(n)}
+      open={expanded.has(n.id)}
+      onToggle={() => setExpanded((cur) => { const x = new Set(cur); if (x.has(n.id)) x.delete(n.id); else x.add(n.id); return x; })}
+      onEdit={() => activate(n.id)}
+    />
+  );
+  const studyMarks: StudyMarks = {
+    mode,
+    byVerse: disp.studyNumbers || disp.brackets ? byVerse : new Map(),
+    activeId: research ? activeId : null,
+    selected: research || rangeEdit ? selected : new Set(),
+    showNumbers: disp.studyNumbers,
+    showBrackets: disp.brackets && mode === 'study',
+    showPlus: research && !pure,
+    onVnum,
+    onVnumDrag,
+    onPlus,
+    onBadges,
+    afterVerse: mode === 'annotate' && !pure ? (v) => (annot.after.get(v)?.length ? <div className="annots">{annot.after.get(v)!.map(card)}</div> : null) : undefined,
+    beforeVerses: mode === 'annotate' && !pure && annot.top.length ? <div className="annots annots-top">{annot.top.map(card)}</div> : undefined,
+  };
+  const shownUnderlines = useMemo(
+    () => (notes.data?.underlines ?? []).filter((u) => (kindOf(u) === 'highlight' ? disp.highlight : disp.underline)),
+    [notes.data, disp.highlight, disp.underline],
+  );
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (fullscreen) setFullscreen(false);
+      else if (rangeEdit) {
+        setRangeEdit(null);
+        setSelected(new Set());
+      } else if (selected.size && !document.querySelector('.popover')) setSelected(new Set());
+    };
+    document.addEventListener('keydown', k);
+    return () => document.removeEventListener('keydown', k);
+  }, [fullscreen, rangeEdit, selected.size]);
+  useEffect(() => {
+    document.body.classList.toggle('rx-sheet-open', !wide && research && (editorSheet || listDrawer));
+    document.body.classList.toggle('pure-reading', pure);
+  }, [wide, research, editorSheet, listDrawer, pure]);
+  const rangeNote = rangeEdit ? study.byId.get(rangeEdit) ?? null : null;
+  const modeExtras =
+    mode === 'read' ? (
+      <button type="button" className={`mode-extra pure-toggle ${pure ? 'on' : ''}`} aria-pressed={pure} onClick={() => update({ pureReading: !s.pureReading }, true)} title="순수 읽기 — 개인 표시와 연구 표시를 모두 숨깁니다">
+        <span className="pure-switch" aria-hidden="true" />
+        {pure ? '순수 읽기 해제' : '순수 읽기'}
+      </button>
+    ) : mode === 'annotate' ? (
+      <span className="mode-extra-group">
+        <button type="button" className="mode-extra" onClick={() => setExpanded(new Set(chapterStudies.map((n) => n.id)))}>
+          모두 펼치기
+        </button>
+        <button type="button" className="mode-extra" onClick={() => setExpanded(new Set())}>
+          모두 접기
+        </button>
+      </span>
+    ) : !wide ? (
+      <button type="button" className="mode-extra" onClick={() => setListDrawer(true)}>
+        연구 목록 ({chapterStudies.length})
+      </button>
+    ) : null;
+
   const hasAny = !!notes.data && (notes.data.notes.length > 0 || notes.data.underlines.length > 0);
 
   if (error) return <div className="fatal">{error}</div>;
@@ -261,24 +589,67 @@ export default function App() {
         onToggleStudy={toggleStudy}
         onPrint={openPrint}
         onSettings={() => setSettingsOpen(true)}
+        mode={mode}
+        onMode={setMode}
+        modeExtras={modeExtras}
+        pure={pure}
       />
-      <div className={`layout ${wide && studyVisible ? 'with-panel' : ''}`}>
+      <div
+        className={`layout ${mode === 'read' && !pure && wide && studyVisible ? 'with-panel' : ''} ${research && wide ? 'research' : ''} ${pure ? 'pure' : ''}`}
+        style={
+          research && wide
+            ? ({
+                ['--rx-list' as string]: s.panels.listOpen ? `${listW}px` : '40px',
+                ['--rx-editor' as string]: s.panels.editorOpen ? `${editorW}px` : '40px',
+              } as React.CSSProperties)
+            : undefined
+        }
+      >
+        {research && wide && (
+          <aside className={`rx-list ${s.panels.listOpen ? '' : 'folded'}`} aria-label="연구 노트 목록">
+            {s.panels.listOpen ? (
+              <Suspense fallback={null}>
+                <ResearchList
+                  chapterNotes={chapterStudies}
+                  allNotes={study.all ?? []}
+                  numOf={(id) => numMap.get(id) ?? null}
+                  refLabel={refLabel}
+                  bibleKey={bibleKey}
+                  activeId={activeId}
+                  chapterLabel={label}
+                  onSelect={(n) => activate(n.id, { scroll: true })}
+                  onAdd={() => (selected.size ? createStudy([...selected]) : ref && activate(study.add(ref, { chapterNotes: chapterStudies }).id, { title: true }))}
+                  onEditRange={startRangeEdit}
+                  onUnlink={unlinkStudy}
+                  onDelete={deleteStudy}
+                  onCollapse={() => commitPanels({ listOpen: false })}
+                />
+                <Resizer side="left" width={listW} min={200} max={460} onChange={(w) => setPanelW((x) => ({ ...x, list: w }))} onCommit={(w) => commitPanels({ list: w })} />
+              </Suspense>
+            ) : (
+              <button type="button" className="rx-rail" aria-label="연구 목록 펼치기" title="연구 목록 펼치기" onClick={() => commitPanels({ listOpen: true })}>
+                <span>연구 목록 ›</span>
+              </button>
+            )}
+          </aside>
+        )}
         <main className="page">
           {ready && text && notes.data ? (
             <Chapter
               text={text}
               bookName={bookName(index, ref!.book)}
               unit={unit}
-              underlines={notes.data.underlines}
-              notes={notes.data.notes}
+              underlines={shownUnderlines}
+              notes={disp.notes ? notes.data.notes : []}
               collapsed={collapsed}
               focusNoteId={focusNoteId}
               fontSize={s.fontSize}
               showHint={!hasAny}
               notice={index?.copyright ?? index?.notice ?? ''}
               rootRef={rootRef}
-              onMarkClick={(m, rect) => setMarkPop({ ...m, rect })}
+              onMarkClick={(m, rect) => !pure && setMarkPop({ ...m, rect })}
               onVerseNumberClick={(verse, el) => setVerseMenu({ verse, el })}
+              study={studyMarks}
               onNoteChange={notes.updateNote}
               onNoteDelete={notes.deleteNote}
               onToggleCollapse={(verse) => {
@@ -308,15 +679,53 @@ export default function App() {
             <div className="loading" aria-busy="true" />
           )}
         </main>
-        {studyVisible && notes.data && (
+        {research && wide && (
+          <div className={`rx-editor-wrap ${s.panels.editorOpen ? '' : 'folded'}`}>
+            {s.panels.editorOpen ? (
+              <Suspense fallback={null}>
+                <Resizer side="right" width={editorW} min={320} max={Math.max(420, Math.round(window.innerWidth * 0.55))} onChange={(w) => setPanelW((x) => ({ ...x, editor: w }))} onCommit={(w) => commitPanels({ editor: w })} />
+                {activeNote ? (
+                  <ResearchEditor
+                    note={activeNote}
+                    num={numMap.get(activeNote.id) ?? null}
+                    color={studyColor(activeNote)}
+                    refLabel={refLabel(activeNote)}
+                    fullscreen={fullscreen}
+                    overlay={false}
+                    editingRange={rangeEdit === activeNote.id}
+                    focusTitle={focusTitle}
+                    onFocusHandled={() => setFocusTitle(false)}
+                    onChange={studyPatch(activeNote.id)}
+                    onRefsClick={() => scrollToNote(activeNote)}
+                    onEditRange={() => (rangeEdit === activeNote.id ? finishRangeEdit() : startRangeEdit(activeNote))}
+                    onUnlink={() => unlinkStudy(activeNote)}
+                    onDelete={() => deleteStudy(activeNote)}
+                    onFullscreen={setFullscreen}
+                    onCollapse={() => commitPanels({ editorOpen: false })}
+                  />
+                ) : (
+                  <div className="rx-editor rx-editor-empty">
+                    <p>왼쪽 목록이나 본문의 연구 번호를 눌러 연구 노트를 여세요.</p>
+                    <p>절 옆 <b>+</b> 를 누르거나 절 번호를 눌러 여러 절을 고른 뒤 새 연구 노트를 만들 수 있습니다. (Shift+클릭: 연속 범위)</p>
+                  </div>
+                )}
+              </Suspense>
+            ) : (
+              <button type="button" className="rx-rail" aria-label="연구 편집기 펼치기" title="편집기 펼치기" onClick={() => commitPanels({ editorOpen: true })}>
+                <span>‹ 연구 노트</span>
+              </button>
+            )}
+          </div>
+        )}
+        {mode === 'read' && !pure && studyVisible && notes.data && (
           <StudyPanel
             label={label}
-            notes={notes.data.studyNotes}
+            notes={chapterStudies}
             overlay={!wide}
             onClose={toggleStudy}
-            onAdd={notes.addStudyNote}
-            onChange={notes.updateStudyNote}
-            onDelete={notes.deleteStudyNote}
+            onAdd={(title) => study.add(ref!, { title, chapterNotes: chapterStudies })}
+            onChange={(id, patch) => study.update(id, patch)}
+            onDelete={(id) => void study.remove(id)}
             focusId={focusStudyId}
             setFocusId={setFocusStudyId}
             onFocusHandled={clearStudyFocus}
@@ -324,6 +733,114 @@ export default function App() {
         )}
       </div>
 
+      {research && !wide && listDrawer && (
+        <div className="modal-backdrop light rx-drawer-backdrop" onClick={(e) => e.target === e.currentTarget && setListDrawer(false)}>
+          <aside className="rx-list overlay" aria-label="연구 노트 목록">
+            <Suspense fallback={null}>
+            <ResearchList
+              chapterNotes={chapterStudies}
+              allNotes={study.all ?? []}
+              numOf={(id) => numMap.get(id) ?? null}
+              refLabel={refLabel}
+              bibleKey={bibleKey}
+              activeId={activeId}
+              chapterLabel={label}
+              onSelect={(n) => {
+                setListDrawer(false);
+                activate(n.id, { scroll: true });
+              }}
+              onAdd={() => {
+                setListDrawer(false);
+                if (selected.size) createStudy([...selected]);
+                else if (ref) activate(study.add(ref, { chapterNotes: chapterStudies }).id, { title: true });
+              }}
+              onEditRange={startRangeEdit}
+              onUnlink={unlinkStudy}
+              onDelete={deleteStudy}
+              onClose={() => setListDrawer(false)}
+            />
+            </Suspense>
+          </aside>
+        </div>
+      )}
+      {research && !wide && editorSheet && activeNote && (
+        <Suspense fallback={null}>
+        <ResearchEditor
+          note={activeNote}
+          num={numMap.get(activeNote.id) ?? null}
+          color={studyColor(activeNote)}
+          refLabel={refLabel(activeNote)}
+          fullscreen={false}
+          overlay
+          editingRange={rangeEdit === activeNote.id}
+          focusTitle={focusTitle}
+          onFocusHandled={() => setFocusTitle(false)}
+          onChange={studyPatch(activeNote.id)}
+          onRefsClick={() => {
+            setEditorSheet(false);
+            scrollToNote(activeNote);
+          }}
+          onEditRange={() => startRangeEdit(activeNote)}
+          onUnlink={() => unlinkStudy(activeNote)}
+          onDelete={() => deleteStudy(activeNote)}
+          onFullscreen={() => {}}
+          onClose={() => {
+            flushSaves();
+            dropIfEmpty(activeNote.id);
+            if (isEmptyStudy(activeNote)) setActiveId(null);
+            setEditorSheet(false);
+          }}
+        />
+        </Suspense>
+      )}
+      {research && wide && !pure && <CurveOverlay activeId={activeNote && !fullscreen && s.panels.editorOpen ? activeId : null} version={`${byVerse.size}:${listW}:${editorW}:${s.panels.listOpen}:${s.panels.editorOpen}:${s.fontSize}:${chapterStudies.length}:${text?.chapter}`} />}
+      {((research && selected.size > 0) || rangeNote) && (
+        <SelectionBar
+          count={selected.size}
+          label={ref ? formatRefs(selRefs(selected), index) : ''}
+          editing={rangeNote ? { num: numMap.get(rangeNote.id) ?? null, title: rangeNote.title } : null}
+          onCreate={() => createStudy([...selected])}
+          onDone={finishRangeEdit}
+          onClear={() => {
+            setSelected(new Set());
+            anchor.current = null;
+            if (rangeEdit) {
+              setRangeEdit(null);
+              if (!wide) setEditorSheet(true);
+            }
+          }}
+        />
+      )}
+      {plusPop && ref && (
+        <Popover anchor={plusPop.el} onClose={() => setPlusPop(null)} align="end" className="rx-menu plus-pop">
+          <p className="plus-pop-q">어느 범위로 연구 노트를 만들까요?</p>
+          <button type="button" onClick={() => (createStudy([...selected]), setPlusPop(null))}>
+            선택한 {selected.size}개 절 · {formatRefs(selRefs(selected), index)}
+          </button>
+          <button type="button" onClick={() => (createStudy([plusPop.verse]), setPlusPop(null))}>
+            이 절만 · {formatRefs(selRefs([plusPop.verse]), index)}
+          </button>
+          <button type="button" onClick={() => (createStudy([...new Set([...selected, plusPop.verse])]), setPlusPop(null))}>
+            선택 + 이 절 · {formatRefs(selRefs(new Set([...selected, plusPop.verse])), index)}
+          </button>
+        </Popover>
+      )}
+      {badgePop && (
+        <Popover anchor={badgePop.el} onClose={() => setBadgePop(null)} align="start" className="rx-menu badge-pop">
+          <p className="plus-pop-q">이 절에 연결된 연구 {badgePop.ids.length}개</p>
+          {badgePop.ids.map((id) => {
+            const n = study.byId.get(id);
+            if (!n) return null;
+            return (
+              <button key={id} type="button" className="badge-pop-item" style={{ ['--rc' as string]: studyColor(n) }} onClick={() => (activate(id), setBadgePop(null))}>
+                <span className="rx-num">{numText(numMap.get(id))}</span> {n.title.trim() || '제목 없음'} <span className="rx-item-ref">{refLabel(n)}</span>
+              </button>
+            );
+          })}
+        </Popover>
+      )}
+
+      {!pure && (
       <SelectionToolbar
         rootRef={rootRef}
         underlineColor={s.underlineColor}
@@ -336,6 +853,7 @@ export default function App() {
         onNote={onNoteOnly}
         onDelete={onDelete}
       />
+      )}
 
       {markPop && notes.data && (() => {
         const live = (m: Underline | null) => (m ? notes.data!.underlines.find((u) => u.id === m.id) ?? null : null);
@@ -427,6 +945,22 @@ export default function App() {
           >
             절 전체 형광펜
           </button>
+          <button type="button" className="link-btn" onClick={() => { const v = verseMenu.verse; setVerseMenu(null); createStudy([v]); }}>
+            + 연구 노트
+          </button>
+          <button
+            type="button"
+            className="link-btn"
+            onClick={() => {
+              const v = verseMenu.verse;
+              setVerseMenu(null);
+              setMode('study');
+              setSelected(new Set([v]));
+              anchor.current = v;
+            }}
+          >
+            여러 절 선택
+          </button>
           {notes.data && (() => {
             const v = verseMenu.verse;
             const uls = notes.data.underlines.filter((u) => u.verse === v);
@@ -478,6 +1012,7 @@ export default function App() {
             const m = await runDataMigrations(settingsRef.current ?? DEFAULT_SETTINGS);
             if (m.moved) update({ last: m.settings.last, collapsedVerses: m.settings.collapsedVerses }, true);
             notes.reload();
+            study.reload();
           }}
           toast={toast}
         />
@@ -488,7 +1023,7 @@ export default function App() {
           opts={effectiveOpts}
           setOpts={setPrintOpts}
           verseNumbers={verseNumbers}
-          hasStudy={notes.data.studyNotes.some((n) => n.title.trim() || n.body.trim())}
+          hasStudy={chapterStudies.some((n) => n.title.trim() || n.body.trim())}
           onClose={() => setPrintOpen(false)}
           onPrint={() => window.print()}
         >
@@ -499,7 +1034,8 @@ export default function App() {
             notice={index?.copyright ?? index?.notice ?? ''}
             underlines={notes.data.underlines}
             notes={notes.data.notes}
-            studyNotes={notes.data.studyNotes}
+            studyNotes={chapterStudies}
+            refLabel={refLabel}
             opts={effectiveOpts}
           />
         </PrintDialog>
@@ -516,7 +1052,8 @@ export default function App() {
             notice={index?.copyright ?? index?.notice ?? ''}
             underlines={notes.data.underlines}
             notes={notes.data.notes}
-            studyNotes={notes.data.studyNotes}
+            studyNotes={chapterStudies}
+            refLabel={refLabel}
             opts={printOpen ? effectiveOpts : { ...effectiveOpts, from: verseNumbers[0], to: verseNumbers[verseNumbers.length - 1] }}
           />,
           document.getElementById('print-root')!,

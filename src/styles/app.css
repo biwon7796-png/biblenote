@@ -19,6 +19,9 @@
   --note-fs: calc(var(--fs) * 0.714); /* 21 → 15px */
   --gut: 2.1rem;
   --bar: 52px;
+  /* 머리 전체 높이 = 위 막대 + (좁은 화면에서) 보기 모드 줄 */
+  --modebar: 0px;
+  --top: calc(var(--bar) + var(--modebar));
   color-scheme: light;
 }
 
@@ -46,7 +49,7 @@ button { font: inherit; color: inherit; }
   position: sticky;
   top: 0;
   z-index: 30;
-  height: var(--bar);
+  height: var(--top);
   padding-top: env(safe-area-inset-top);
   background: color-mix(in srgb, var(--paper) 92%, transparent);
   -webkit-backdrop-filter: saturate(1.1) blur(10px);
@@ -79,7 +82,7 @@ button { font: inherit; color: inherit; }
 .pen-ind-line { width: 18px; height: 2.5px; border-radius: 2px; margin-top: 3px; }
 
 /* ── 지면 배치 ───────────────────────────────────────────── */
-.layout { min-height: calc(100vh - var(--bar)); }
+.layout { min-height: calc(100vh - var(--top)); }
 .page { padding: 0 24px; }
 .chapter { max-width: calc(var(--fs) * 29 + var(--gut)); margin: 0 auto; padding: 56px 0 0; }
 .layout.with-panel { display: grid; grid-template-columns: minmax(0, 1fr) clamp(320px, 30vw, 420px); }
@@ -250,8 +253,8 @@ button { font: inherit; color: inherit; }
 
 /* ── 연구 노트 ───────────────────────────────────────────── */
 .study {
-  position: sticky; top: var(--bar); align-self: start;
-  height: calc(100vh - var(--bar)); overflow: hidden;
+  position: sticky; top: var(--top); align-self: start;
+  height: calc(100vh - var(--top)); overflow: hidden;
   display: flex; flex-direction: column;
   padding: 0; background: var(--paper-2); border-left: 1px solid var(--rule);
   --study-x: 30px;
@@ -288,7 +291,7 @@ button { font: inherit; color: inherit; }
   padding: 4px 11px; font-size: 13px; color: var(--ink-2); cursor: pointer;
 }
 .study.overlay {
-  position: fixed; z-index: 40; top: var(--bar); right: 0; bottom: 0;
+  position: fixed; z-index: 40; top: var(--top); right: 0; bottom: 0;
   width: min(440px, 100vw); height: auto;
   box-shadow: -10px 0 40px rgba(40, 30, 20, 0.12);
   animation: slide 0.18s ease-out;
