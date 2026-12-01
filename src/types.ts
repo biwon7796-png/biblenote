@@ -52,6 +52,11 @@ export interface Underline extends Record_ {
   /** 밑줄 그은 원문 — 본문 교체 시 위치 검증용 */
   quote: string;
   color: string;
+  /**
+   * 표시 종류. 없으면 밑줄(예전 기록 포함), 'highlight' 면 형광펜(배경 강조).
+   * 형광펜도 같은 underlines 저장소에 둔다 → IndexedDB·백업 스키마를 바꾸지 않고, 예전 기록은 그대로 밑줄로 읽힌다.
+   */
+  kind?: 'highlight';
 }
 export interface VerseNote extends Record_ {
   verse: number;
@@ -75,7 +80,10 @@ export interface StudyNote extends Record_ {
 export interface Settings {
   fontSize: number;
   lineHeight: number;
+  /** 마지막으로 고른 밑줄 색 (다음 밑줄에 그대로 쓰임) */
   underlineColor: string;
+  /** 마지막으로 고른 형광펜 색 */
+  highlightColor: string;
   noteColor: string;
   showStudyPanel: boolean;
   collapsedVerses: string[];
@@ -89,10 +97,21 @@ export const PENS = [
   { hex: '#333333', name: '검정' },
 ] as const;
 
+/** 본문 형광펜 — 활자를 가리지 않는 옅은 색 (미색 지면 위에서 본문 대비 7:1 이상 유지) */
+export const HIGHLIGHT_PENS = [
+  { hex: '#FBE7A1', name: '노랑' },
+  { hex: '#D9EDBF', name: '연두' },
+  { hex: '#CDE5F4', name: '하늘' },
+  { hex: '#F7D4DD', name: '분홍' },
+  { hex: '#FADCBC', name: '주황' },
+  { hex: '#E4D8F2', name: '보라' },
+] as const;
+
 export const DEFAULT_SETTINGS: Settings = {
   fontSize: 21,
   lineHeight: 1.9,
   underlineColor: PENS[0].hex,
+  highlightColor: HIGHLIGHT_PENS[0].hex,
   noteColor: PENS[0].hex,
   showStudyPanel: true,
   collapsedVerses: [],

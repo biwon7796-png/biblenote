@@ -375,7 +375,8 @@ const counts = (page) => page.evaluate(() => ({
     const r = await printPdf('A4');
     assert(r.appHidden, '앱 화면이 인쇄됨');
     assert(r.overlaps === 0 && r.wide === 0, `겹침 ${r.overlaps}, 넘침 ${r.wide}`);
-    assert(r.ulColor.includes('184, 50, 50') || r.ulColor.includes('48, 94, 168'), r.ulColor);
+    // 밑줄 색은 펜 색 그대로 인쇄된다 (앞 시험에서 고친 ‘검정’ 이 마지막 밑줄 색으로 기억되어 다시 그은 밑줄에 쓰인다)
+    assert(['184, 50, 50', '48, 94, 168', '51, 51, 51'].some((c) => r.ulColor.includes(c)), r.ulColor);
     assert(r.text.includes('창조하시니라') && r.text.includes('여섯째 날이니라') && r.text.includes('루아흐'), '본문/필기 누락');
     assert(!r.text.includes('인쇄 · PDF 저장'), '편집 도구가 인쇄됨');
     return `${r.pages}쪽, ${r.size}, 절 ${r.verses}개`;

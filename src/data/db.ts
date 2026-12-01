@@ -62,6 +62,24 @@ export async function putRecord(store: 'studyNotes', v: StudyNote): Promise<void
 export async function putRecord(store: RecordStore, v: Underline | VerseNote | StudyNote) {
   await (await getDB()).put(store, v as never);
 }
+/**
+ * 밑줄·형광펜·필기의 여러 변경을 하나의 트랜잭션으로 쓴다 → 모두 저장되거나 하나도 저장되지 않는다
+ * (색 동기화·일괄 삭제 중 일부만 저장되어 밑줄과 필기가 어긋나는 일이 없도록).
+ */
+export async function applyRecordChanges(c: { putUl: Underline[]; delUl: string[]; putNotes: VerseNote[]; delNotes: string[] }) {
+  const db = await getDB();
+  const tx = db.transaction(['underlines', 'notes'], 'readwrite');
+  const ul = tx.objectStore('underlines');
+  const nt = tx.objectStore('notes');
+  await Promise.all([
+    ...c.delUl.map((id) => ul.delete(id)),
+    ...c.putUl.map((u) => ul.put(u)),
+    ...c.delNotes.map((id) => nt.delete(id)),
+    ...c.putNotes.map((n) => nt.put(n)),
+    tx.done,
+  ]);
+}
+
 export async function deleteRecord(store: RecordStore, id: string) {
   await (await getDB()).delete(store, id);
 }

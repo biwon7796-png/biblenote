@@ -71,8 +71,12 @@ export function PrintDocument({ text, bookName, unit, notice, underlines, notes,
             <p className="pd-line">
               <span className="pd-vn">{v.v}</span>
               {segmentVerse(v.t, uls).map((s) =>
-                s.underline ? (
-                  <span key={s.start} className="pd-ul" style={{ ['--ul' as string]: s.underline.color }}>
+                s.underline || s.highlight ? (
+                  <span
+                    key={s.start}
+                    className={`${s.underline ? 'pd-ul' : ''}${s.highlight ? ' pd-hl' : ''}`.trim()}
+                    style={{ ['--ul' as string]: s.underline?.color, ['--hl' as string]: s.highlight?.color }}
+                  >
                     {s.text}
                   </span>
                 ) : (

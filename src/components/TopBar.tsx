@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { ChapterRef, Settings, TranslationIndex } from '../types';
+import { HIGHLIGHT_PENS, type ChapterRef, type Settings, type TranslationIndex } from '../types';
 import { IconChevron, IconNext, IconPrev, IconPrint, IconSettings, IconStudy } from './Icons';
 import { PenDots, Popover } from './Popover';
 
@@ -66,7 +66,7 @@ export function TopBar(p: Props) {
           >
             <span className="pen-ind">
               <span className="pen-ind-text" style={{ color: p.settings.noteColor }}>가</span>
-              <span className="pen-ind-line" style={{ background: p.settings.underlineColor }} />
+              <span className="pen-ind-line" style={{ background: p.settings.underlineColor, boxShadow: `0 2.5px 0 1px ${p.settings.highlightColor}` }} />
             </span>
           </button>
           <button
@@ -147,6 +147,10 @@ export function TopBar(p: Props) {
           <div className="pen-row">
             <span className="pen-label">밑줄</span>
             <PenDots label="밑줄 색" value={p.settings.underlineColor} onPick={(hex) => p.update({ underlineColor: hex })} />
+          </div>
+          <div className="pen-row">
+            <span className="pen-label">형광펜</span>
+            <PenDots label="형광펜 색" pens={HIGHLIGHT_PENS} highlight value={p.settings.highlightColor} onPick={(hex) => p.update({ highlightColor: hex })} />
           </div>
           <div className="pen-row">
             <span className="pen-label">글씨</span>

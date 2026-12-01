@@ -55,10 +55,23 @@ export function Popover({ anchor, onClose, children, className = '', align = 'ce
   );
 }
 
-export function PenDots({ value, onPick, label }: { value: string; onPick: (hex: string) => void; label: string }) {
+export function PenDots({
+  value,
+  onPick,
+  label,
+  pens = PENS_LIST,
+  highlight = false,
+}: {
+  value: string;
+  onPick: (hex: string) => void;
+  label: string;
+  pens?: readonly { hex: string; name: string }[];
+  /** 형광펜 견본(옅은 색이라 테두리를 둔다) */
+  highlight?: boolean;
+}) {
   return (
-    <div className="pen-dots" role="radiogroup" aria-label={label}>
-      {PENS_LIST.map((p) => (
+    <div className={`pen-dots ${highlight ? 'hl-dots' : ''}`} role="radiogroup" aria-label={label}>
+      {pens.map((p) => (
         <button
           key={p.hex}
           type="button"

@@ -5,7 +5,8 @@ import { autosize, handleIndentKey } from '../lib/util';
 import { PenDots } from './Popover';
 
 export interface ChapterHandlers {
-  onUnderlineClick: (u: Underline, rect: DOMRect) => void;
+  /** 표시된 글자를 누름 — 그 자리의 밑줄·형광펜 */
+  onMarkClick: (m: { underline: Underline | null; highlight: Underline | null }, rect: DOMRect) => void;
   onVerseNumberClick: (verse: number, el: HTMLElement) => void;
   onNoteChange: (id: string, patch: Partial<Pick<VerseNote, 'text' | 'color'>>) => void;
   onNoteDelete: (id: string) => void;
@@ -69,7 +70,7 @@ export function Chapter(props: Props) {
               collapsed={props.collapsed.has(v.v)}
               focusNoteId={props.focusNoteId}
               fontSize={props.fontSize}
-              onUnderlineClick={props.onUnderlineClick}
+              onMarkClick={props.onMarkClick}
               onVerseNumberClick={props.onVerseNumberClick}
               onNoteChange={props.onNoteChange}
               onNoteDelete={props.onNoteDelete}
@@ -113,15 +114,16 @@ function Verse(
         </button>
         <span className="vt" data-vt={p.verse}>
           {segments.map((s) =>
-            s.underline ? (
+            s.underline || s.highlight ? (
               <span
                 key={s.start}
-                className="ul"
-                data-ul={s.underline.id}
-                style={{ ['--ul' as string]: s.underline.color }}
+                className={`${s.underline ? 'ul' : ''}${s.highlight ? ' hl' : ''}`.trim()}
+                data-ul={s.underline?.id}
+                data-hl={s.highlight?.id}
+                style={{ ['--ul' as string]: s.underline?.color, ['--hl' as string]: s.highlight?.color }}
                 onClick={(e) => {
                   if (!window.getSelection()?.isCollapsed) return;
-                  p.onUnderlineClick(s.underline!, e.currentTarget.getBoundingClientRect());
+                  p.onMarkClick({ underline: s.underline, highlight: s.highlight }, e.currentTarget.getBoundingClientRect());
                 }}
               >
                 {s.text}
