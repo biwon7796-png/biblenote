@@ -57,6 +57,8 @@ APP_URL=https://biwon7796-png.github.io/biblenote/ npm run test:e2e          # �
 | 들여쓰기 | 필기·연구 노트에서 `Tab` / `Shift+Tab` |
 | 펜 고르기 | 상단 **가** 버튼 — 밑줄 색과 글씨 색을 따로 선택 (기본 빨강) |
 | 연구 노트 | 상단 문서 아이콘. 넓은 화면은 오른쪽 패널, 모바일은 덮개 화면 |
+| 연구 노트 서식 | 패널 위 도구 모음 — 글꼴 · 크기(12–32px) · 제목 1–3/인용문 · 굵게/기울임/밑줄/취소선 · 글자색 · 형광펜 · 목록 · **⋯** (위·아래첨자, 들여쓰기, 정렬, 서식 지우기) · 실행 취소/다시 실행. 글자를 고르고 바꾸거나, 커서만 두고 바꾸면 이어 쓰는 글자에 적용 |
+| 원어 | 히브리어 문단은 자동으로 오른쪽부터(RTL), 모음기호·악센트·헬라어 기식부호 그대로 저장. 글꼴 ‘히브리어’·‘헬라어’ 로 원어 전용 글꼴 지정 |
 | 출력·PDF | 상단 프린터 → 범위(전체/절 범위)·A4/A5·필기/연구 노트 포함 선택 → **인쇄 · PDF 저장** |
 | 글자 크기·줄 간격, 백업·복원 | 상단 설정 |
 | 장 이동 | 상단 ‹ ›, 키보드 ← →, 제목을 누르면 현재 권의 장 목록 → ‘다른 권’ 으로 66권 |
@@ -78,9 +80,11 @@ src/data/db.ts                IndexedDB 스키마·마이그레이션 (사용자
 src/data/backup.ts            JSON 백업·복원·백업 형식 마이그레이션
 src/data/useChapterNotes.ts   장 단위 필기 상태 + 자동 저장
 src/components/               화면 (본문, 연구 노트, 출력, 설정 …)
+src/editor/                   연구 노트 서식 편집기 (도구 모음, 확장, 허용 목록 정제, 글꼴)
 src/styles/app.css            화면 조판
 src/styles/print.css          인쇄 조판 (미리보기와 공용)
 tests/e2e.cjs                 Playwright 실제 브라우저 검증 + 스크린샷
+tests/editor.cjs              연구 노트 편집기 검증 (28항목)
 ```
 
 ### 데이터
@@ -131,14 +135,26 @@ tests/e2e.cjs                 Playwright 실제 브라우저 검증 + 스크린�
 밑줄에는 그은 원문(`quote`)이 저장되어 있어 번역본 사이 필기 이전 도구를 만들 수 있습니다
 (시제품 샘플 본문 → 개역한글 이전이 `src/data/migrations.ts` 에 그 방식으로 구현되어 있습니다).
 
+### 연구 노트 서식 (편집기)
+
+- 편집기: [Tiptap 3](https://tiptap.dev) (MIT, ProseMirror 기반) — 필요한 확장만 골라 씀, 연구 노트를 열 때 따로 불러옴(첫 화면 영향 없음)
+- 저장: `StudyNote.rich`(정제한 HTML) + `StudyNote.body`(같은 내용의 일반 텍스트). `rich` 는 선택 필드라 IndexedDB·백업 스키마 버전은 그대로이고,
+  예전 노트(`rich` 없음)는 고치기 전까지 기록을 건드리지 않음. 예전 버전 앱·백업 파일도 `body` 로 내용을 읽을 수 있음
+- 안전: 저장할 때·백업을 복원할 때·인쇄할 때 `src/editor/format.ts` 허용 목록으로 정제 (스크립트·이벤트 속성·링크·외부 주소·임의 스타일 제거)
+- 글꼴(모두 SIL OFL 1.1, 자체 호스팅): Noto Serif Hebrew(히브리어, 테아밈 포함)·Gentium Book Plus(다중 악센트 헬라어)는 처음부터 오프라인 저장,
+  프리텐다드·Noto Sans KR·나눔명조·나눔손글씨 펜은 처음 쓸 때 쓰인 글자 묶음만 내려받아 오프라인 저장
+
 ## 검증
 
 ```bash
 npm run build && npm run preview   # 다른 창
 npm run test:e2e                   # docs/screenshots/ 에 스크린샷·PDF·결과 저장
+npm run test:editor                # 연구 노트 편집기 (서식·원어·IME·무손실·XSS·오프라인·모바일·다크 모드)
 ```
 
 ## 라이선스
 
 - 글꼴: Noto Serif KR — SIL Open Font License 1.1 (`@fontsource/noto-serif-kr`, 앱에 포함되어 오프라인 사용 가능)
+- 연구 노트 글꼴: Pretendard, Noto Sans KR, 나눔명조, 나눔손글씨 펜, Noto Serif Hebrew, Gentium Book Plus — 모두 SIL Open Font License 1.1
+- 편집기: Tiptap · ProseMirror — MIT
 - 성경 본문: 성경전서 개역한글판 © 대한성서공회 1961 (저작재산권 보호기간 만료). 출처 기록은 `data-src/krv/SOURCE.md`.

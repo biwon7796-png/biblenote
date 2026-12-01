@@ -49,6 +49,14 @@ async function selectText(page, verse, phrase) {
   }, [verse, phrase]);
   await page.waitForSelector('.sel-toolbar');
 }
+/** 연구 노트 편집기에 여러 줄 입력 — 줄마다 Enter 로 새 문단 */
+async function typeLines(page, text) {
+  const lines = text.split('\n');
+  for (let i = 0; i < lines.length; i++) {
+    if (i) await page.keyboard.press('Enter');
+    if (lines[i]) await page.keyboard.insertText(lines[i]);
+  }
+}
 const counts = (page) => page.evaluate(() => ({
   ul: document.querySelectorAll('.chapter [data-ul]').length,
   uls: new Set([...document.querySelectorAll('.chapter [data-ul]')].map((e) => e.dataset.ul)).size,
@@ -192,17 +200,19 @@ const counts = (page) => page.evaluate(() => ({
 
   await check('연구 노트 작성 (제목 자유, 제안 제목 사용)', async () => {
     await page.click('.chip:has-text("문학적 구조")');
-    await page.keyboard.insertText('A  1–2절   서론: 혼돈·공허·흑암\nB  3–13절  형태를 만드심 (빛 · 궁창 · 뭍과 식물)\nB′ 14–31절 채우심 (광명 · 새와 물고기 · 짐승과 사람)\n\n“저녁이 되며 아침이 되니” 여섯 번 반복되는 후렴이 단락을 나눈다.');
+    await page.waitForSelector('.study-body:focus');
+    await typeLines(page, 'A  1–2절   서론: 혼돈·공허·흑암\nB  3–13절  형태를 만드심 (빛 · 궁창 · 뭍과 식물)\nB′ 14–31절 채우심 (광명 · 새와 물고기 · 짐승과 사람)\n\n“저녁이 되며 아침이 되니” 여섯 번 반복되는 후렴이 단락을 나눈다.');
     await page.click('.study-add .link-btn');
     await page.keyboard.insertText('창조 언약의 질서');
     await page.keyboard.press('Enter');
     await page.waitForSelector('.study-body:focus');
-    await page.keyboard.insertText('말씀 → 이루어짐 → 이름 붙이심 → 보시기에 좋음.\n창조는 혼돈을 몰아내는 ‘구별’의 연속이다.');
+    await typeLines(page, '말씀 → 이루어짐 → 이름 붙이심 → 보시기에 좋음.\n창조는 혼돈을 몰아내는 ‘구별’의 연속이다.');
     await page.click('.chip:has-text("개인 묵상")');
+    await page.waitForSelector('.study-body:focus');
     await page.keyboard.insertText('내 안의 혼돈과 공허 위에도 하나님의 영이 머무신다. 오늘 하루 ‘빛이 있으라’는 말씀을 붙든다.');
     await page.locator('.chapter').click({ position: { x: 5, y: 5 } });
     assert((await counts(page)).study === 3, '연구 노트 수');
-    const body = await page.locator('.study-entry:has(input[value="창조 언약의 질서"]) textarea').inputValue();
+    const body = await page.locator('.study-entry:has(input[value="창조 언약의 질서"]) .study-body').innerText();
     assert(body.startsWith('말씀'), `제목 Enter 가 본문에 줄바꿈을 남김: ${JSON.stringify(body.slice(0, 5))}`);
     return '3개';
   });

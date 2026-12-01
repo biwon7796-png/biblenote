@@ -97,7 +97,7 @@ export function useChapterNotes(ref: ChapterRef | null) {
         void putRecord('studyNotes', sn);
         return sn;
       },
-      updateStudyNote(id: string, patch: Partial<Pick<StudyNote, 'title' | 'body'>>) {
+      updateStudyNote(id: string, patch: Partial<Pick<StudyNote, 'title' | 'body' | 'rich'>>) {
         set((st) => ({ ...st, studyNotes: st.studyNotes.map((n) => (n.id === id ? { ...n, ...patch, updatedAt: now() } : n)) }));
         saveLater(`study:${id}`, () => {
           const n = find('studyNotes', id);

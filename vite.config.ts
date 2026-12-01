@@ -34,6 +34,22 @@ export default defineConfig({
       workbox: {
         // 앱 셸, 성경 본문 JSON, 한글 폰트(woff2)까지 모두 미리 캐시 → 완전 오프라인 동작
         globPatterns: ['**/*.{js,css,html,svg,png,json,woff2}'],
+        // 연구 노트용 한글 글꼴(프리텐다드·본고딕·나눔명조·나눔손글씨)은 수 MB 라 미리 받지 않고,
+        // 처음 쓸 때 받은 글자 묶음만 아래 runtimeCaching 으로 오프라인 저장한다.
+        // (히브리어·헬라어 글꼴은 수십 KB 라 위 globPatterns 로 미리 저장)
+        globIgnores: ['**/PretendardVariable*', '**/noto-sans-kr-*', '**/nanum-myeongjo-*', '**/nanum-pen-script-*'],
+        runtimeCaching: [
+          {
+            urlPattern: ({ url, sameOrigin }) =>
+              sameOrigin && /\/assets\/(PretendardVariable|noto-sans-kr-|nanum-myeongjo-|nanum-pen-script-)[^/]*\.woff2$/.test(url.pathname),
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'biblenote-note-fonts',
+              expiration: { maxEntries: 600 },
+              cacheableResponse: { statuses: [200] },
+            },
+          },
+        ],
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
         navigateFallback: 'index.html',
       },
