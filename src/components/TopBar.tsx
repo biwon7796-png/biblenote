@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { ChapterRef, Settings, TranslationIndex } from '../types';
+import { HIGHLIGHT_PENS, type ChapterRef, type Settings, type TranslationIndex, type ViewMode } from '../types';
 import { IconChevron, IconNext, IconPrev, IconPrint, IconSettings, IconStudy } from './Icons';
 import { PenDots, Popover } from './Popover';
 
@@ -16,7 +16,48 @@ interface Props {
   onToggleStudy: () => void;
   onPrint: () => void;
   onSettings: () => void;
+  mode: ViewMode;
+  onMode: (m: ViewMode) => void;
+  /** 모드별 보조 단추 (순수 읽기, 목록, 모두 펼치기 …) */
+  modeExtras?: React.ReactNode;
+  pure: boolean;
 }
+
+const MODES: { id: ViewMode; label: string; short: string; icon: React.ReactNode }[] = [
+  {
+    id: 'read',
+    label: '성경 읽기',
+    short: '읽기',
+    icon: (
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round">
+        <path d="M3 5.5c3-1.3 6-1.3 9 .6 3-1.9 6-1.9 9-.6v13c-3-1.3-6-1.3-9 .6-3-1.9-6-1.9-9-.6z" />
+        <path d="M12 6v13" />
+      </svg>
+    ),
+  },
+  {
+    id: 'study',
+    label: '연구 모드',
+    short: '연구',
+    icon: (
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round">
+        <circle cx="10.5" cy="10.5" r="6" />
+        <path d="M15 15l5 5" />
+      </svg>
+    ),
+  },
+  {
+    id: 'annotate',
+    label: '주석 모드',
+    short: '주석',
+    icon: (
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M4 20l4-1L19 8l-3-3L5 16z" />
+        <path d="M14 7l3 3" />
+      </svg>
+    ),
+  },
+];
 
 export function TopBar(p: Props) {
   const [picker, setPicker] = useState<HTMLElement | null>(null);
@@ -46,7 +87,7 @@ export function TopBar(p: Props) {
             setPicker(picker ? null : e.currentTarget);
           }}
         >
-          {p.label} <IconChevron />
+          <span className="tb-title-text">{p.label}</span> <IconChevron />
         </button>
         <nav className="tb-nav" aria-label="장 이동">
           <button type="button" className="icon-btn" aria-label="이전 장" disabled={!p.prev} onClick={() => p.prev && p.go(p.prev)}>
@@ -56,7 +97,29 @@ export function TopBar(p: Props) {
             <IconNext />
           </button>
         </nav>
+        <div className="mode-bar">
+          <div className="mode-seg" role="tablist" aria-label="보기 모드">
+            {MODES.map((m) => (
+              <button
+                key={m.id}
+                type="button"
+                role="tab"
+                aria-selected={p.mode === m.id}
+                className={`mode-btn ${p.mode === m.id ? 'on' : ''}`}
+                data-mode={m.id}
+                title={m.label}
+                onClick={() => p.onMode(m.id)}
+              >
+                {m.icon}
+                <span className="mode-long">{m.label}</span>
+                <span className="mode-short">{m.short}</span>
+              </button>
+            ))}
+          </div>
+          {p.modeExtras}
+        </div>
         <div className="tb-tools">
+          {!p.pure && (
           <button
             type="button"
             className="icon-btn pen-btn"
@@ -66,9 +129,11 @@ export function TopBar(p: Props) {
           >
             <span className="pen-ind">
               <span className="pen-ind-text" style={{ color: p.settings.noteColor }}>가</span>
-              <span className="pen-ind-line" style={{ background: p.settings.underlineColor }} />
+              <span className="pen-ind-line" style={{ background: p.settings.underlineColor, boxShadow: `0 2.5px 0 1px ${p.settings.highlightColor}` }} />
             </span>
           </button>
+          )}
+          {!p.pure && (
           <button
             type="button"
             className={`icon-btn ${p.studyOpen ? 'active' : ''}`}
@@ -79,6 +144,7 @@ export function TopBar(p: Props) {
           >
             <IconStudy />
           </button>
+          )}
           <button type="button" className="icon-btn" aria-label="출력" title="출력 · PDF" onClick={p.onPrint}>
             <IconPrint />
           </button>
@@ -147,6 +213,10 @@ export function TopBar(p: Props) {
           <div className="pen-row">
             <span className="pen-label">밑줄</span>
             <PenDots label="밑줄 색" value={p.settings.underlineColor} onPick={(hex) => p.update({ underlineColor: hex })} />
+          </div>
+          <div className="pen-row">
+            <span className="pen-label">형광펜</span>
+            <PenDots label="형광펜 색" pens={HIGHLIGHT_PENS} highlight value={p.settings.highlightColor} onPick={(hex) => p.update({ highlightColor: hex })} />
           </div>
           <div className="pen-row">
             <span className="pen-label">글씨</span>

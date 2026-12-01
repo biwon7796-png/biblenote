@@ -56,6 +56,29 @@ export function SettingsPanel({ settings, update, index, persisted, onClose, onR
           )}
         </section>
 
+        <section className="sheet-sec" aria-label="표시">
+          <h3>표시</h3>
+          {(
+            [
+              ['underline', '개인 밑줄'],
+              ['highlight', '개인 형광펜'],
+              ['notes', '필기(메모)'],
+              ['studyNumbers', '연구 번호'],
+              ['brackets', '연구 연결 막대·브래킷'],
+            ] as const
+          ).map(([k, label]) => (
+            <label key={k} className="check">
+              <input type="checkbox" checked={settings.display[k]} onChange={(e) => update({ display: { ...settings.display, [k]: e.target.checked } })} />
+              {label}
+            </label>
+          ))}
+          <label className="check">
+            <input type="checkbox" checked={settings.pureReading} onChange={(e) => update({ pureReading: e.target.checked, ...(e.target.checked ? { viewMode: 'read' as const } : {}) })} />
+            순수 읽기 (성경 읽기 모드에서 모든 표시 숨김)
+          </label>
+          <p className="sheet-note sheet-muted">화면에서만 숨깁니다. 밑줄·필기·연구 노트는 그대로 저장되어 있습니다.</p>
+        </section>
+
         <section className="sheet-sec">
           <h3>백업과 복원</h3>
           {counts && (

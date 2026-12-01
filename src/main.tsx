@@ -4,6 +4,7 @@ import '@fontsource/noto-serif-kr/400.css';
 import '@fontsource/noto-serif-kr/600.css';
 import './styles/app.css';
 import './styles/print.css';
+import './styles/research.css';
 import App from './App';
 
 if (/iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) {

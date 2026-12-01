@@ -62,16 +62,41 @@ export async function putRecord(store: 'studyNotes', v: StudyNote): Promise<void
 export async function putRecord(store: RecordStore, v: Underline | VerseNote | StudyNote) {
   await (await getDB()).put(store, v as never);
 }
+/**
+ * 밑줄·형광펜·필기의 여러 변경을 하나의 트랜잭션으로 쓴다 → 모두 저장되거나 하나도 저장되지 않는다
+ * (색 동기화·일괄 삭제 중 일부만 저장되어 밑줄과 필기가 어긋나는 일이 없도록).
+ */
+export async function applyRecordChanges(c: { putUl: Underline[]; delUl: string[]; putNotes: VerseNote[]; delNotes: string[] }) {
+  const db = await getDB();
+  const tx = db.transaction(['underlines', 'notes'], 'readwrite');
+  const ul = tx.objectStore('underlines');
+  const nt = tx.objectStore('notes');
+  await Promise.all([
+    ...c.delUl.map((id) => ul.delete(id)),
+    ...c.putUl.map((u) => ul.put(u)),
+    ...c.delNotes.map((id) => nt.delete(id)),
+    ...c.putNotes.map((n) => nt.put(n)),
+    tx.done,
+  ]);
+}
+
 export async function deleteRecord(store: RecordStore, id: string) {
   await (await getDB()).delete(store, id);
 }
 
 export async function loadSettings(): Promise<Settings> {
   const row = await (await getDB()).get('meta', 'settings');
-  return { ...DEFAULT_SETTINGS, ...((row?.value as Partial<Settings>) ?? {}) };
+  const v = (row?.value as Partial<Settings>) ?? {};
+  // 새로 생긴 묶음 설정은 기본값 위에 합친다 (예전 설정에는 없음)
+  return { ...DEFAULT_SETTINGS, ...v, display: { ...DEFAULT_SETTINGS.display, ...v.display }, panels: { ...DEFAULT_SETTINGS.panels, ...v.panels } };
 }
 export async function saveSettings(s: Settings) {
   await (await getDB()).put('meta', { key: 'settings', value: s });
+}
+
+/** 모든 연구 노트 (연구 목록·검색·장별 연결 색인을 메모리에서 만든다) */
+export async function getAllStudyNotes() {
+  return (await getDB()).getAll('studyNotes');
 }
 
 export async function getAll() {

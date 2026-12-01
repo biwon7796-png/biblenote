@@ -1,6 +1,8 @@
 import { DATA_SCHEMA_VERSION, getAll, mergeAll } from './db';
 import type { StudyNote, Underline, VerseNote } from '../types';
 import { sanitizeRich } from '../editor/format';
+import { normalizeRefs } from '../lib/refs';
+import { RESEARCH_COLORS } from '../types';
 
 /** 백업 형식 ID — 앱 이름(BibleNote)과 무관한 고정값. 바꾸면 기존 백업을 복원할 수 없다. */
 export const BACKUP_FORMAT = 'bible-study-notes-backup';
@@ -77,6 +79,15 @@ export function parseBackup(text: string): BackupFile {
     if (typeof n.body !== 'string') n.body = '';
     if (typeof n.rich === 'string') n.rich = sanitizeRich(n.rich);
     else delete n.rich;
+    // 연구 연결(선택 필드): 절 참조·태그·색을 형식대로만 남긴다
+    if (Array.isArray(n.refs)) {
+      const refs = normalizeRefs(n.refs);
+      if (refs.length) n.refs = refs;
+      else delete n.refs;
+    } else delete n.refs;
+    if (Array.isArray(n.tags)) n.tags = [...new Set(n.tags.filter((t): t is string => typeof t === 'string').map((t) => t.trim().slice(0, 40)).filter(Boolean))];
+    else delete n.tags;
+    if (typeof n.color !== 'string' || !RESEARCH_COLORS.some((c) => c.hex === n.color)) delete n.color;
   }
   return b;
 }

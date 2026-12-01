@@ -37,9 +37,11 @@ interface Props {
   notes: VerseNote[];
   studyNotes: StudyNote[];
   opts: PrintOptions;
+  /** 연구 노트의 연결 범위 표기 (예: 렘 18:2–4) */
+  refLabel?: (n: StudyNote) => string;
 }
 
-export function PrintDocument({ text, bookName, unit, notice, underlines, notes, studyNotes, opts }: Props) {
+export function PrintDocument({ text, bookName, unit, notice, underlines, notes, studyNotes, opts, refLabel }: Props) {
   // 서식 노트에 쓴 글꼴(@font-face)을 인쇄 전에 불러 둔다
   useEffect(() => {
     if (opts.includeStudy && studyNotes.some((n) => n.rich)) void import('../editor/fonts').then((f) => studyNotes.forEach((n) => f.loadFontsIn(n.rich)));
@@ -71,8 +73,12 @@ export function PrintDocument({ text, bookName, unit, notice, underlines, notes,
             <p className="pd-line">
               <span className="pd-vn">{v.v}</span>
               {segmentVerse(v.t, uls).map((s) =>
-                s.underline ? (
-                  <span key={s.start} className="pd-ul" style={{ ['--ul' as string]: s.underline.color }}>
+                s.underline || s.highlight ? (
+                  <span
+                    key={s.start}
+                    className={`${s.underline ? 'pd-ul' : ''}${s.highlight ? ' pd-hl' : ''}`.trim()}
+                    style={{ ['--ul' as string]: s.underline?.color, ['--hl' as string]: s.highlight?.color }}
+                  >
                     {s.text}
                   </span>
                 ) : (
@@ -99,7 +105,12 @@ export function PrintDocument({ text, bookName, unit, notice, underlines, notes,
             const rich = richForPrint(n.rich);
             return (
               <div key={n.id} className="pd-study-entry">
-                {n.title.trim() && <h3>{n.title}</h3>}
+                {(n.title.trim() || n.refs?.length) && (
+                  <h3>
+                    {n.title.trim()}
+                    {n.refs?.length && refLabel ? <span className="pd-study-ref"> ({refLabel(n)})</span> : null}
+                  </h3>
+                )}
                 {rich ? <div className="rt" dangerouslySetInnerHTML={{ __html: rich }} /> : n.body.trim() && <p>{n.body.trim()}</p>}
               </div>
             );
