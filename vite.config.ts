@@ -2,7 +2,12 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 
+// 배포 위치에 따른 기준 경로. GitHub Pages 는 /biblenote/, 로컬 개발·미리보기는 /
+// (본문 데이터·manifest·서비스 워커 경로가 모두 이 값을 따른다)
+const base = process.env.BASE_PATH ?? '/';
+
 export default defineConfig({
+  base,
   define: { __APP_VERSION__: JSON.stringify(process.env.npm_package_version ?? '0.1.0') },
   plugins: [
     react(),

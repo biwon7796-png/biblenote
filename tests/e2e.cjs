@@ -235,7 +235,7 @@ const counts = (page) => page.evaluate(() => ({
   await shot(page, '04-pc-스크롤-복원(20절).png');
 
   await check('개역한글 66권 1,189장 목차·출처 표시', async () => {
-    const idx = await page.evaluate(() => fetch('/bible/krv/index.json').then((r) => r.json()));
+    const idx = await page.evaluate(() => fetch('bible/krv/index.json').then((r) => r.json()));
     const chapters = idx.books.reduce((n, b) => n + b.chapters.length, 0);
     assert(idx.books.length === 66 && chapters === 1189, `${idx.books.length}권 ${chapters}장`);
     const head = await page.locator('.ch-notice').textContent();

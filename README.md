@@ -20,6 +20,30 @@ npm run preview        # http://localhost:4173
 설치형 앱(PWA): 크롬/엣지 주소창의 설치 아이콘, iPhone·iPad 는 Safari 공유 → ‘홈 화면에 추가’.
 한 번 열면 본문·글꼴·앱 전체가 저장되어 오프라인에서도 열립니다.
 
+## 웹에서 쓰기 · 설치
+
+**https://biwon7796-png.github.io/biblenote/**
+
+- **iPhone·iPad (Safari)**: 주소를 연다 → 공유 버튼 → ‘홈 화면에 추가’
+- **Android (Chrome)**: 주소를 연다 → 메뉴(⋮) → ‘앱 설치’ 또는 ‘홈 화면에 추가’
+- **PC (Chrome·Edge)**: 주소창 오른쪽의 설치 아이콘 → ‘설치’
+
+한 번 열면 성경 66권·글꼴·앱 전체가 기기에 저장되어 인터넷 없이도 열립니다.
+필기와 연구 노트는 **그 기기의 브라우저 안에만** 저장되며 어떤 서버로도 보내지 않습니다.
+다른 기기로 옮길 때는 설정 → ‘JSON 백업 내려받기’ → 새 기기에서 ‘백업에서 복원’.
+(같은 기기라도 브라우저·주소가 다르면 저장 공간이 따로입니다. 예: 로컬 개발 주소의 필기는 배포 주소에 보이지 않음)
+
+### 배포 (GitHub Pages)
+
+`main` 에 push 하면 `.github/workflows/deploy-pages.yml` 이 빌드(개역한글 완전성 검사 포함)한 뒤 Pages 에 배포합니다.
+처음 한 번만 저장소 **Settings → Pages → Build and deployment → Source: GitHub Actions** 로 설정합니다.
+배포 빌드는 `BASE_PATH=/biblenote/` 로 만들어지고, 로컬 개발·미리보기는 `/` 를 씁니다.
+
+```bash
+BASE_PATH=/biblenote/ npm run build && BASE_PATH=/biblenote/ npm run preview   # 배포와 같은 경로로 미리보기
+APP_URL=https://biwon7796-png.github.io/biblenote/ npm run test:e2e          # 배포 주소에서 테스트
+```
+
 ## 사용법
 
 | 하고 싶은 일 | 방법 |
