@@ -1,5 +1,6 @@
 import { DATA_SCHEMA_VERSION, getAll, mergeAll } from './db';
 import type { StudyNote, Underline, VerseNote } from '../types';
+import { sanitizeRich } from '../editor/format';
 
 /** 백업 형식 ID — 앱 이름(BibleNote)과 무관한 고정값. 바꾸면 기존 백업을 복원할 수 없다. */
 export const BACKUP_FORMAT = 'bible-study-notes-backup';
@@ -70,6 +71,12 @@ export function parseBackup(text: string): BackupFile {
     for (const r of b.data[k] as { id?: unknown; chapterKey?: unknown }[]) {
       if (typeof r.id !== 'string' || typeof r.chapterKey !== 'string') throw new Error('백업 파일이 손상되었습니다.');
     }
+  }
+  // 서식 있는 연구 노트: 다른 곳에서 만들거나 고친 파일일 수 있으므로 복원 전에 허용 목록으로 다시 정제한다
+  for (const n of b.data.studyNotes) {
+    if (typeof n.body !== 'string') n.body = '';
+    if (typeof n.rich === 'string') n.rich = sanitizeRich(n.rich);
+    else delete n.rich;
   }
   return b;
 }

@@ -1,6 +1,9 @@
+import { useEffect } from 'react';
 import type { ChapterText, StudyNote, Underline, VerseNote } from '../types';
 import { segmentVerse } from '../lib/segments';
 import { shortQuote } from './Chapter';
+import { richForPrint } from '../editor/format';
+import '../editor/rich.css';
 
 export type Paper = 'A4' | 'A5';
 export interface PrintOptions {
@@ -37,6 +40,10 @@ interface Props {
 }
 
 export function PrintDocument({ text, bookName, unit, notice, underlines, notes, studyNotes, opts }: Props) {
+  // 서식 노트에 쓴 글꼴(@font-face)을 인쇄 전에 불러 둔다
+  useEffect(() => {
+    if (opts.includeStudy && studyNotes.some((n) => n.rich)) void import('../editor/fonts').then((f) => studyNotes.forEach((n) => f.loadFontsIn(n.rich)));
+  }, [opts.includeStudy, studyNotes]);
   const verses = text.verses.filter((v) => v.v >= opts.from && v.v <= opts.to);
   const whole = opts.from <= text.verses[0]?.v && opts.to >= text.verses[text.verses.length - 1]?.v;
   const study = [...studyNotes].filter((n) => n.title.trim() || n.body.trim()).sort((a, b) => a.order - b.order);
@@ -88,12 +95,15 @@ export function PrintDocument({ text, bookName, unit, notice, underlines, notes,
       {opts.includeStudy && study.length > 0 && (
         <section className="pd-study">
           <h2 className="pd-study-h">연구 노트</h2>
-          {study.map((n) => (
-            <div key={n.id} className="pd-study-entry">
-              {n.title.trim() && <h3>{n.title}</h3>}
-              {n.body.trim() && <p>{n.body.trim()}</p>}
-            </div>
-          ))}
+          {study.map((n) => {
+            const rich = richForPrint(n.rich);
+            return (
+              <div key={n.id} className="pd-study-entry">
+                {n.title.trim() && <h3>{n.title}</h3>}
+                {rich ? <div className="rt" dangerouslySetInnerHTML={{ __html: rich }} /> : n.body.trim() && <p>{n.body.trim()}</p>}
+              </div>
+            );
+          })}
         </section>
       )}
     </div>

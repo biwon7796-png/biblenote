@@ -62,7 +62,13 @@ export interface VerseNote extends Record_ {
 }
 export interface StudyNote extends Record_ {
   title: string;
+  /** 일반 텍스트 본문 — 예전 버전 앱·인쇄 대체·빈 노트 판정용. 서식 노트에서도 항상 함께 저장한다. */
   body: string;
+  /**
+   * 서식 있는 본문(정제된 HTML 조각, editor/format.ts 허용 목록). 없으면 body 가 곧 내용(예전 노트).
+   * 선택 필드라 IndexedDB·백업 스키마 버전을 바꾸지 않는다 — 예전 앱은 이 필드를 무시하고 body 를 읽는다.
+   */
+  rich?: string;
   order: number;
 }
 
