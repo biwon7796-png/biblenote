@@ -120,6 +120,7 @@ const overflow = (page) => page.evaluate(() => document.documentElement.scrollWi
   await ready(page);
   await mode(page, 'study');
   await page.waitForSelector('.rx-list');
+  await page.waitForSelector('.rx-item'); // 연구 목록은 연구 모드에서 지연 로딩된다
 
   await check('기존 연구 노트 호환 (절 연결 없는 일반 텍스트·서식 노트 = 장 단위 연구, 기록 그대로)', async () => {
     const items = await page.locator('.rx-item-ref').allInnerTexts();
