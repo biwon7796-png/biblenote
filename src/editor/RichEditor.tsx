@@ -16,7 +16,7 @@ import Highlight from '@tiptap/extension-highlight';
 import TextAlign from '@tiptap/extension-text-align';
 import Subscript from '@tiptap/extension-subscript';
 import Superscript from '@tiptap/extension-superscript';
-import { BlockAttrs, BnTextStyle, changeIndent } from './extensions';
+import { BlockAttrs, BnTextStyle, RefCard, changeIndent } from './extensions';
 import { DEFAULT_SIZE, FONTS, HIGHLIGHTS, SIZES, TEXT_COLORS, docToPlain, normColor, plainToDoc, sanitizeRich } from './format';
 import { Popover } from '../components/Popover';
 import { loadFonts, loadFontsIn } from './fonts';
@@ -62,6 +62,7 @@ export const RichEditor = forwardRef<RichEditorHandle, EditorProps>(function Ric
       Subscript,
       Superscript,
       BlockAttrs,
+      RefCard,
     ],
     // 예전 노트(rich 없음)는 줄마다 문단으로만 펼친다 — 고치기 전에는 저장하지 않으므로 기록은 그대로
     content: p.rich ? sanitizeRich(p.rich) : plainToDoc(p.body),

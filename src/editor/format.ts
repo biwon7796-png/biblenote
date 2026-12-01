@@ -76,6 +76,7 @@ function cleanNode(src: Node, doc: Document): Node[] {
   tag = ALIAS[tag] ?? tag;
   const kids = () => [...el.childNodes].flatMap((c) => cleanNode(c, doc));
   if (tag === 'BR') return [doc.createElement('br')];
+  if (tag === 'ASIDE' && el.hasAttribute('data-ref-card')) return [refCard(el, doc)];
   if (!BLOCKS.has(tag) && !MARKS.has(tag)) {
     // 허용하지 않는 요소: 스크립트·스타일 등은 내용째 버리고, 나머지는 글자만 남긴다
     if (/^(SCRIPT|STYLE|IFRAME|OBJECT|EMBED|TEMPLATE|NOSCRIPT|SVG|MATH|IMG|VIDEO|AUDIO|LINK|META|INPUT|TEXTAREA|SELECT|BUTTON|FORM)$/.test(tag)) return [];
@@ -111,6 +112,33 @@ function cleanNode(src: Node, doc: Document): Node[] {
   if (style.length) out.setAttribute('style', style.join('; '));
   for (const k of kids()) out.appendChild(k);
   return [out];
+}
+
+/**
+ * 연구 참조 카드(설교 원고 안의 출처 표시): <aside data-ref-card …>발췌</aside>
+ * 허용하는 것은 정해진 data-* 값과 글자뿐 — 원본 연구 id, 자료 id, 제목, 본문 표기, 발췌, 발췌 시점.
+ */
+const ID = /^[A-Za-z0-9_-]{1,64}$/;
+function refCard(el: HTMLElement, doc: Document): HTMLElement {
+  const out = doc.createElement('aside');
+  out.setAttribute('data-ref-card', '');
+  const id = (k: string) => {
+    const v = el.getAttribute(k) ?? '';
+    if (ID.test(v)) out.setAttribute(k, v);
+  };
+  const txt = (k: string, max: number) => {
+    const v = (el.getAttribute(k) ?? '').replace(/[\u0000-\u001f]/g, ' ').slice(0, max);
+    if (v) out.setAttribute(k, v);
+    return v;
+  };
+  id('data-study');
+  id('data-material');
+  txt('data-title', 300);
+  txt('data-refs', 120);
+  const at = el.getAttribute('data-at') ?? '';
+  if (/^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/.test(at)) out.setAttribute('data-at', at);
+  out.textContent = txt('data-text', 4000);
+  return out;
 }
 
 /** 허용 목록 밖의 요소·속성·스타일을 모두 걷어낸 HTML. 결과는 새로 만든 노드로만 이루어진다. */

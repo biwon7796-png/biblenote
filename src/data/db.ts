@@ -1,5 +1,6 @@
 import { openDB, type DBSchema, type IDBPDatabase, type IDBPTransaction, type StoreNames } from 'idb';
 import { DEFAULT_SETTINGS, type Settings, type StudyNote, type Underline, type VerseNote } from '../types';
+import type { Sermon } from '../sermon/model';
 
 /**
  * IndexedDB 스키마.
@@ -88,7 +89,7 @@ export async function loadSettings(): Promise<Settings> {
   const row = await (await getDB()).get('meta', 'settings');
   const v = (row?.value as Partial<Settings>) ?? {};
   // 새로 생긴 묶음 설정은 기본값 위에 합친다 (예전 설정에는 없음)
-  return { ...DEFAULT_SETTINGS, ...v, display: { ...DEFAULT_SETTINGS.display, ...v.display }, panels: { ...DEFAULT_SETTINGS.panels, ...v.panels } };
+  return { ...DEFAULT_SETTINGS, ...v, display: { ...DEFAULT_SETTINGS.display, ...v.display }, panels: { ...DEFAULT_SETTINGS.panels, ...v.panels }, sermonPanels: { ...DEFAULT_SETTINGS.sermonPanels, ...v.sermonPanels } };
 }
 export async function saveSettings(s: Settings) {
   await (await getDB()).put('meta', { key: 'settings', value: s });
@@ -99,19 +100,35 @@ export async function getAllStudyNotes() {
   return (await getDB()).getAll('studyNotes');
 }
 
+// ── 설교 프로젝트 ───────────────────────────────────────────────
+// 설교는 meta 저장소에 'sermon:<id>' 키로 둔다 → IndexedDB 버전을 올리지 않아 열려 있는 예전 탭·예전 백업과 충돌하지 않는다.
+const SERMON = 'sermon:';
+const sermonRange = () => IDBKeyRange.bound(SERMON, `${SERMON}\uffff`);
+export async function getAllSermons(): Promise<Sermon[]> {
+  const rows = await (await getDB()).getAll('meta', sermonRange());
+  return rows.map((r) => r.value as Sermon);
+}
+export async function putSermon(s: Sermon) {
+  await (await getDB()).put('meta', { key: SERMON + s.id, value: s });
+}
+export async function deleteSermon(id: string) {
+  await (await getDB()).delete('meta', SERMON + id);
+}
+
 export async function getAll() {
   const db = await getDB();
   return {
     underlines: await db.getAll('underlines'),
     notes: await db.getAll('notes'),
     studyNotes: await db.getAll('studyNotes'),
+    sermons: await getAllSermons(),
   };
 }
 
 /** 병합 복원: 같은 ID 는 수정일이 더 최근인 쪽을 남긴다. 기존 자료를 지우지 않는다. */
-export async function mergeAll(data: Awaited<ReturnType<typeof getAll>>) {
+export async function mergeAll(data: Omit<Awaited<ReturnType<typeof getAll>>, 'sermons'> & { sermons?: Sermon[] }) {
   const db = await getDB();
-  const tx = db.transaction(['underlines', 'notes', 'studyNotes'], 'readwrite');
+  const tx = db.transaction(['underlines', 'notes', 'studyNotes', 'meta'], 'readwrite');
   const result = { added: 0, updated: 0, kept: 0 };
   for (const store of ['underlines', 'notes', 'studyNotes'] as const) {
     const s = tx.objectStore(store);
@@ -125,6 +142,18 @@ export async function mergeAll(data: Awaited<ReturnType<typeof getAll>>) {
       }
       await s.put(rec as never);
     }
+  }
+  // 설교 프로젝트도 같은 규칙 (예전 백업에는 없다)
+  const meta = tx.objectStore('meta');
+  for (const sm of data.sermons ?? []) {
+    const cur = (await meta.get(SERMON + sm.id))?.value as Sermon | undefined;
+    if (!cur) result.added++;
+    else if (cur.updatedAt < sm.updatedAt) result.updated++;
+    else {
+      result.kept++;
+      continue;
+    }
+    await meta.put({ key: SERMON + sm.id, value: sm });
   }
   await tx.done;
   return result;
