@@ -33,6 +33,7 @@ import { citation, rangeHitsChapter, rangeVersesIn, typeOf, type Excerpt, type R
 import type { ExcerptTarget } from './library/LibraryParts';
 import type { ExploreCtx } from './explore/ExplorePanel';
 import { tourForMode, type TourId } from './guide/tours';
+import type { TtsPrefs, TtsRequest } from './tts/TtsPlayer';
 import type { VerseHit } from './explore/search';
 import type { VerseRef } from './types';
 import { getSection } from './library/store';
@@ -58,6 +59,7 @@ const ExploreMenu = lazy(() => exploreMod().then((m) => ({ default: m.ExploreMen
 const guideMod = () => import('./guide/Guide');
 const Coach = lazy(() => guideMod().then((m) => ({ default: m.Coach })));
 const HelpMenu = lazy(() => guideMod().then((m) => ({ default: m.HelpMenu })));
+const TtsPlayer = lazy(() => import('./tts/TtsPlayer').then((m) => ({ default: m.TtsPlayer })));
 const ResearchEditor = lazy(() => import('./components/research/ResearchEditor').then((m) => ({ default: m.ResearchEditor })));
 import { AnnotationCard, CurveOverlay, RangeToggle, Resizer, SelectionBar } from './components/research/Links';
 
@@ -102,6 +104,9 @@ export default function App() {
   const [libQuery, setLibQuery] = useState<string | undefined>(undefined);
   /** 사용 안내: 도움말 메뉴 · 진행 중인 말풍선 안내 */
   const [helpEl, setHelpEl] = useState<HTMLElement | null>(null);
+  /** 말씀 듣기: 재생기 열림 · 재생 요청 */
+  const [ttsOpen, setTtsOpen] = useState(false);
+  const [ttsReq, setTtsReq] = useState<TtsRequest | null>(null);
   const [tour, setTour] = useState<TourId | null>(null);
   const [printOpen, setPrintOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -862,6 +867,30 @@ export default function App() {
    * 대한성서공회 공식 성경 플랫폼 — 다른 번역본은 공식 사이트에서 읽는다 (본문을 가져오거나 저장하지 않음).
    * 장 단위 직접 연결 주소 규칙은 이 개발 환경에서 사이트에 접속할 수 없어 확인하지 못했다 → 공식 첫 화면을 열고 성경 주소를 복사한다.
    */
+  // ── 말씀 듣기 ──
+  const ttsPrefs: TtsPrefs = { rate: 1, numbers: false, continuous: true, repeat: false, ...(s.tts as Partial<TtsPrefs> | undefined) };
+  const listen = (from: number, to?: number, kind: TtsRequest['kind'] = 'chapter', only?: number[]) => {
+    // iOS Safari 등은 사용자가 누른 그 순간에 시작한 음성만 허락한다 → 누를 때 소리 없는 빈 발화로 음성 엔진을 깨워 둔다
+    if ('speechSynthesis' in window && typeof SpeechSynthesisUtterance !== 'undefined') {
+      const u = new SpeechSynthesisUtterance(' ');
+      u.volume = 0;
+      window.speechSynthesis.speak(u);
+    }
+    setTtsOpen(true);
+    setTtsReq((r) => ({ seq: (r?.seq ?? 0) + 1, from, to, kind, only }));
+  };
+  const listenChapter = () => {
+    if (!text) return;
+    const first = text.verses[0]?.v ?? 1;
+    // 이 장에서 듣다 멈춘 곳이 있으면 거기부터
+    const last = ttsPrefs.last && ttsPrefs.last.key === key ? ttsPrefs.last.verse : null;
+    listen(last && last > first ? last : first);
+    if (last && last > first) toast(`${last}절부터 이어 듣습니다 — 처음부터는 재생기의 ‘다시 시작’`);
+  };
+  useEffect(() => {
+    document.body.classList.toggle('tts-open', ttsOpen);
+    return () => document.body.classList.remove('tts-open');
+  }, [ttsOpen]);
   const openBsk = () => {
     if (!ref) return;
     const where = `${bookName(index, ref.book)} ${ref.chapter}${unit}`;
@@ -1166,11 +1195,16 @@ export default function App() {
               showHint={!hasAny}
               notice={index?.copyright ?? index?.notice ?? ''}
               headExtra={
-                !pure && (
-                  <button type="button" className="ch-other" onClick={openBsk} title="대한성서공회 성경 플랫폼에서 다른 번역본 보기 (새 창 · 성경 주소 복사)">
-                    다른 번역본 ↗
+                <>
+                  <button type="button" className="ch-listen" onClick={listenChapter} title="이 장을 음성으로 듣기 (기기·브라우저 음성)">
+                    ▶ 말씀 듣기
                   </button>
-                )
+                  {!pure && (
+                    <button type="button" className="ch-other" onClick={openBsk} title="대한성서공회 성경 플랫폼에서 다른 번역본 보기 (새 창 · 성경 주소 복사)">
+                      다른 번역본 ↗
+                    </button>
+                  )}
+                </>
               }
               rootRef={rootRef}
               onMarkClick={(m, rect) => !pure && setMarkPop({ ...m, rect })}
@@ -1472,6 +1506,28 @@ export default function App() {
           />
         </Suspense>
       )}
+      {ttsOpen && ref && (
+        <Suspense fallback={null}>
+          <TtsPlayer
+            chapterKey={key}
+            // 다음 장을 불러오는 동안에도 재생기를 유지한다 (이 장 본문이 오기 전에는 null)
+            text={text && text.book === ref.book && text.chapter === ref.chapter ? text : null}
+            chapterLabel={label}
+            verseLabel={(v) => formatRefs(selRefs([v]), index)}
+            prefs={ttsPrefs}
+            // 같은 순간 여러 번 저장해도(속도 바꾼 직후 위치 저장 등) 앞의 변경이 지워지지 않게 최신 설정에 합친다
+            save={(patch) => update({ tts: { ...ttsPrefs, ...(settingsRef.current?.tts as Partial<TtsPrefs> | undefined), ...patch } as unknown as Record<string, unknown> })}
+            request={ttsReq}
+            onAdvance={() => {
+              if (pos < 0 || pos >= chapters.length - 1) return false;
+              go(chapters[pos + 1]);
+              return true;
+            }}
+            onClose={() => (setTtsOpen(false), setTtsReq(null))}
+            toast={toast}
+          />
+        </Suspense>
+      )}
       {explore && index && ref && (
         <Suspense fallback={null}>
           <ExploreMenu
@@ -1519,6 +1575,10 @@ export default function App() {
           onDone={finishRangeEdit}
           range={{ on: rangeMode, toggle: () => setRangeMode(!rangeMode) }}
           onExplore={exploreSelected}
+          onListen={() => {
+            const vs = [...selected].sort((a, b) => a - b);
+            if (vs.length) listen(vs[0], vs[vs.length - 1], 'range', vs);
+          }}
           onClear={() => {
             setSelected(new Set());
             anchor.current = null;
@@ -1570,6 +1630,10 @@ export default function App() {
         onUnderlineAndNote={onUnderlineAndNote}
         onNote={onNoteOnly}
         onDelete={onDelete}
+        onListen={(spans) => {
+          const vs = [...new Set(spans.map((x) => x.verse))].sort((a, b) => a - b);
+          if (vs.length) listen(vs[0], vs[vs.length - 1], 'range');
+        }}
         onExplore={(spans) => {
           if (!ref || !spans.length) return;
           const vs = [...new Set(spans.map((x) => x.verse))].sort((a, b) => a - b);
@@ -1684,6 +1748,12 @@ export default function App() {
             }}
           >
             여러 절 선택
+          </button>
+          <button type="button" className="link-btn" onClick={() => { const v = verseMenu.verse; setVerseMenu(null); listen(v); }}>
+            여기부터 듣기
+          </button>
+          <button type="button" className="link-btn" onClick={() => { const v = verseMenu.verse; setVerseMenu(null); listen(v, v, 'range'); }}>
+            이 절만 듣기
           </button>
           <button type="button" className="link-btn" onClick={() => { const v = verseMenu.verse; setVerseMenu(null); setSearchQ(null); setExplore({ refs: selRefs([v]) }); }}>
             탐구
