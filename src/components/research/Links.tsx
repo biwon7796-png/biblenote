@@ -95,9 +95,11 @@ export function SelectionBar(p: {
   /** 범위 조작(Shift 대신): 켜면 다음에 누른 절까지 일괄 선택·해제 */
   range?: { on: boolean; toggle: () => void };
   onExplore?: () => void;
+  /** 넓은 화면: 본문 단 안쪽에 두어 오른쪽 + 단추 줄을 가리지 않게 */
+  style?: React.CSSProperties;
 }) {
   return (
-    <div className="sel-bar" role="region" aria-label={p.editing ? '연결 범위 수정' : '선택한 절'}>
+    <div className="sel-bar" style={p.style} role="region" aria-label={p.editing ? '연결 범위 수정' : '선택한 절'}>
       <span className="sel-bar-info">
         {p.editing ? (
           <>
