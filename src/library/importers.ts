@@ -84,6 +84,8 @@ async function finish(partial: Partial<Resource> & { title: string; type: string
     importedAt: t,
     updatedAt: t,
   };
+  // 원본 파일 해시: 나중에 다시 연결할 때 같은 파일인지 확인
+  if (file && !resource.file?.fileHash) resource.file = { stored: false, ...(resource.file ?? {}), fileHash: await sha256(await file.arrayBuffer()) };
   return { resource, sections, warnings, file };
 }
 

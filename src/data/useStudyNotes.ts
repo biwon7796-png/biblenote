@@ -60,6 +60,8 @@ export function useStudyNotes() {
           ...(refs.length ? { refs } : {}),
         };
         write(sn);
+        // 같은 순간의 update(예: 발췌로 만든 노트에 내용 채우기)가 새 노트를 찾을 수 있게
+        ref.current = ref.current ? [...ref.current, sn] : ref.current;
         void putRecord('studyNotes', sn);
         return sn;
       },

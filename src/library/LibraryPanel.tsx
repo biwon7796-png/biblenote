@@ -516,7 +516,7 @@ function ResourceDetail(p: ExcerptCtx & { lib: LibraryStore; books: BookName[]; 
         </div>
       </div>
       {confirmDel && (
-        <Popover anchor={confirmDel} onClose={() => setConfirmDel(null)} align="end" className="rx-menu">
+        <Popover anchor={confirmDel} onClose={() => setConfirmDel(null)} align="end" className="rx-menu lib-pop">
           <p className="plus-pop-q">이 자료를 서재에서 뺄까요? 연구 노트·설교에 옮긴 발췌와 출처 기록은 그대로 남고 ‘원본 연결 끊김’ 으로 표시됩니다.</p>
           <button type="button" className="danger" onClick={() => void L.remove(r.id).then(() => (setConfirmDel(null), p.onBack(), p.toast('서재에서 뺐습니다 — 발췌는 그대로')))}>
             서재에서 빼기

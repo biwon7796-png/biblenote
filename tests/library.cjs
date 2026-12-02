@@ -244,7 +244,7 @@ const CAFE = fx('library.json', JSON.stringify({ libraryName: '[합성] 북카�
     const secs = (await metaRows(page, `libc:${h.id}:`)).map((s) => s.value.text).join('\n');
     assert(h.author === '시험 저자 H' && secs.includes('정상 문단') && !/script|onerror|javascript|iframe|<img/i.test(secs), secs);
     await page.locator('.lib-row', { hasText: '악성 HTML' }).locator('.lib-row-main').click();
-    await page.waitForSelector('.lib-text p');
+    await page.waitForSelector('.lib-text p:not(.sm-muted)');
     const pwned = await page.evaluate(() => window.__pwned);
     const dom = await page.locator('.lib-text').evaluate((e) => e.querySelectorAll('script,img,iframe,svg,a').length);
     assert(pwned === undefined && dom === 0, `${pwned} · ${dom}`);
@@ -494,7 +494,7 @@ const CAFE = fx('library.json', JSON.stringify({ libraryName: '[합성] 북카�
   let noteId = '';
   await check('자료 읽기 → 발췌로 새 연구 노트 (원문 인용 + 출처 · 연결 절) · 열린 노트에 추가', async () => {
     await page.locator('.lib-item', { hasText: '모리아 산 단락' }).locator('.lib-item-main').click();
-    await page.waitForSelector('.lib-tab-reader .lib-text p');
+    await page.waitForSelector('.lib-tab-reader .lib-text p:has-text("시험하신다")');
     await page.evaluate(() => {
       const p = [...document.querySelectorAll('.lib-tab-reader .lib-text p')].find((x) => x.textContent.includes('시험하신다'));
       const rg = document.createRange();
@@ -520,7 +520,7 @@ const CAFE = fx('library.json', JSON.stringify({ libraryName: '[합성] 북카�
     await settle(page, 700);
     await page.click('.rx-tab[data-tab="library"]');
     await page.locator('.lib-item', { hasText: 'WORBS 형식' }).locator('.lib-item-main').click();
-    await page.waitForSelector('.lib-tab-reader .lib-text p');
+    await page.waitForSelector('.lib-tab-reader .lib-text p:not(.sm-muted)');
     await page.click('.lib-tab-reader .lib-exbar button:has-text("열린 연구 노트에 추가")');
     await page.waitForSelector('.toast:has-text("원문 인용으로 더했습니다")');
     await page.click('.rx-tab[data-tab="mine"]');
@@ -557,7 +557,7 @@ const CAFE = fx('library.json', JSON.stringify({ libraryName: '[합성] 북카�
     // 서재 창에서 다른 자료 발췌를 설교 자료로
     await openLib(page);
     await page.locator('.lib-row', { hasText: '준비하시는' }).locator('.lib-row-main').click();
-    await page.waitForSelector('.lib-detail .lib-text p');
+    await page.waitForSelector('.lib-detail .lib-text p:not(.sm-muted)');
     await page.click('.lib-detail .lib-exbar button:has-text("설교 자료에 담기")');
     await page.waitForSelector('.toast:has-text("설교 자료에 담았습니다")');
     await closeLib(page);
@@ -576,8 +576,11 @@ const CAFE = fx('library.json', JSON.stringify({ libraryName: '[합성] 북카�
     const smBefore = (await metaRows(page, 'sermon:')).map((r) => r.value).find((x) => x.title === '[합성] 서재 연계 설교');
     await openLib(page);
     await page.locator('.lib-row', { hasText: '모리아 산 단락' }).locator('.lib-row-main').click();
-    await page.fill('input[aria-label="자료 제목"]', '[합성] 모리아 산 단락 연구 (고침)');
+    await page.fill('.lib .lib-title', '[합성] 모리아 산 단락 연구 (고침)');
     await settle(page, 400);
+    const dbg = { input: await page.inputValue('.lib .lib-title'), row: await page.locator('.lib-row.on .rx-item-title').innerText(), db: (await resources(page)).filter((x) => x.title.includes('모리아 산')).map((x) => x.title), active: await page.evaluate(() => document.activeElement?.getAttribute('aria-label')) };
+    assert(dbg.row === '[합성] 모리아 산 단락 연구 (고침)', '목록 제목이 갱신되지 않음 ' + JSON.stringify(dbg));
+    assert((await resources(page)).some((x) => x.title === '[합성] 모리아 산 단락 연구 (고침)'), '제목 저장 안 됨');
     await page.locator('.lib-row', { hasText: 'WORBS 형식' }).locator('.lib-row-main').click();
     await page.click('.lib-detail-head button:has-text("자료 빼기")');
     await page.click('.rx-menu button:has-text("서재에서 빼기")');
@@ -590,7 +593,7 @@ const CAFE = fx('library.json', JSON.stringify({ libraryName: '[합성] 북카�
     assert(ref.includes('원본 연결 끊김'), ref);
     await mode(page, 'study');
     await page.click('.rx-tab[data-tab="mine"]');
-    await page.locator('.rx-item', { hasText: '발췌' }).locator('.rx-item-main').click();
+    await page.locator('.rx-item', { hasText: '모리아 산 단락 연구 — 발췌' }).locator('.rx-item-main').click();
     await page.waitForSelector('.rx-source.broken');
     return '노트·설교 기록 동일 · 끊김 표시';
   });
@@ -717,12 +720,13 @@ const CAFE = fx('library.json', JSON.stringify({ libraryName: '[합성] 북카�
       await page.click('.lib-views .sm-view:has-text("원본 PDF")');
       await page.waitForFunction(() => document.querySelector('.pdfv canvas')?.width > 100, null, { timeout: 30000 });
       await page.locator('.lib-row', { hasText: '개인 독서 노트' }).locator('.lib-row-main').click();
-      await page.waitForSelector('.lib-detail .lib-text p');
+      await page.waitForSelector('.lib-detail .lib-text p:not(.sm-muted)');
       await page.click('.lib-detail .lib-exbar button:has-text("새 연구 노트")');
       await page.waitForSelector('.rx-editor .rx-sources');
       const n = (await storeAll(page, 'studyNotes')).find((x) => x.title === '[합성] 개인 독서 노트 — 발췌');
       await openLib(page);
       await page.locator('.lib-row', { hasText: '[합성] 악성 HTML' }).locator('.lib-row-main').click();
+      await page.waitForSelector('.lib-file:has-text("원본 파일은 연결하지 않았습니다")');
       const st = await page.locator('.lib-file').innerText();
       assert(n && n.sources[0].resourceId && st.includes('원본 파일은 연결하지 않았습니다'), st);
       await closeLib(page);
@@ -781,7 +785,7 @@ const CAFE = fx('library.json', JSON.stringify({ libraryName: '[합성] 북카�
     evil.data.library = {
       resources: [
         { id: '../../evil', title: 'x', updatedAt: '2030-01-01' },
-        { id: 'evilok', title: '<img src=x onerror=alert(1)>악성 서재', type: 'x', rights: 'public-domain', refs: [{ book: 'GEN', c1: 1 }, { book: '<b>', c1: 1 }], source: { kind: 'url', url: 'javascript:alert(1)' }, updatedAt: '2030-01-01T00:00:00.000Z' },
+        { id: 'evilok', title: '<img src=x onerror=alert(1)>악성 서재', type: 'x', rights: 'public-domain', sections: [{ kind: 'text' }], refs: [{ book: 'GEN', c1: 1 }, { book: '<b>', c1: 1 }], source: { kind: 'url', url: 'javascript:alert(1)' }, updatedAt: '2030-01-01T00:00:00.000Z' },
       ],
       sections: [{ key: 'evilok:000000', value: { text: '<script>window.__pwned=1</script>본문', html: '<img src=x onerror=alert(2)>' } }, { key: '../x:000000', value: { text: 'y' } }],
       files: [{ id: 'evilok', name: 'a', type: 'text/html', size: 1, hash: '', data: '!!!not-base64' }],
@@ -795,7 +799,7 @@ const CAFE = fx('library.json', JSON.stringify({ libraryName: '[합성] 북카�
     assert(r && !bad && r.refs.length === 1 && !r.source.url && sec && !('html' in sec) && f.length === 0, JSON.stringify({ r: r?.source, sec, f: f.length }));
     await openLib(fp);
     await fp.locator('.lib-row', { hasText: '악성 서재' }).locator('.lib-row-main').click();
-    await fp.waitForSelector('.lib-text p');
+    await fp.waitForSelector('.lib-text p:not(.sm-muted)');
     assert((await fp.evaluate(() => window.__pwned)) === undefined && (await fp.locator('.lib-text script, .lib-text img').count()) === 0, '실행됨');
     await closeLib(fp);
     return '잘못된 ID·성구·주소·파일 제거 · 글자만 표시';

@@ -162,3 +162,6 @@ p.lib-status { display: inline-block; white-space: normal; font-size: 12px; marg
 @media print {
   .lib, .lib-import, .lib-types, .lib-sheet { display: none !important; }
 }
+/* 서재(전체 화면) 위에 뜨는 메뉴·확인 창 */
+.popover.lib-pop { z-index: 72; }
+.popover.lib-pop .plus-pop-q { max-width: 300px; word-break: keep-all; }
