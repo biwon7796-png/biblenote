@@ -14,6 +14,7 @@
     "test:editor": "node tests/editor.cjs",
     "test:marks": "node tests/marks.cjs",
     "test:research": "node tests/research.cjs",
+    "test:sermon": "node tests/sermon.cjs",
     "import-bible": "node scripts/import-bible.mjs"
   },
   "dependencies": {

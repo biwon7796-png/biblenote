@@ -3,6 +3,7 @@ import type { StudyNote, Underline, VerseNote } from '../types';
 import { sanitizeRich } from '../editor/format';
 import { normalizeRefs } from '../lib/refs';
 import { RESEARCH_COLORS } from '../types';
+import { normalizeSermon, type Sermon } from '../sermon/model';
 
 /** 백업 형식 ID — 앱 이름(BibleNote)과 무관한 고정값. 바꾸면 기존 백업을 복원할 수 없다. */
 export const BACKUP_FORMAT = 'bible-study-notes-backup';
@@ -12,8 +13,9 @@ export interface BackupFile {
   schemaVersion: number;
   appVersion: string;
   exportedAt: string;
-  counts: { underlines: number; notes: number; studyNotes: number };
-  data: { underlines: Underline[]; notes: VerseNote[]; studyNotes: StudyNote[] };
+  counts: { underlines: number; notes: number; studyNotes: number; sermons?: number };
+  /** sermons: 설교 프로젝트(자료·개요·원고·연결) — 예전 백업에는 없다 */
+  data: { underlines: Underline[]; notes: VerseNote[]; studyNotes: StudyNote[]; sermons?: Sermon[] };
 }
 
 /** 백업 파일 형식 마이그레이션: n → n+1. 새 스키마가 생기면 단계를 덧붙인다. */
@@ -28,7 +30,7 @@ export async function createBackup(): Promise<BackupFile> {
     schemaVersion: DATA_SCHEMA_VERSION,
     appVersion: __APP_VERSION__,
     exportedAt: new Date().toISOString(),
-    counts: { underlines: data.underlines.length, notes: data.notes.length, studyNotes: data.studyNotes.length },
+    counts: { underlines: data.underlines.length, notes: data.notes.length, studyNotes: data.studyNotes.length, sermons: data.sermons.length },
     data,
   };
 }
@@ -89,6 +91,16 @@ export function parseBackup(text: string): BackupFile {
     else delete n.tags;
     if (typeof n.color !== 'string' || !RESEARCH_COLORS.some((c) => c.hex === n.color)) delete n.color;
   }
+  // 설교 프로젝트(선택): 형식대로 다시 만들고, 원고 HTML 은 허용 목록으로 정제
+  if (Array.isArray(b.data.sermons)) {
+    b.data.sermons = b.data.sermons
+      .filter((x) => x && typeof x.id === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(x.id))
+      .map((x) => {
+        const n = normalizeSermon(x);
+        n.manuscript.rich = sanitizeRich(n.manuscript.rich);
+        return n;
+      });
+  } else delete b.data.sermons;
   return b;
 }
 

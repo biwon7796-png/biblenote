@@ -17,12 +17,26 @@ import { PrintDialog } from './components/PrintDialog';
 import { PrintDocument, pageCss, type PrintOptions } from './components/PrintDocument';
 import { SettingsPanel } from './components/SettingsPanel';
 import { loadEditor } from './editor/load';
+import { useSermons } from './sermon/useSermons';
+import { findDuplicate, pastSermons, relatedStudies, type Material, type MaterialSource, type Sermon } from './sermon/model';
+import type { WorkView } from './sermon/SermonUI';
+import type { SermonPrintOpts } from './sermon/Pulpit';
+import { now as nowIso, uid as newId } from './lib/util';
 import { useStudyNotes, type StudyPatch } from './data/useStudyNotes';
 import { colorOf as studyColor, formatRefs, isEmptyStudy, numText, versesIn, verseRuns } from './lib/refs';
 import type { StudyMarks, VerseStudy } from './components/Chapter';
 import type { StudyNote, ViewMode } from './types';
 // 연구 모드 전용 화면은 연구 모드에 들어갈 때 불러온다 (첫 화면 용량 유지)
 const ResearchList = lazy(() => import('./components/research/ResearchList').then((m) => ({ default: m.ResearchList })));
+// 설교 준비 모드는 그 모드에 들어갈 때 불러온다
+const sermonUI = () => import('./sermon/SermonUI');
+const SermonSidebar = lazy(() => sermonUI().then((m) => ({ default: m.SermonSidebar })));
+const SermonWorkspace = lazy(() => sermonUI().then((m) => ({ default: m.SermonWorkspace })));
+const StudyPeek = lazy(() => sermonUI().then((m) => ({ default: m.StudyPeek })));
+const pulpitMod = () => import('./sermon/Pulpit');
+const PulpitView = lazy(() => pulpitMod().then((m) => ({ default: m.PulpitView })));
+const SermonPrintDialog = lazy(() => pulpitMod().then((m) => ({ default: m.SermonPrintDialog })));
+const SermonPrintDocument = lazy(() => pulpitMod().then((m) => ({ default: m.SermonPrintDocument })));
 const ResearchEditor = lazy(() => import('./components/research/ResearchEditor').then((m) => ({ default: m.ResearchEditor })));
 import { AnnotationCard, CurveOverlay, Resizer, SelectionBar } from './components/research/Links';
 
@@ -46,6 +60,7 @@ export default function App() {
   const [persisted, setPersisted] = useState(false);
   const notes = useChapterNotes(ref);
   const study = useStudyNotes();
+  const sermons = useSermons();
   const wide = useMedia('(min-width: 1000px)');
   const [studyOverlay, setStudyOverlay] = useState(false);
   const [focusNoteId, setFocusNoteId] = useState<string | null>(null);
@@ -258,6 +273,9 @@ export default function App() {
   const pure = mode === 'read' && s.pureReading;
   const disp = pure ? { underline: false, highlight: false, notes: false, studyNumbers: false, brackets: false } : s.display;
   const research = mode === 'study';
+  const sermonMode = mode === 'sermon';
+  /** 절 번호로 여러 절을 고르는 모드 */
+  const selectMode = research || sermonMode;
   const chapterStudies = useMemo(() => study.forChapter(ref), [study, ref]);
   const numMap = useMemo(() => new Map(chapterStudies.map((n, i) => [n.id, i + 1])), [chapterStudies]);
   const refLabel = useCallback((n: StudyNote) => formatRefs(n.refs, index, { book: n.book, chapter: n.chapter }), [index]);
@@ -367,6 +385,11 @@ export default function App() {
       setEditorSheet(false);
       setListDrawer(false);
     }
+    if (m !== 'sermon') {
+      setSermonDrawer(false);
+      setSermonSheet(false);
+      setPeek(null);
+    }
     update({ viewMode: m }, true);
   };
   const createStudy = (verses: number[]) => {
@@ -396,7 +419,7 @@ export default function App() {
   };
   const onVnum = (verse: number, el: HTMLElement, how: { shift: boolean; long: boolean }) => {
     if (pure) return;
-    if (research || rangeEdit) return toggleVerse(verse, how.shift);
+    if (selectMode || rangeEdit) return toggleVerse(verse, how.shift);
     if (how.long) {
       // 읽기·주석 모드에서 길게 누르면 연구 모드의 여러 절 선택으로
       setMode('study');
@@ -407,7 +430,7 @@ export default function App() {
     setVerseMenu({ verse, el });
   };
   const onVnumDrag = (verse: number, phase: 'start' | 'over') => {
-    if (!research && !rangeEdit) return;
+    if (!selectMode && !rangeEdit) return;
     if (phase === 'start') {
       drag.current = { from: verse, base: new Set(selected) };
       const up = () => {
@@ -426,7 +449,7 @@ export default function App() {
     anchor.current = verse;
   };
   const onBadges = (ids: string[], el: HTMLElement) => {
-    if (ids.length === 1) activate(ids[0]);
+    if (ids.length === 1) (sermonMode ? setPeek(ids[0]) : activate(ids[0]));
     else setBadgePop({ ids, el });
   };
   const selRefs = (vs: Iterable<number>) => (ref ? [...vs].map((v) => ({ book: ref.book, chapter: ref.chapter, verse: v })) : []);
@@ -517,7 +540,7 @@ export default function App() {
     mode,
     byVerse: disp.studyNumbers || disp.brackets ? byVerse : new Map(),
     activeId: research ? activeId : null,
-    selected: research || rangeEdit ? selected : new Set(),
+    selected: selectMode || rangeEdit ? selected : new Set(),
     showNumbers: disp.studyNumbers,
     showBrackets: disp.brackets && mode === 'study',
     showPlus: research && !pure,
@@ -549,6 +572,170 @@ export default function App() {
     document.body.classList.toggle('pure-reading', pure);
   }, [wide, research, editorSheet, listDrawer, pure]);
   const rangeNote = rangeEdit ? study.byId.get(rangeEdit) ?? null : null;
+
+
+  // ══ 설교 준비 모드 ════════════════════════════════════════════════
+  const activeSermon = s.activeSermonId ? sermons.byId.get(s.activeSermonId) ?? null : null;
+  const [sermonView, setSermonView] = useState<WorkView>('three');
+  const [sermonDrawer, setSermonDrawer] = useState(false);
+  const [sermonSheet, setSermonSheet] = useState(false);
+  const [peek, setPeek] = useState<string | null>(null);
+  const [pulpitOpen, setPulpitOpen] = useState(false);
+  const [sermonPrintOpen, setSermonPrintOpen] = useState(false);
+  const [sermonPrinting, setSermonPrinting] = useState<SermonPrintOpts | null>(null);
+  const [pendingVerse, setPendingVerse] = useState<{ key: string; verse: number } | null>(null);
+  const [sermonW, setSermonW] = useState({ list: 0, work: 0 });
+  const smListW = sermonW.list || s.sermonPanels.list || Math.round(Math.min(420, Math.max(250, window.innerWidth * 0.25)));
+  const smWorkW = sermonW.work || s.sermonPanels.work || Math.round(Math.min(760, Math.max(380, window.innerWidth * 0.4)));
+  const refsLabel = useCallback((r: Sermon['mainRefs']) => formatRefs(r, index), [index]);
+  const related = useMemo(() => (activeSermon && study.all ? relatedStudies(activeSermon, study.all) : []), [activeSermon, study.all]);
+  const past = useMemo(() => (activeSermon && sermons.all ? pastSermons(activeSermon, sermons.all) : []), [activeSermon, sermons.all]);
+  const usedIn = useCallback((studyId: string) => (sermons.all ?? []).filter((x) => x.materials.some((m) => m.source?.kind === 'study' && m.source.studyId === studyId)), [sermons.all]);
+  useEffect(() => {
+    if (sermonMode) void sermonUI(); // 작업실 화면을 미리
+    if (sermonMode) void loadEditor();
+  }, [sermonMode]);
+  // 다른 장의 주본문으로 이동한 뒤 그 절로
+  useEffect(() => {
+    if (!pendingVerse || !ready || pendingVerse.key !== key) return;
+    const v = pendingVerse.verse;
+    setPendingVerse(null);
+    // 장 스크롤 복원(글꼴 로드 뒤 한 번 더)이 끝난 다음에 절로 옮겨야 덮어쓰이지 않는다
+    const to = () => requestAnimationFrame(() => requestAnimationFrame(() => document.getElementById(`v${v}`)?.scrollIntoView({ block: 'center' })));
+    to();
+    void document.fonts?.ready.then(to);
+  }, [pendingVerse, ready, key]);
+  const openSermon = (id: string) => {
+    if (mode !== 'sermon') setMode('sermon');
+    update({ activeSermonId: id }, true);
+    setSermonDrawer(false);
+    if (!wide) setSermonSheet(true);
+  };
+  const newSermon = () => {
+    if (!ref) return;
+    const sm = sermons.add({ translationId: ref.translationId, mainRefs: selected.size ? selRefs(selected) : [] });
+    setSelected(new Set());
+    openSermon(sm.id);
+  };
+  const goRefs = (r: Sermon['mainRefs']) => {
+    if (!ref || !r.length) return;
+    const first = r[0];
+    const target = { translationId: ref.translationId, book: first.book, chapter: first.chapter };
+    if (chapterKey(target) !== key) go(target);
+    setPendingVerse({ key: chapterKey(target), verse: first.verse });
+    if (!wide) setSermonSheet(false);
+  };
+  const addMaterial = (m: Omit<Material, 'id' | 'createdAt'>) => {
+    if (!activeSermon) return toast('먼저 설교를 고르거나 새로 만드세요');
+    if (m.source && findDuplicate(activeSermon, m.source)) return toast('이미 담은 자료입니다');
+    sermons.update(activeSermon.id, (x) => ({ materials: [...x.materials, { ...m, id: newId(), createdAt: nowIso() }] }), { immediate: true });
+    toast(`설교 자료에 담았습니다 — ${m.title}`);
+  };
+  const addStudyMaterial = (n: StudyNote) =>
+    addMaterial({ type: 'text', title: n.title.trim() || '제목 없는 연구', excerpt: n.body, note: '', source: { kind: 'study', studyId: n.id, title: n.title, refs: n.refs ?? [], at: nowIso() } });
+  const addVerseMaterial = () => {
+    if (!text || !selected.size) return;
+    const vs = [...selected].sort((a, b) => a - b);
+    addMaterial({
+      type: 'verse',
+      title: formatRefs(selRefs(vs), index),
+      excerpt: vs.map((v) => `${v} ${text.verses.find((x) => x.v === v)?.t ?? ''}`).join('\n'),
+      note: '',
+      source: { kind: 'verse', refs: selRefs(vs) },
+    });
+    setSelected(new Set());
+  };
+  const has = (src: MaterialSource) => !!activeSermon && !!findDuplicate(activeSermon, src);
+  const deleteSermonAt = (id: string) => {
+    const removed = sermons.remove(id);
+    if (s.activeSermonId === id) update({ activeSermonId: null }, true);
+    if (removed)
+      toast(`‘${removed.title || '제목 없는 설교'}’ 설교를 삭제했습니다 (연구 노트는 그대로)`, () => {
+        sermons.restore(removed);
+        setToastMsg(null);
+      });
+  };
+  const exportAt = (kind: 'txt' | 'html') => activeSermon && void pulpitMod().then((m) => m.exportSermon(activeSermon, refsLabel, kind));
+  // 설교 인쇄: 인쇄 영역에 설교 문서를 그린 뒤 브라우저 인쇄
+  useEffect(() => {
+    if (!sermonPrinting) return;
+    const done = () => setSermonPrinting(null);
+    window.addEventListener('afterprint', done);
+    const t = window.setTimeout(() => window.print(), 300);
+    return () => {
+      window.clearTimeout(t);
+      window.removeEventListener('afterprint', done);
+    };
+  }, [sermonPrinting]);
+  const commitSermonPanels = (p: Partial<Settings['sermonPanels']>) => update({ sermonPanels: { ...s.sermonPanels, ...p } }, true);
+  const workspace = (overlay: boolean) =>
+    activeSermon ? (
+      <SermonWorkspace
+        sermon={activeSermon}
+        update={(patch, immediate) => sermons.update(activeSermon.id, patch, { immediate: !!immediate })}
+        refLabel={refsLabel}
+        studyById={(id) => study.byId.get(id)}
+        studyNum={(id) => numMap.get(id) ?? null}
+        savedAt={sermons.savedAt}
+        selectionCount={selected.size}
+        selectionLabel={formatRefs(selRefs(selected), index)}
+        view={overlay ? 'three' : sermonView}
+        setView={(v) => {
+          setSermonView(v);
+          if (v === 'two' && s.sermonPanels.listOpen) commitSermonPanels({ listOpen: false });
+          if (v === 'three' && !s.sermonPanels.listOpen) commitSermonPanels({ listOpen: true });
+        }}
+        overlay={overlay}
+        onGoMain={() => goRefs(activeSermon.mainRefs)}
+        onGoRefs={goRefs}
+        onSetMain={() => (sermons.update(activeSermon.id, { mainRefs: selRefs(selected) }, { immediate: true }), setSelected(new Set()))}
+        onAddRelated={() => (sermons.update(activeSermon.id, (x) => ({ relatedRefs: [...x.relatedRefs, ...selRefs(selected)] }), { immediate: true }), setSelected(new Set()))}
+        onAddSelection={addVerseMaterial}
+        onPeekStudy={setPeek}
+        onPrint={() => setSermonPrintOpen(true)}
+        onPulpit={() => (flushSaves(), setPulpitOpen(true))}
+        onDuplicate={() => {
+          const c = sermons.duplicate(activeSermon.id);
+          if (c) (openSermon(c.id), toast('복제했습니다 — 원래 설교는 그대로입니다'));
+        }}
+        onDelete={() => deleteSermonAt(activeSermon.id)}
+        onExport={exportAt}
+        onClose={overlay ? () => (flushSaves(), setSermonSheet(false)) : undefined}
+        toast={toast}
+      />
+    ) : (
+      <div className="sm-work sm-empty">
+        <p>왼쪽에서 설교를 고르거나 ‘+ 새 설교 준비’ 로 시작하세요.</p>
+        <p>가운데 본문에서 절 번호를 눌러 여러 절을 고른 뒤 새 설교를 만들면 그 절이 주본문이 됩니다.</p>
+      </div>
+    );
+  const sidebar = (onClose?: () => void) => (
+    <SermonSidebar
+      sermons={sermons.all ?? []}
+      active={activeSermon}
+      refLabel={refsLabel}
+      related={related}
+      past={past}
+      studyLabel={refLabel}
+      hasStudy={(id) => has({ kind: 'study', studyId: id, title: '', refs: [], at: '' })}
+      hasSermon={(id) => has({ kind: 'sermon', sermonId: id, title: '', at: '' })}
+      onSelect={openSermon}
+      onNew={newSermon}
+      onDuplicate={(id) => {
+        const c = sermons.duplicate(id);
+        if (c) openSermon(c.id);
+      }}
+      onDelete={deleteSermonAt}
+      onFavorite={(id) => sermons.update(id, (x) => ({ favorite: !x.favorite }), { immediate: true })}
+      onAddStudy={addStudyMaterial}
+      onAddSermon={(x) =>
+        addMaterial({ type: 'sermon', title: x.title || '제목 없는 설교', excerpt: x.manuscript.body.slice(0, 20000), note: '', source: { kind: 'sermon', sermonId: x.id, title: x.title, at: nowIso() } })
+      }
+      onPeekStudy={setPeek}
+      onClose={onClose}
+    />
+  );
+
   const modeExtras =
     mode === 'read' ? (
       <button type="button" className={`mode-extra pure-toggle ${pure ? 'on' : ''}`} aria-pressed={pure} onClick={() => update({ pureReading: !s.pureReading }, true)} title="순수 읽기 — 개인 표시와 연구 표시를 모두 숨깁니다">
@@ -564,6 +751,17 @@ export default function App() {
           모두 접기
         </button>
       </span>
+    ) : mode === 'sermon' ? (
+      !wide ? (
+        <span className="mode-extra-group">
+          <button type="button" className="mode-extra" aria-label="설교 목록" onClick={() => setSermonDrawer(true)}>
+            목록
+          </button>
+          <button type="button" className="mode-extra" aria-label="설교 작업실 열기" disabled={!activeSermon} onClick={() => setSermonSheet(true)}>
+            작업실
+          </button>
+        </span>
+      ) : null
     ) : !wide ? (
       <button type="button" className="mode-extra" onClick={() => setListDrawer(true)}>
         연구 목록 ({chapterStudies.length})
@@ -587,7 +785,7 @@ export default function App() {
         update={update}
         studyOpen={studyVisible}
         onToggleStudy={toggleStudy}
-        onPrint={openPrint}
+        onPrint={sermonMode && activeSermon ? () => (flushSaves(), setSermonPrintOpen(true)) : openPrint}
         onSettings={() => setSettingsOpen(true)}
         mode={mode}
         onMode={setMode}
@@ -595,16 +793,35 @@ export default function App() {
         pure={pure}
       />
       <div
-        className={`layout ${mode === 'read' && !pure && wide && studyVisible ? 'with-panel' : ''} ${research && wide ? 'research' : ''} ${pure ? 'pure' : ''}`}
+        className={`layout ${mode === 'read' && !pure && wide && studyVisible ? 'with-panel' : ''} ${research && wide ? 'research' : ''} ${sermonMode && wide ? `research sermon sm-${sermonView}` : ''} ${pure ? 'pure' : ''}`}
         style={
           research && wide
             ? ({
                 ['--rx-list' as string]: s.panels.listOpen ? `${listW}px` : '40px',
                 ['--rx-editor' as string]: s.panels.editorOpen ? `${editorW}px` : '40px',
               } as React.CSSProperties)
-            : undefined
+            : sermonMode && wide
+              ? ({
+                  ['--rx-list' as string]: s.sermonPanels.listOpen ? `${smListW}px` : '40px',
+                  ['--rx-editor' as string]: `${smWorkW}px`,
+                } as React.CSSProperties)
+              : undefined
         }
       >
+        {sermonMode && wide && (
+          <aside className={`rx-list sm-side-wrap ${s.sermonPanels.listOpen ? '' : 'folded'}`} aria-label="설교 목록">
+            {s.sermonPanels.listOpen ? (
+              <Suspense fallback={null}>
+                {sidebar(() => commitSermonPanels({ listOpen: false }))}
+                <Resizer side="left" width={smListW} min={220} max={460} onChange={(w) => setSermonW((x) => ({ ...x, list: w }))} onCommit={(w) => commitSermonPanels({ list: w })} />
+              </Suspense>
+            ) : (
+              <button type="button" className="rx-rail" aria-label="설교 목록 펼치기" title="설교 목록 펼치기" onClick={() => (commitSermonPanels({ listOpen: true }), sermonView === 'two' && setSermonView('three'))}>
+                <span>설교 목록 ›</span>
+              </button>
+            )}
+          </aside>
+        )}
         {research && wide && (
           <aside className={`rx-list ${s.panels.listOpen ? '' : 'folded'}`} aria-label="연구 노트 목록">
             {s.panels.listOpen ? (
@@ -702,6 +919,8 @@ export default function App() {
                     onDelete={() => deleteStudy(activeNote)}
                     onFullscreen={setFullscreen}
                     onCollapse={() => commitPanels({ editorOpen: false })}
+                    usedIn={usedIn(activeNote.id)}
+                    onOpenSermon={openSermon}
                   />
                 ) : (
                   <div className="rx-editor rx-editor-empty">
@@ -715,6 +934,16 @@ export default function App() {
                 <span>‹ 연구 노트</span>
               </button>
             )}
+          </div>
+        )}
+        {sermonMode && wide && (
+          <div className={`rx-editor-wrap sm-work-wrap ${sermonView === 'focus' ? 'focus' : ''}`}>
+            <Suspense fallback={<div className="sm-work sm-empty" aria-busy="true" />}>
+              {sermonView !== 'focus' && (
+                <Resizer side="right" width={smWorkW} min={360} max={Math.max(480, Math.round(window.innerWidth * 0.6))} onChange={(w) => setSermonW((x) => ({ ...x, work: w }))} onCommit={(w) => commitSermonPanels({ work: w })} />
+              )}
+              {workspace(false)}
+            </Suspense>
           </div>
         )}
         {mode === 'read' && !pure && studyVisible && notes.data && (
@@ -784,6 +1013,8 @@ export default function App() {
           onUnlink={() => unlinkStudy(activeNote)}
           onDelete={() => deleteStudy(activeNote)}
           onFullscreen={() => {}}
+          usedIn={usedIn(activeNote.id)}
+          onOpenSermon={(id) => (setEditorSheet(false), openSermon(id))}
           onClose={() => {
             flushSaves();
             dropIfEmpty(activeNote.id);
@@ -791,6 +1022,81 @@ export default function App() {
             setEditorSheet(false);
           }}
         />
+        </Suspense>
+      )}
+      {sermonMode && !wide && sermonDrawer && (
+        <div className="modal-backdrop light rx-drawer-backdrop" onClick={(e) => e.target === e.currentTarget && setSermonDrawer(false)}>
+          <aside className="rx-list overlay sm-side-wrap" aria-label="설교 목록">
+            <Suspense fallback={null}>{sidebar(() => setSermonDrawer(false))}</Suspense>
+          </aside>
+        </div>
+      )}
+      {sermonMode && !wide && sermonSheet && activeSermon && <Suspense fallback={null}>{workspace(true)}</Suspense>}
+      {sermonMode && selected.size > 0 && !(sermonSheet && !wide) && (
+        <div className="sel-bar sm-sel-bar" role="region" aria-label="선택한 절">
+          <span className="sel-bar-info">
+            <b>{selected.size}개 절</b> {formatRefs(selRefs(selected), index)}
+          </span>
+          {activeSermon ? (
+            <>
+              <button type="button" className="btn primary" onClick={addVerseMaterial}>
+                설교 자료에 담기
+              </button>
+              <button type="button" className="btn" onClick={() => (sermons.update(activeSermon.id, { mainRefs: selRefs(selected) }, { immediate: true }), setSelected(new Set()), toast('주본문으로 지정했습니다'))}>
+                주본문으로
+              </button>
+              <button type="button" className="btn" onClick={() => (sermons.update(activeSermon.id, (x) => ({ relatedRefs: [...x.relatedRefs, ...selRefs(selected)] }), { immediate: true }), setSelected(new Set()), toast('관련 본문에 더했습니다'))}>
+                관련 본문 +
+              </button>
+            </>
+          ) : (
+            <button type="button" className="btn primary" onClick={newSermon}>
+              + 이 본문으로 새 설교
+            </button>
+          )}
+          <button type="button" className="btn" onClick={() => (setSelected(new Set()), (anchor.current = null))}>
+            선택 해제
+          </button>
+        </div>
+      )}
+      {peek && (
+        <Suspense fallback={null}>
+          <StudyPeek
+            note={study.byId.get(peek) ?? null}
+            missingId={study.byId.get(peek) ? null : peek}
+            num={numMap.get(peek) ?? null}
+            label={study.byId.get(peek) ? refLabel(study.byId.get(peek)!) : ''}
+            usedIn={usedIn(peek)}
+            canAdd={!!activeSermon && !!study.byId.get(peek)}
+            added={has({ kind: 'study', studyId: peek, title: '', refs: [], at: '' })}
+            onAdd={() => {
+              const n = study.byId.get(peek);
+              if (n) addStudyMaterial(n);
+            }}
+            onOpenResearch={() => {
+              const id = peek;
+              setPeek(null);
+              setSermonSheet(false);
+              if (study.byId.get(id)) activate(id, { scroll: true });
+            }}
+            onClose={() => setPeek(null)}
+          />
+        </Suspense>
+      )}
+      {pulpitOpen && activeSermon && (
+        <Suspense fallback={<div className="pulpit" aria-busy="true" />}>
+          <PulpitView sermon={activeSermon} refLabel={refsLabel} onSave={(pulpit) => sermons.update(activeSermon.id, { pulpit })} onClose={() => setPulpitOpen(false)} />
+        </Suspense>
+      )}
+      {sermonPrintOpen && activeSermon && (
+        <Suspense fallback={null}>
+          <SermonPrintDialog
+            sermon={activeSermon}
+            refLabel={refsLabel}
+            onPrint={(o) => (flushSaves(), setSermonPrintOpen(false), setSermonPrinting(o))}
+            onExport={exportAt}
+            onClose={() => setSermonPrintOpen(false)}
+          />
         </Suspense>
       )}
       {research && wide && !pure && <CurveOverlay activeId={activeNote && !fullscreen && s.panels.editorOpen ? activeId : null} version={`${byVerse.size}:${listW}:${editorW}:${s.panels.listOpen}:${s.panels.editorOpen}:${s.fontSize}:${chapterStudies.length}:${text?.chapter}`} />}
@@ -832,7 +1138,7 @@ export default function App() {
             const n = study.byId.get(id);
             if (!n) return null;
             return (
-              <button key={id} type="button" className="badge-pop-item" style={{ ['--rc' as string]: studyColor(n) }} onClick={() => (activate(id), setBadgePop(null))}>
+              <button key={id} type="button" className="badge-pop-item" style={{ ['--rc' as string]: studyColor(n) }} onClick={() => (sermonMode ? setPeek(id) : activate(id), setBadgePop(null))}>
                 <span className="rx-num">{numText(numMap.get(id))}</span> {n.title.trim() || '제목 없음'} <span className="rx-item-ref">{refLabel(n)}</span>
               </button>
             );
@@ -1013,6 +1319,7 @@ export default function App() {
             if (m.moved) update({ last: m.settings.last, collapsedVerses: m.settings.collapsedVerses }, true);
             notes.reload();
             study.reload();
+            sermons.reload();
           }}
           toast={toast}
         />
@@ -1042,7 +1349,14 @@ export default function App() {
       )}
 
       {/* 실제 인쇄용 문서 — 화면에는 보이지 않고 인쇄할 때만 나타난다 (Ctrl+P 포함) */}
-      {text &&
+      {sermonPrinting && activeSermon
+        ? createPortal(
+            <Suspense fallback={null}>
+              <SermonPrintDocument sermon={activeSermon} refLabel={refsLabel} opts={sermonPrinting} />
+            </Suspense>,
+            document.getElementById('print-root')!,
+          )
+        : text &&
         notes.data &&
         createPortal(
           <PrintDocument

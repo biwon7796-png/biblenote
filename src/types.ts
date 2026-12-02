@@ -91,7 +91,7 @@ export interface VerseRef {
   verse: number;
 }
 
-export type ViewMode = 'read' | 'study' | 'annotate';
+export type ViewMode = 'read' | 'study' | 'annotate' | 'sermon';
 /** 화면 표시 설정 (데이터와 무관, 순수 읽기와 별개로 저장) */
 export interface DisplaySettings {
   underline: boolean;
@@ -119,6 +119,9 @@ export interface Settings {
   display: DisplaySettings;
   /** 연구 모드 패널 너비(px)·접힘 */
   panels: { list: number; editor: number; listOpen: boolean; editorOpen: boolean };
+  /** 설교 준비 모드: 열려 있던 설교와 패널(목록·작업실) 너비·접힘 */
+  activeSermonId: string | null;
+  sermonPanels: { list: number; work: number; listOpen: boolean };
 }
 
 export const PENS = [
@@ -151,6 +154,8 @@ export const DEFAULT_SETTINGS: Settings = {
   pureReading: false,
   display: { underline: true, highlight: true, notes: true, studyNumbers: true, brackets: true },
   panels: { list: 0, editor: 0, listOpen: true, editorOpen: true },
+  activeSermonId: null,
+  sermonPanels: { list: 0, work: 0, listOpen: true },
 };
 
 /** 연구 식별 색 — 차분한 파스텔. 번호 글자는 같은 색의 짙은 톤(CSS)으로 대비를 확보한다 */

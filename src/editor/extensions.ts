@@ -1,4 +1,4 @@
-import { Extension } from '@tiptap/core';
+import { Extension, Node, mergeAttributes } from '@tiptap/core';
 import { TextStyle } from '@tiptap/extension-text-style';
 import { normColor, normFont, normIndent, normSize } from './format';
 
@@ -88,3 +88,35 @@ export function changeIndent(ed: import('@tiptap/core').Editor, delta: number): 
   // Tab 키가 다른 곳으로 초점을 옮기지 않도록, 들여쓸 것이 없어도 처리한 것으로 본다
   return true;
 }
+
+/**
+ * 연구 참조 카드 — 설교 원고에 연구 발췌를 넣을 때 출처(원본 연구 id·본문·제목·발췌 시점)를 함께 남긴다.
+ * 고칠 수 없는 한 덩어리(atom)로, 원고 본문과 구분해 보이고, 집중 보기·인쇄·강단 보기에서 숨길 수 있다.
+ */
+export const RefCard = Node.create({
+  name: 'refCard',
+  group: 'block',
+  atom: true,
+  selectable: true,
+  addAttributes() {
+    const a = (name: string) => ({
+      default: '',
+      parseHTML: (el: HTMLElement) => el.getAttribute(`data-${name}`) ?? '',
+      renderHTML: (v: Record<string, string>) => (v[name] ? { [`data-${name}`]: v[name] } : {}),
+    });
+    return { study: a('study'), material: a('material'), title: a('title'), refs: a('refs'), text: a('text'), at: a('at') };
+  },
+  parseHTML() {
+    return [{ tag: 'aside[data-ref-card]' }];
+  },
+  renderHTML({ node, HTMLAttributes }) {
+    const a = node.attrs as Record<string, string>;
+    return [
+      'aside',
+      mergeAttributes(HTMLAttributes, { 'data-ref-card': '', class: 'ref-card', contenteditable: 'false' }),
+      ['span', { class: 'ref-card-label' }, '연구 자료'],
+      ['span', { class: 'ref-card-title' }, `${a.title || '제목 없음'}${a.refs ? ` · ${a.refs}` : ''}`],
+      ['span', { class: 'ref-card-text' }, a.text || ''],
+    ];
+  },
+});

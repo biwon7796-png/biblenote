@@ -57,6 +57,17 @@ const MODES: { id: ViewMode; label: string; short: string; icon: React.ReactNode
       </svg>
     ),
   },
+  {
+    id: 'sermon',
+    label: '설교 준비',
+    short: '설교',
+    icon: (
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" strokeLinecap="round">
+        <path d="M4 9h16l-2 3H6z" />
+        <path d="M8 12l1 8h6l1-8M12 3v6M9 6h6" />
+      </svg>
+    ),
+  },
 ];
 
 export function TopBar(p: Props) {

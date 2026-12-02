@@ -132,6 +132,8 @@ function Verse(
   },
 ) {
   const st = p.study;
+  // 절 번호로 여러 절을 고르는 모드 (연구 · 설교 준비)
+  const selecting = st.mode === 'study' || st.mode === 'sermon';
   const links = p.links ?? [];
   const active = links.find((l) => l.id === st.activeId);
   const long = useRef<{ t: number; fired: boolean }>({ t: 0, fired: false });
@@ -190,8 +192,8 @@ function Verse(
         <button
           type="button"
           className="vnum"
-          aria-label={st.mode === 'study' ? `${p.verse}절 선택` : `${p.verse}절 — 필기·밑줄`}
-          aria-pressed={st.mode === 'study' ? st.selected.has(p.verse) : undefined}
+          aria-label={selecting ? `${p.verse}절 선택` : `${p.verse}절 — 필기·밑줄`}
+          aria-pressed={selecting ? st.selected.has(p.verse) : undefined}
           onClick={(e) => {
             if (long.current.fired) return void (long.current.fired = false);
             st.onVnum(p.verse, e.currentTarget, { shift: e.shiftKey, long: false });
@@ -215,7 +217,7 @@ function Verse(
         >
           {p.verse}
         </button>
-        {st.mode === 'study' && badges}
+        {selecting && badges}
         <span className="vt" data-vt={p.verse}>
           {segments.map((s) =>
             s.underline || s.highlight ? (
@@ -237,7 +239,7 @@ function Verse(
             ),
           )}
         </span>
-        {st.mode !== 'study' && badges}
+        {!selecting && badges}
       </p>
       {st.showPlus && (
         <button type="button" className="vplus" aria-label={`${p.verse}절에 연구 노트 만들기`} title="연구 노트 만들기" onClick={(e) => st.onPlus(p.verse, e.currentTarget)}>

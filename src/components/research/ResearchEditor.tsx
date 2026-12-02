@@ -32,6 +32,9 @@ interface Props {
   onFullscreen: (on: boolean) => void;
   onCollapse?: () => void;
   onClose?: () => void;
+  /** 이 연구를 자료로 담은 설교들 (출처 추적) */
+  usedIn?: { id: string; title: string }[];
+  onOpenSermon?: (id: string) => void;
 }
 
 /**
@@ -166,6 +169,16 @@ export function ResearchEditor(p: Props) {
             ))}
           </span>
         </div>
+        {!!p.usedIn?.length && (
+          <div className="rx-used" aria-label="이 연구를 활용한 설교">
+            <span className="rx-used-label">활용된 설교</span>
+            {p.usedIn.map((x) => (
+              <button key={x.id} type="button" className="rx-used-item" onClick={() => p.onOpenSermon?.(x.id)}>
+                {x.title || '제목 없는 설교'}
+              </button>
+            ))}
+          </div>
+        )}
         <div className="rx-tagline">
           {(p.note.tags ?? []).map((t) => (
             <span key={t} className="rx-tag chip-on">
