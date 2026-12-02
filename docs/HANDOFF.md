@@ -79,7 +79,7 @@ BASE_PATH=/biblenote/ npx vite preview --port 4173 --strictPort
 다른 창에서 (각 줄 따로):
 
 ```bash
-for t in e2e editor marks research sermon library selection explore guide sermon-print visual-qa; do APP_URL=http://localhost:4173/biblenote/ node tests/$t.cjs | tail -1; done
+for t in e2e editor marks research sermon library selection explore guide sermon-print editor-format tts research-paste orig-fonts visual-qa images; do APP_URL=http://localhost:4173/biblenote/ node tests/$t.cjs | tail -1; done
 ```
 
 - 서비스 워커 업그레이드: 이전 빌드를 띄우고 `node tests/sw-update.cjs before <폴더>` → 같은 주소에 새 빌드 → `node tests/sw-update.cjs after <폴더>`.
@@ -126,6 +126,20 @@ for t in e2e editor marks research sermon library selection explore guide sermon
 - 이용 권한 미확인 관주·원어 대응 데이터 · 실제 WORBS 원본 반입 · 실제 OCR 파이프라인 · 의미 기반 검색 · 별도 AI API
 - Codex 작업: 이 환경에서 접근 불가 — 발견되면 현재 main 과 파일별로 비교해 유효한 순증가분만 반영
 - 말씀의 숲(art-bible·성경문학지도) 링크의 실제 접속 확인 (프록시 차단, 주소 규칙만 확인)
+
+## 6-1. 연구 노트 이미지 · 다이어그램 (브랜치 `claude/busy-fermat-o7hs7p`, 운영 배포 전)
+
+설계 · 원인 분석 · 보안 · 검증: [docs/IMAGES.md](IMAGES.md). Supabase 동기화(PR #16)와 별개의 PR — 그림은 `img:` 키라 동기화 대상이 아니며 이 기기에만 저장(클라우드 그림 동기화는 HOLD, 별도 승인).
+
+같은 빌드(`BASE_PATH=/biblenote/`, 진입 번들 `index-ombxnBcb.js`)에서:
+
+| 시험 | 결과 |
+|---|---|
+| e2e · editor · marks · research · sermon · library · selection · explore · guide · sermon-print · editor-format · tts · research-paste · orig-fonts · visual-qa | 32 · 29 · 27 · 42 · 55 · 36 · 14 · 23 · 14 · 11 · 19 · 21 · 23 · 11 · 44 = **401/401** |
+| sw-update (main `index-C-6l32nC` → 이 빌드, 합성 연구 노트 1 · 설교 1) | 11/11 — IndexedDB 완전 일치 · 오프라인 |
+| images (새 시험) | **34/34** |
+
+미검증: ChatGPT 화면의 실제 클립보드(이 환경에서 접속 불가 — 실제 Mermaid SVG + 모의 글자로 검증), 실기기 Safari HEIC.
 
 ## 7. 다음 할 일
 
