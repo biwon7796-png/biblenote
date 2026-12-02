@@ -159,6 +159,7 @@ const opened = (p) => p.evaluate(() => window.__opened.splice(0));
     await p.click('.xp-item[data-sec="google"]');
     assert((await opened(p)).length === 0, '자동으로 열림');
     await p.selectOption('.xp select[aria-label="구글 검색 방식"]', 'lang');
+    await p.waitForFunction(() => document.querySelector('.xp input[aria-label="구글 검색어"]')?.value.includes('히브리어'));
     const q = await p.inputValue('.xp input[aria-label="구글 검색어"]');
     await p.fill('.xp input[aria-label="구글 검색어"]', q + ' 야차르');
     await p.locator('.xp-panel button', { hasText: /구글|검색/ }).first().click();
