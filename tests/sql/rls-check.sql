@@ -1,11 +1,13 @@
--- Supabase 동기화 SQL(supabase/migrations/0001_bn_sync.sql) 실제 PostgreSQL 검증용 — Supabase 가 주는 것만 흉내:
+-- Supabase 동기화 SQL(supabase/migrations/0001_bn_sync.sql + 0002_bn_wipe_marker.sql) 실제 PostgreSQL 검증용 — Supabase 가 주는 것만 흉내:
 -- auth.users · auth.uid()(요청 JWT 의 sub) · 역할 anon / authenticated.
 \set ON_ERROR_STOP on
 drop database if exists bn_rls_test;
 create database bn_rls_test;
 \c bn_rls_test
-create role anon nologin;
-create role authenticated nologin;
+do $$ begin
+  if not exists (select from pg_roles where rolname = 'anon') then create role anon nologin; end if;
+  if not exists (select from pg_roles where rolname = 'authenticated') then create role authenticated nologin; end if;
+end $$;
 create schema auth;
 create table auth.users (id uuid primary key);
 create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
@@ -14,6 +16,7 @@ grant execute on function auth.uid() to anon, authenticated;
 grant usage on schema public to anon, authenticated;
 insert into auth.users values ('11111111-1111-1111-1111-111111111111'), ('22222222-2222-2222-2222-222222222222');
 \i supabase/migrations/0001_bn_sync.sql
+\i supabase/migrations/0002_bn_wipe_marker.sql
 
 \echo '== 사용자 A: 새 기록 2개'
 set role authenticated;
@@ -59,3 +62,20 @@ reset role;
 \echo '== RLS 켜짐 · 정책 목록'
 select relname, relrowsecurity, relforcerowsecurity from pg_class where relname = 'bn_records';
 select policyname, cmd, roles from pg_policies where tablename = 'bn_records' order by policyname;
+
+\echo '== 0002: A 의 클라우드 자료 삭제 → 자료 줄 0 · 삭제 표시 1 · 알던 판으로 보내면 gone (되살리지 않음) · 새 기록(base 0)만 받음 · meta 종류는 앱이 못 씀'
+set role authenticated;
+set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
+select public.bn_wipe() as a_wiped;
+select kind, id, rev > 0 as has_rev from public.bn_records order by kind, id;
+select public.bn_push('[{"kind":"study","id":"n1","base_rev":5,"deleted":false,"data":{"id":"n1","title":"삭제 뒤 고침"}}]'::jsonb)->0->>'status' as stale_after_wipe;
+select public.bn_push('[{"kind":"note","id":"v1","base_rev":5,"deleted":true}]'::jsonb)->0->>'status' as stale_delete_after_wipe;
+select count(*) filter (where kind <> 'meta') as data_rows_after_stale_push from public.bn_records;
+select public.bn_push('[{"kind":"study","id":"n9","base_rev":0,"deleted":false,"data":{"id":"n9","title":"다시 로그인해 올림"}}]'::jsonb)->0->>'status' as fresh_upload;
+\set ON_ERROR_STOP off
+select public.bn_push('[{"kind":"meta","id":"wiped","base_rev":0,"deleted":false,"data":{}}]'::jsonb);
+\set ON_ERROR_STOP on
+\echo '== B 는 A 의 삭제 표시도 못 봄'
+set request.jwt.claim.sub = '22222222-2222-2222-2222-222222222222';
+select count(*) as b_sees_a from public.bn_records where user_id = '11111111-1111-1111-1111-111111111111';
+reset role;

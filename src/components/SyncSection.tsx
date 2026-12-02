@@ -17,6 +17,11 @@ export function SyncSection({ sync, toast }: { sync: SyncApi; toast: (m: string)
         <p className="sheet-note sheet-muted">동기화 서버 설정 전입니다. 지금은 모든 자료가 이 기기에만 저장됩니다 (기존 방식 그대로).</p>
       ) : !session ? (
         <>
+          {state?.wipedAt && (
+            <div className="sync-warn" role="status" data-testid="sync-wiped">
+              클라우드 자료가 삭제되어 이 기기의 동기화를 멈췄습니다. 이 기기 자료는 그대로 있습니다. 다시 로그인하면 이 기기 자료를 클라우드에 새로 올립니다.
+            </div>
+          )}
           <p className="sheet-note">
             같은 Google 계정으로 로그인한 휴대폰 · 컴퓨터 · 태블릿 사이에 개인 연구 자료를 자동으로 맞춥니다. 로그인하지 않아도 지금처럼 이 기기에서 모두 쓸 수 있습니다.
           </p>
@@ -149,7 +154,7 @@ export function SyncSection({ sync, toast }: { sync: SyncApi; toast: (m: string)
             )}
             {ask === 'wipe' && (
               <div className="sync-warn" role="alert">
-                이 계정으로 클라우드에 올린 자료를 모두 지웁니다. 이 기기 자료는 지우지 않지만, 다른 기기는 더 이상 받을 수 없습니다. 자동 동기화가 켜져 있으면 이 기기 자료가 다시 올라갑니다.
+                이 계정으로 클라우드에 올린 자료를 모두 지웁니다. 이 기기와 다른 기기의 자료는 지우지 않습니다. 지운 뒤에는 이 기기와 다른 기기 모두 동기화를 멈추고 아무것도 다시 올리지 않습니다 (다시 로그인할 때만 새로 올림).
                 <div className="btn-row">
                   <button
                     type="button"

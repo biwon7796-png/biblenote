@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { getDB } from '../data/db';
 import { createBackup } from '../data/backup';
 import { AuthExpired, completeLogin, loadSession, logout as signOut, rpc, startLogin, syncConfigured, type Session } from './client';
-import { AccountMismatch, loadState, pendingCount, resetSyncMarks, saveState, syncOnce, type Api, type PushItem, type PushResult, type SyncReport, type SyncState } from './engine';
+import { AccountMismatch, CloudWiped, loadState, pendingCount, resetSyncMarks, saveState, syncOnce, type Api, type PushItem, type PushResult, type SyncReport, type SyncState } from './engine';
 
 export type SyncStatus = 'off' | 'syncing' | 'synced' | 'pending' | 'offline' | 'conflict' | 'error' | 'account' | 'expired';
 export const STATUS_LABEL: Record<SyncStatus, string> = {
@@ -47,6 +47,18 @@ export function useSync(p: { flush: () => void; onApplied: () => void; toast: (m
     return { st, n };
   }, []);
 
+  /** 클라우드 자료 삭제 뒤: 로그아웃 + 동기화 기록만 지움 (다시 올리려면 사용자가 다시 로그인) */
+  const stopAfterWipe = useCallback(async () => {
+    await signOut();
+    await resetSyncMarks();
+    const st = await loadState();
+    await saveState({ ...st, wipedAt: new Date().toISOString() });
+    setSession(null);
+    setMismatch(null);
+    await refreshInfo();
+    setStatus('off');
+  }, [refreshInfo]);
+
   const run = useCallback(
     async (manual = false): Promise<SyncReport | null> => {
       const s = await loadSession();
@@ -76,7 +88,11 @@ export function useSync(p: { flush: () => void; onApplied: () => void; toast: (m
         }
         return r;
       } catch (e) {
-        if (e instanceof AccountMismatch) {
+        if (e instanceof CloudWiped) {
+          // 다른 기기에서 클라우드 자료를 지웠다 → 이 기기 자료를 다시 올리지 않도록 동기화를 멈춘다 (자료는 그대로)
+          await stopAfterWipe();
+          cb.current.toast('클라우드 자료가 삭제되어 이 기기의 동기화를 멈췄습니다 — 자료는 이 기기에 그대로 있습니다');
+        } else if (e instanceof AccountMismatch) {
           setMismatch(e.previous);
           setStatus('account');
         } else if (e instanceof AuthExpired) setStatus('expired');
@@ -92,7 +108,7 @@ export function useSync(p: { flush: () => void; onApplied: () => void; toast: (m
         busy.current = false;
       }
     },
-    [configured, refreshInfo],
+    [configured, refreshInfo, stopAfterWipe],
   );
 
   // 시작: 로그인에서 돌아왔는지 확인 → 세션 · 상태 → 자동 동기화
@@ -193,9 +209,7 @@ export function useSync(p: { flush: () => void; onApplied: () => void; toast: (m
     /** 클라우드에 있는 이 계정의 동기화 자료 삭제 (기기 안 자료는 그대로) */
     wipeCloud: async () => {
       const n = await rpc<number>('bn_wipe', {});
-      await resetSyncMarks();
-      await refreshInfo();
-      setStatus('pending');
+      await stopAfterWipe();
       return n;
     },
     downloadPreBackup: async () => {

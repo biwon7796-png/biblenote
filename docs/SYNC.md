@@ -67,7 +67,7 @@
 - 로그아웃: 이 기기 자료는 그대로. 보내지 않은 변경이 있으면 경고하고 백업 내려받기를 권합니다.
 - **다른 계정으로 들어오면** 아무것도 보내지 않고 멈춘 뒤 묻습니다: "이 기기 자료를 새 계정과 합치기" 또는 "로그아웃(아무것도 보내지 않음)".
 - 이 기기 동기화 해제: 로그아웃 + 동기화 기록만 지움 (연구 자료는 그대로).
-- 클라우드 자료 삭제: 이 계정의 서버 자료를 모두 지움 (이 기기 자료는 그대로, 확인 단계 있음).
+- 클라우드 자료 삭제: 이 계정의 서버 자료를 모두 지움 (모든 기기의 자료는 그대로, 확인 단계 있음). 서버에 삭제 표시가 남아, 지운 기기와 **전에 동기화하던 다른 기기 모두 동기화를 멈추고 아무것도 다시 올리지 않습니다**. 서버도 ‘알던 판’ 과 함께 오는 기록은 넣지 않습니다(`gone`). 다시 올리려면 사용자가 다시 로그인해야 합니다 (`0002_bn_wipe_marker.sql`).
 - 첫 동기화 직전에 이 기기 자료의 **복구용 사본**(기존 JSON 백업 형식)을 기기 안에 만들어 두고, 설정 → 복구 · 해제에서 내려받을 수 있습니다.
 
 ### 화면
@@ -89,7 +89,7 @@
 > 무료 플랜만 사용합니다. 결제 수단을 등록하지 않습니다.
 
 1. supabase.com 에서 무료 프로젝트 생성 (지역: 가까운 곳, 예: Northeast Asia (Seoul)).
-2. SQL Editor 에서 `supabase/migrations/0001_bn_sync.sql` 전체를 실행.
+2. SQL Editor 에서 `supabase/migrations/0001_bn_sync.sql` 을 실행한 뒤 `0002_bn_wipe_marker.sql` 을 실행.
 3. Authentication → Providers → Google 켜기: Google Cloud 콘솔에서 OAuth 클라이언트(웹)를 만들고, 승인된 리디렉션 URI 에 `https://<프로젝트>.supabase.co/auth/v1/callback` 추가 → 클라이언트 ID · 비밀번호를 Supabase 에 입력 (이 비밀번호는 Supabase 에만, 앱에는 넣지 않음).
 4. Authentication → URL Configuration: Site URL 과 Redirect URLs 에 `https://biwon7796-png.github.io/biblenote/` 추가.
 5. Project Settings → API 에서 **Project URL** 과 **anon public** 키만 복사.
@@ -107,8 +107,8 @@
 
 | 시험 | 내용 |
 |---|---|
-| `npm run test:sync` | 휴대폰(iPhone 13) · 컴퓨터(1440×900) · 태블릿(iPad) 세 개의 격리된 브라우저 프로필 + 다른 사용자 프로필 하나, 가짜 Supabase(`tests/sync-fake-server.cjs`). 18개 항목 (첫 병합, A→B/C, B→A/C, 서식 · 표 · 원어 · 설교, 오프라인 → 재연결, 자동 병합 · 충돌 보존, 삭제 · 삭제/수정 엇갈림 · 복원, 중복 전송 0, 서버 장애, 로그인 만료, 계정 바꾸기, 사용자 격리, 범위 끄기/켜기, 복구 사본 · 백업, 클라우드 삭제 · 해제, 휴대폰 화면 넘침, 외부 요청 0) |
-| `tests/sql/rls-check.sql` | 실제 PostgreSQL 에서 RLS · 함수 권한 · 충돌 규칙 |
+| `npm run test:sync` | 휴대폰(iPhone 13) · 컴퓨터(1440×900) · 태블릿(iPad) 세 개의 격리된 브라우저 프로필 + 다른 사용자 프로필 하나, 가짜 Supabase(`tests/sync-fake-server.cjs`). 20개 항목 (밑줄 동시 변경, 클라우드 삭제 뒤 재업로드 방지 · 다시 로그인해 올리기 · 전체 내보내기, 첫 병합, A→B/C, B→A/C, 서식 · 표 · 원어 · 설교, 오프라인 → 재연결, 자동 병합 · 충돌 보존, 삭제 · 삭제/수정 엇갈림 · 복원, 중복 전송 0, 서버 장애, 로그인 만료, 계정 바꾸기, 사용자 격리, 범위 끄기/켜기, 복구 사본 · 백업, 클라우드 삭제 · 해제, 휴대폰 화면 넘침, 외부 요청 0) |
+| `tests/sql/rls-check.sql` | 실제 PostgreSQL 에서 RLS · 함수 권한 · 충돌 규칙 · 삭제 표시(0002) |
 
 빌드(시험용, 가짜 서버 주소):
 ```bash

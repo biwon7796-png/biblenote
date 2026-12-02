@@ -1,5 +1,5 @@
 /* 시험용 가짜 Supabase (외부 서비스 대신 이 기기에서만) — 동기화 시험(tests/sync.cjs)이 쓴다.
- * supabase/migrations/0001_bn_sync.sql 의 동작을 그대로 흉내: 사용자별 격리(RLS 와 같음) · 서버 판 번호 · 비교 후 교체 · 삭제 기록.
+ * supabase/migrations/0001_bn_sync.sql + 0002_bn_wipe_marker.sql 의 동작을 그대로 흉내: 사용자별 격리(RLS 와 같음) · 서버 판 번호 · 비교 후 교체 · 삭제 기록.
  * 로그인은 Supabase Auth 의 Google PKCE 흐름 모양만 (실제 Google 에 접속하지 않음).
  * 시험 조작: /__test/user?u=… (다음 로그인 사용자) · /__test/down?on=1 (서버 장애) · /__test/expire[?all=1] (접근 토큰 만료 · all 이면 갱신 토큰도) · /__test/dump · /__test/reset
  */
@@ -15,7 +15,7 @@ function start(port = 54321) {
   let nextUser = 'user-a';
   let down = false;
   const calls = { push: 0, pull: 0, pushedItems: 0 };
-  const KINDS = ['study', 'note', 'underline', 'sermon', 'position'];
+  const KINDS = ['study', 'note', 'underline', 'sermon', 'position']; // 'meta' 는 서버만 씀 (삭제 표시)
   const issue = (user) => {
     const at = crypto.randomBytes(16).toString('hex');
     const rt = crypto.randomBytes(16).toString('hex');
@@ -85,11 +85,13 @@ function start(port = 54321) {
           if (!KINDS.includes(it.kind)) return send(400, { message: 'bad kind' });
           const cur = rows.find((r) => r.user_id === user && r.kind === it.kind && r.id === it.id);
           if (!cur) {
-            if (!it.base_rev || !it.deleted) {
-              const r = { user_id: user, kind: it.kind, id: it.id, rev: ++seq, deleted: !!it.deleted, data: it.deleted ? null : it.data, device: it.device };
+            const base = it.base_rev || 0;
+            if (base === 0 && !it.deleted) {
+              const r = { user_id: user, kind: it.kind, id: it.id, rev: ++seq, deleted: false, data: it.data, device: it.device };
               rows.push(r);
               out.push({ kind: it.kind, id: it.id, status: 'ok', rev: r.rev });
-            } else out.push({ kind: it.kind, id: it.id, status: 'ok', rev: 0 });
+            } else if (base === 0) out.push({ kind: it.kind, id: it.id, status: 'ok', rev: 0 });
+            else out.push({ kind: it.kind, id: it.id, status: 'gone', rev: 0 });
           } else if (cur.rev === (it.base_rev || 0)) {
             Object.assign(cur, { rev: ++seq, deleted: !!it.deleted, data: it.deleted ? null : it.data, device: it.device });
             out.push({ kind: it.kind, id: it.id, status: 'ok', rev: cur.rev });
@@ -98,8 +100,9 @@ function start(port = 54321) {
         return send(200, out);
       }
       if (p === '/rest/v1/rpc/bn_wipe') {
-        const n = rows.filter((r) => r.user_id === user).length;
+        const n = rows.filter((r) => r.user_id === user && r.kind !== 'meta').length;
         rows = rows.filter((r) => r.user_id !== user);
+        rows.push({ user_id: user, kind: 'meta', id: 'wiped', rev: ++seq, deleted: false, data: { at: new Date().toISOString() }, device: null });
         return send(200, n);
       }
       send(404, {});

@@ -36,6 +36,8 @@ export interface SyncState {
   conflicts: { kind: Kind; id: string; copyId?: string; title: string; at: string }[];
   /** 첫 동기화 전에 만든 복구용 백업이 있는지 */
   preBackupAt?: string;
+  /** 클라우드 자료가 삭제되어 이 기기 동기화를 멈춘 시각 (다시 로그인하면 지움) */
+  wipedAt?: string;
 }
 interface Base {
   rev: number;
@@ -44,7 +46,7 @@ interface Base {
 }
 type Rec = Record<string, unknown>;
 interface Row {
-  kind: Kind;
+  kind: Kind | 'meta';
   id: string;
   rev: number;
   deleted: boolean;
@@ -61,7 +63,8 @@ export interface PushItem {
 export interface PushResult {
   kind: Kind;
   id: string;
-  status: 'ok' | 'conflict';
+  /** gone: 기준판을 아는 기록이 서버에서 사라짐 = 클라우드 자료 삭제 → 다시 올리지 않음 */
+  status: 'ok' | 'conflict' | 'gone';
   rev: number;
   deleted?: boolean;
   data?: Rec | null;
@@ -234,7 +237,13 @@ export async function syncOnce(api: Api, userId: string, email?: string): Promis
   const inScope = (kind: Kind) => kind !== 'sermon' || st.scopes.sermon;
 
   /** 서버 판 하나를 이 기기에 반영 */
+  /** 이 기기가 전에 이 계정과 동기화한 적이 있는가 (있으면 클라우드 삭제 표시를 따라 멈춘다) */
+  const synced = st.lastRev > 0 || bases.size > 0;
   const takeRow = async (r: Row) => {
+    if (r.kind === 'meta') {
+      if (r.id === 'wiped' && synced) throw new CloudWiped();
+      return;
+    }
     if (!KINDS.includes(r.kind) || !inScope(r.kind)) return;
     const key = k(r.kind, r.id);
     const b = bases.get(key);
@@ -311,6 +320,7 @@ export async function syncOnce(api: Api, userId: string, email?: string): Promis
       const res = await api.push(chunk);
       for (const r of res) {
         const it = chunk.find((x) => x.kind === r.kind && x.id === r.id)!;
+        if (r.status === 'gone') throw new CloudWiped();
         if (r.status === 'ok') {
           report.pushed++;
           await setBase(it.kind, it.id, r.rev, it.deleted ? null : it.data);
@@ -318,7 +328,7 @@ export async function syncOnce(api: Api, userId: string, email?: string): Promis
           again = true;
           local.clear();
           for (const [kk, v] of await collect(st.scopes)) local.set(kk, v);
-          await takeRow({ kind: r.kind, id: r.id, rev: r.rev, deleted: !!r.deleted, data: (r.data as Rec) ?? null });
+          await takeRow({ kind: r.kind as Kind, id: r.id, rev: r.rev, deleted: !!r.deleted, data: (r.data as Rec) ?? null });
         }
       }
     }
@@ -326,8 +336,16 @@ export async function syncOnce(api: Api, userId: string, email?: string): Promis
   }
   st.lastSync = now;
   st.lastError = undefined;
+  st.wipedAt = undefined;
   await saveState(st);
   return report;
+}
+
+/** 이 계정의 클라우드 자료가 (다른 기기에서) 삭제됨 — 이 기기는 다시 올리지 않고 동기화를 멈춘다 */
+export class CloudWiped extends Error {
+  constructor() {
+    super('클라우드 자료가 삭제되었습니다');
+  }
 }
 
 export class AccountMismatch extends Error {

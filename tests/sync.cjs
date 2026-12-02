@@ -296,6 +296,26 @@ async function login(p, user) {
     return '두 본문 모두 남음 (어느 쪽도 버리지 않음) · 확인 후 표시 해제';
   });
 
+  await check('밑줄 동시 변경 — 두 기기가 같은 밑줄 색을 다르게 바꾸면 나중에 동기화한 기기 판으로 통일 · 사본·충돌 표시 없음 · 위치·원문 그대로', async () => {
+    for (const p of [phone, desk, tab]) await syncNow(p);
+    const u = (await all(desk, 'underlines'))[0];
+    await put(desk, 'underlines', [{ ...u, color: '#C0392B', updatedAt: '2026-12-01T05:00:00.000Z' }]);
+    await put(tab, 'underlines', [{ ...(await all(tab, 'underlines'))[0], color: '#1F5FAD', updatedAt: '2026-12-01T04:00:00.000Z' }]);
+    await syncNow(desk);
+    await syncNow(tab);
+    await syncNow(desk);
+    await syncNow(phone);
+    const cs = [];
+    for (const p of [phone, desk, tab]) {
+      const xs = await all(p, 'underlines');
+      assert(xs.length === 1 && xs[0].quote === u.quote && xs[0].start === u.start && xs[0].end === u.end, 'underline shape');
+      cs.push(xs[0].color);
+    }
+    assert(new Set(cs).size === 1 && cs[0] === '#1F5FAD', cs.join());
+    assert(!(await meta(tab, 'sync:state')).conflicts.some((c) => c.kind === 'underline'), 'conflict entry');
+    return `세 기기 ${cs[0]} (기기 시계가 아니라 서버 순서로 결정)`;
+  });
+
   await check('삭제 동기화 · 지운 자료가 되살아나지 않음 · 한쪽 삭제/한쪽 수정은 수정본을 살림 · 백업 복원은 다시 올라감', async () => {
     await del(desk, 'notes', 'sy-n1');
     await syncNow(desk);
@@ -476,25 +496,66 @@ async function login(p, user) {
     return '복구 사본 = 동기화 전 이 기기 자료 · 백업에 로그인 토큰 없음';
   });
 
-  await check('클라우드 자료 삭제 · 이 기기 동기화 해제 — 기기 자료는 하나도 지우지 않음', async () => {
-    const before = { s: ids(await all(phone, 'studyNotes')), n: ids(await all(phone, 'notes')) };
+  await check('클라우드 자료 삭제 — 모든 기기 자료는 그대로 · 지운 기기와 다른 기기 모두 다시 올리지 않고 동기화를 멈춤', async () => {
+    for (const p of [phone, desk, tab]) await syncNow(p);
+    const before = {};
+    for (const [k, p] of Object.entries({ phone, desk, tab })) before[k] = { s: ids(await all(p, 'studyNotes')), n: ids(await all(p, 'notes')), u: ids(await all(p, 'underlines')), m: ids(await sermons(p)) };
     await openSettings(phone);
     await phone.click('.sync-more summary');
     await phone.click('.sync-more button:has-text("클라우드 자료 삭제")');
     await phone.locator('.sync-sec').screenshot({ path: path.join(OUT, 'phone-wipe-confirm.png') });
     await phone.click('.sync-warn button:has-text("클라우드에서 삭제")');
     await phone.waitForSelector('.toast:has-text("클라우드 자료")');
-    assert(!(await ctl('/__test/dump')).rows.some((r) => r.user_id === 'user-a'), 'wipe');
-    assert((await ctl('/__test/dump')).rows.some((r) => r.user_id === 'user-b'), 'wiped other user');
-    await phone.click('.sync-more summary').catch(() => {});
-    if (!(await phone.locator('.sync-more button:has-text("이 기기 동기화 해제")').isVisible())) await phone.click('.sync-more summary');
-    await phone.click('.sync-more button:has-text("이 기기 동기화 해제")');
-    await phone.click('.sync-warn button:has-text("해제")');
     await phone.waitForSelector('.sync-sec button:has-text("Google 로 로그인")');
     await closeSettings(phone);
-    assert(ids(await all(phone, 'studyNotes')) === before.s && ids(await all(phone, 'notes')) === before.n, 'local changed');
-    assert(!(await meta(phone, 'sync:session')), 'session left');
-    return `휴대폰 자료 그대로 (연구 노트 ${before.s.split(',').length}) · 다른 사용자 자료 영향 없음`;
+    const dataRows = async () => (await ctl('/__test/dump')).rows.filter((r) => r.user_id === 'user-a' && r.kind !== 'meta');
+    assert(!(await dataRows()).length, 'wipe');
+    assert((await ctl('/__test/dump')).rows.some((r) => r.user_id === 'user-b'), 'wiped other user');
+    // 컴퓨터: 자료를 고친 뒤 동기화 → 삭제 표시를 보고 멈춤 (고친 것도, 고치지 않은 것도 올리지 않음)
+    const x = (await all(desk, 'studyNotes')).find((y) => y.id === 'sy-p1');
+    await put(desk, 'studyNotes', [{ ...x, title: '[합성] 삭제 뒤 고침' }, study('sy-new', '[합성] 삭제 뒤 새 노트')]);
+    await openSettings(desk);
+    await desk.click('.sync-sec button:has-text("지금 동기화")');
+    await desk.waitForSelector('[data-testid="sync-wiped"]');
+    await desk.locator('.sync-sec').screenshot({ path: path.join(OUT, 'desktop-wiped.png') });
+    await closeSettings(desk);
+    // 태블릿: 앱을 다시 열 때 멈춤
+    await tab.reload();
+    await tab.waitForSelector('.verse');
+    await openSettings(tab);
+    await tab.waitForSelector('[data-testid="sync-wiped"]');
+    await closeSettings(tab);
+    await new Promise((r) => setTimeout(r, 1500));
+    assert(!(await dataRows()).length, `re-uploaded ${(await dataRows()).map((r) => r.id)}`);
+    for (const [k, p] of Object.entries({ phone, desk, tab })) {
+      assert(!(await meta(p, 'sync:session')), `${k} session left`);
+      assert((await p.locator('[data-testid="sync-dot"]').count()) === 0, `${k} dot`);
+      const now = { s: ids(await all(p, 'studyNotes')), n: ids(await all(p, 'notes')), u: ids(await all(p, 'underlines')), m: ids(await sermons(p)) };
+      const want = k === 'desk' ? { ...before[k], s: ids([...before[k].s.split(','), 'sy-new'].map((id) => ({ id }))) } : before[k];
+      assert(JSON.stringify(now) === JSON.stringify(want), `${k} local changed ${JSON.stringify(now)}`);
+    }
+    return '서버 자료 줄 0 유지 · 세 기기 자료 그대로 · 세 기기 모두 로그아웃 상태';
+  });
+
+  await check('삭제 뒤 다시 로그인하면 그때만 새로 올림 · 이 기기 동기화 해제 · 전체 자료 내보내기(JSON)', async () => {
+    await login(desk, 'user-a');
+    await settled(desk);
+    const rows = (await ctl('/__test/dump')).rows.filter((r) => r.user_id === 'user-a' && r.kind !== 'meta');
+    const local = (await all(desk, 'studyNotes')).length + (await all(desk, 'notes')).length + (await all(desk, 'underlines')).length + (await sermons(desk)).length;
+    assert(rows.length === local, `uploaded ${rows.length} / local ${local}`);
+    assert(!(await desk.locator('[data-testid="sync-wiped"]').count()), 'wiped notice left');
+    const before = ids(await all(desk, 'studyNotes'));
+    await openSettings(desk);
+    const [dl] = await Promise.all([desk.waitForEvent('download'), desk.click('button:has-text("JSON 백업 내려받기")')]);
+    const bk = JSON.parse(fs.readFileSync(await dl.path(), 'utf8'));
+    await desk.click('.sync-more summary');
+    await desk.click('.sync-more button:has-text("이 기기 동기화 해제")');
+    await desk.click('.sync-warn button:has-text("해제")');
+    await desk.waitForSelector('.sync-sec button:has-text("Google 로 로그인")');
+    await closeSettings(desk);
+    assert(ids(await all(desk, 'studyNotes')) === before && !(await meta(desk, 'sync:session')), 'disconnect changed local');
+    assert(ids(bk.data.studyNotes) === before && bk.data.sermons.length === (await sermons(desk)).length && !JSON.stringify(bk).includes('refresh_token'), 'export');
+    return `다시 올림 ${rows.length}건 = 기기 자료 · 해제 뒤 자료 그대로 · 내보내기 연구 노트 ${bk.data.studyNotes.length}`;
   });
 
   await check('휴대폰 설정 화면 — 가로 넘침 없음 (스크린샷)', async () => {
