@@ -246,3 +246,18 @@ body.rx-sheet-open { overflow: hidden; }
 /* 순수 읽기 */
 .layout.pure .page { padding-left: 24px; padding-right: 24px; }
 @media print { .curve-overlay, .sel-bar { display: none !important; } }
+
+/* ── 연구 서재 연결 (오른쪽 패널 탭 · 인용 출처 · 모바일 자료 시트) ── */
+.rx-editor-wrap.tabbed:not(.folded) { display: flex; flex-direction: column; }
+.rx-editor-wrap.tabbed > .rx-editor, .rx-editor-wrap.tabbed > .lib-tab { flex: 1; min-height: 0; height: auto; }
+.rx-tabs { flex: none; display: flex; gap: 2px; padding: 6px 14px 0; border-bottom: 1px solid var(--rule); background: var(--paper-2); }
+.rx-tab { border: 0; background: none; padding: 7px 12px 8px; font: inherit; font-size: 13.5px; color: var(--muted); cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px; white-space: nowrap; }
+.rx-tab.on { color: var(--ink); font-weight: 600; border-bottom-color: var(--brand); }
+.rx-sources { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin: 6px 0 0; font-size: 12.5px; }
+.rx-source { border: 1px dashed color-mix(in srgb, var(--brand) 40%, var(--rule-strong)); background: #f7efe3; color: var(--ink-2); border-radius: 6px; padding: 1px 8px; font: inherit; font-size: 12px; cursor: pointer; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rx-source.broken { background: #f8e4dc; color: #7a2a26; cursor: default; }
+.annot-filter { max-width: 11em; }
+.lib-sheet { position: fixed; z-index: 44; inset: var(--top) 0 0 0; background: var(--paper-2); display: flex; flex-direction: column; animation: slide 0.18s ease-out; }
+.lib-sheet .lib-tab { flex: 1; min-height: 0; }
+.lib-sheet-close { position: absolute; right: 8px; top: 6px; z-index: 2; }
+.rt blockquote { border-left: 3px solid color-mix(in srgb, var(--brand) 35%, var(--rule-strong)); margin: 0.6em 0; padding: 0.1em 0 0.1em 0.9em; color: var(--ink-2); }

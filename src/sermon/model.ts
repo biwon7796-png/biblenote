@@ -31,7 +31,9 @@ export const typeLabel = (t: string) => MATERIAL_TYPES.find((m) => m.key === t)?
 export type MaterialSource =
   | { kind: 'study'; studyId: string; title: string; refs: VerseRef[]; at: string }
   | { kind: 'verse'; refs: VerseRef[] }
-  | { kind: 'sermon'; sermonId: string; title: string; at: string };
+  | { kind: 'sermon'; sermonId: string; title: string; at: string }
+  /** 연구 서재 자료 (원본 자료 id · 원본 안의 위치) */
+  | { kind: 'library'; resourceId: string; title: string; locator?: string; at: string };
 
 export interface Material {
   id: string;
@@ -160,6 +162,7 @@ function normalizeMaterial(m: Material): Material {
   if (src?.kind === 'study' && typeof src.studyId === 'string') source = { kind: 'study', studyId: src.studyId.slice(0, 64), title: str(src.title, 300), refs: normalizeRefs(Array.isArray(src.refs) ? src.refs : []), at: str(src.at, 40) };
   else if (src?.kind === 'verse' && Array.isArray(src.refs)) source = { kind: 'verse', refs: normalizeRefs(src.refs) };
   else if (src?.kind === 'sermon' && typeof src.sermonId === 'string') source = { kind: 'sermon', sermonId: src.sermonId.slice(0, 64), title: str(src.title, 300), at: str(src.at, 40) };
+  else if (src?.kind === 'library' && typeof src.resourceId === 'string') source = { kind: 'library', resourceId: src.resourceId.slice(0, 64), title: str(src.title, 300), locator: str(src.locator, 200) || undefined, at: str(src.at, 40) };
   return {
     id: m.id.slice(0, 64),
     type: (MATERIAL_TYPES.some((t) => t.key === m.type) ? m.type : 'memo') as MaterialType,
@@ -211,6 +214,7 @@ export function findDuplicate(s: Sermon, src: MaterialSource): Material | undefi
     if (!o || o.kind !== src.kind) return false;
     if (o.kind === 'study' && src.kind === 'study') return o.studyId === src.studyId;
     if (o.kind === 'sermon' && src.kind === 'sermon') return o.sermonId === src.sermonId;
+    if (o.kind === 'library' && src.kind === 'library') return o.resourceId === src.resourceId && (o.locator ?? '') === (src.locator ?? '');
     if (o.kind === 'verse' && src.kind === 'verse') return o.refs.map(refKey).join() === src.refs.map(refKey).join();
     return false;
   });

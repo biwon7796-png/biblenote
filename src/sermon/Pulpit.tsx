@@ -284,7 +284,7 @@ export function SermonPrintDocument({ sermon: s, refLabel, opts }: { sermon: Ser
               <b>
                 [{typeLabel(m.type)}] {m.title}
               </b>
-              {m.source && m.source.kind !== 'sermon' && <span> ({refLabel(m.source.refs)})</span>}
+              {m.source && (m.source.kind === 'study' || m.source.kind === 'verse') && <span> ({refLabel(m.source.refs)})</span>}{m.source?.kind === 'library' && <span> ({m.source.title}{m.source.locator ? ` · ${m.source.locator}` : ''})</span>}
               {m.excerpt && <p>{m.excerpt}</p>}
             </div>
           ))}

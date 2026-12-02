@@ -65,6 +65,10 @@ export function SermonSidebar(p: {
   onAddSermon: (s: Sermon) => void;
   onPeekStudy: (id: string) => void;
   onClose?: () => void;
+  /** 연구 서재에서 주본문에 연결된 자료 */
+  library?: { id: string; title: string; label: string; added: boolean }[];
+  onAddLibrary?: (id: string) => void;
+  onOpenLibrary?: (id: string) => void;
 }) {
   const [q, setQ] = useState('');
   const [status, setStatus] = useState<StatusFilter>('all');
@@ -173,6 +177,28 @@ export function SermonSidebar(p: {
               </li>
             ))}
           </ul>
+          {!!p.library?.length && (
+            <>
+              <h3>
+                연구 서재 자료 <span className="rx-count">({p.library.length})</span>
+              </h3>
+              <ul>
+                {p.library.map((x) => (
+                  <li key={x.id} data-libmat={x.id}>
+                    <button type="button" className="sm-rel-main" onClick={() => p.onOpenLibrary?.(x.id)} title="연구 서재에서 열기">
+                      <span className="rx-item-text">
+                        <span className="rx-item-title">{x.title}</span>
+                        <span className="rx-item-ref">{x.label}</span>
+                      </span>
+                    </button>
+                    <button type="button" className="sm-add" aria-label={`‘${x.title}’ 설교 자료에 담기`} disabled={x.added} onClick={() => p.onAddLibrary?.(x.id)}>
+                      {x.added ? '✓' : '+'}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
           {p.past.length > 0 && (
             <>
               <h3>같은 본문의 과거 설교</h3>
@@ -264,6 +290,9 @@ export interface WorkspaceProps {
   onExport: (kind: 'txt' | 'html') => void;
   onClose?: () => void;
   toast: (m: string) => void;
+  /** 연구 서재 원본 열기 · 원본이 서재에 남아 있는지 */
+  onOpenResource?: (id: string) => void;
+  resourceLive?: (id: string) => boolean;
 }
 type Tab = 'materials' | 'outline' | 'manuscript';
 
@@ -506,7 +535,13 @@ function MaterialsTab(p: WorkspaceProps & { appendManuscript: (html: string, pla
                     <span className="rx-item-title">{m.title || '제목 없음'}</span>
                     <span className="rx-item-ref">
                       {m.source?.kind === 'study' && (gone ? '⚠ 원본 연결 끊김 · ' : `연구 노트 ${numText(p.studyNum(m.source.studyId)) || ''} · `)}
-                      {m.source?.kind === 'study' || m.source?.kind === 'verse' ? p.refLabel(m.source.refs) : m.source?.kind === 'sermon' ? `과거 설교 · ${m.source.title}` : '직접 작성'}
+                      {m.source?.kind === 'study' || m.source?.kind === 'verse'
+                        ? p.refLabel(m.source.refs)
+                        : m.source?.kind === 'sermon'
+                          ? `과거 설교 · ${m.source.title}`
+                          : m.source?.kind === 'library'
+                            ? `${p.resourceLive?.(m.source.resourceId) === false ? '⚠ 원본 연결 끊김 · ' : ''}연구 서재 · ${m.source.title}${m.source.locator ? ` · ${m.source.locator}` : ''}`
+                            : '직접 작성'}
                     </span>
                   </span>
                 </button>
@@ -555,6 +590,17 @@ function MaterialsTab(p: WorkspaceProps & { appendManuscript: (html: string, pla
                 )
               ) : cur.source.kind === 'verse' ? (
                 <>성구: {p.refLabel(cur.source.refs)}</>
+              ) : cur.source.kind === 'library' ? (
+                p.resourceLive?.(cur.source.resourceId) === false ? (
+                  <>⚠ 원본 자료가 서재에서 빠져 연결이 끊겼습니다. 발췌와 출처는 그대로 보존됩니다. ({cur.source.title})</>
+                ) : (
+                  <>
+                    원본: 연구 서재 ‘{cur.source.title}’{cur.source.locator ? ` · ${cur.source.locator}` : ''}
+                    <button type="button" className="link-btn" onClick={() => p.onOpenResource?.((cur.source as { resourceId: string }).resourceId)}>
+                      원본 열람
+                    </button>
+                  </>
+                )
               ) : (
                 <>과거 설교: {cur.source.title}</>
               )}
@@ -690,7 +736,7 @@ function OutlineTab(p: WorkspaceProps & { appendManuscript: (html: string, plain
                     return (
                       <span key={id} className="sm-link-chip">
                         <span className={`sm-type t-${m.type}`}>{typeLabel(m.type)}</span>
-                        <button type="button" className="sm-link-title" onClick={() => (m.source?.kind === 'study' ? p.onPeekStudy(m.source.studyId) : undefined)} title={m.source?.kind === 'study' ? '원본 연구 열람' : m.excerpt.slice(0, 80)}>
+                        <button type="button" className="sm-link-title" onClick={() => (m.source?.kind === 'study' ? p.onPeekStudy(m.source.studyId) : m.source?.kind === 'library' ? p.onOpenResource?.(m.source.resourceId) : undefined)} title={m.source?.kind === 'study' ? '원본 연구 열람' : m.excerpt.slice(0, 80)}>
                           {m.title}
                           {m.source?.kind === 'study' ? ' ↗' : ''}
                         </button>

@@ -83,6 +83,25 @@ export interface StudyNote extends Record_ {
   /** 연구 식별 색 (RESEARCH_COLORS 의 hex). 밑줄·형광펜 색과 별개 */
   color?: string;
   tags?: string[];
+  /** 연구 서재에서 발췌해 온 원문의 출처 (원문 인용 기록 — 노트의 개인 해설과 별개). 선택 필드 */
+  sources?: StudySource[];
+}
+/** 발췌 출처: 원본 자료 ID·서지·쪽·발췌문·시각 — 원본이 바뀌거나 지워져도 이 기록은 그대로 */
+export interface StudySource {
+  resourceId: string;
+  title: string;
+  author?: string;
+  edition?: string;
+  publisher?: string;
+  year?: string;
+  /** PDF 파일 쪽 */
+  page?: number;
+  /** 인쇄된 책의 쪽 */
+  printed?: string;
+  /** 단락·장 제목 등 원본 안의 위치 */
+  locator?: string;
+  text: string;
+  at: string;
 }
 /** 성경 절 참조 — 기존 권 ID(GEN 등)·장·절 체계 그대로 */
 export interface VerseRef {
@@ -122,6 +141,10 @@ export interface Settings {
   /** 설교 준비 모드: 열려 있던 설교와 패널(목록·작업실) 너비·접힘 */
   activeSermonId: string | null;
   sermonPanels: { list: number; work: number; listOpen: boolean };
+  /** 주석 모드 표시: all · personal(개인 연구만) · library(서재 자료만) · none · type:<유형> · res:<자료 id> */
+  annotFilter: string;
+  /** 연구 모드 오른쪽 패널 탭 */
+  rightTab: 'mine' | 'library';
 }
 
 export const PENS = [
@@ -156,6 +179,8 @@ export const DEFAULT_SETTINGS: Settings = {
   panels: { list: 0, editor: 0, listOpen: true, editorOpen: true },
   activeSermonId: null,
   sermonPanels: { list: 0, work: 0, listOpen: true },
+  annotFilter: 'all',
+  rightTab: 'mine',
 };
 
 /** 연구 식별 색 — 차분한 파스텔. 번호 글자는 같은 색의 짙은 톤(CSS)으로 대비를 확보한다 */

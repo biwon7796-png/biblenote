@@ -15,6 +15,7 @@
     "test:marks": "node tests/marks.cjs",
     "test:research": "node tests/research.cjs",
     "test:sermon": "node tests/sermon.cjs",
+    "test:library": "node tests/library.cjs",
     "import-bible": "node scripts/import-bible.mjs"
   },
   "dependencies": {
@@ -45,6 +46,8 @@
     "@tiptap/pm": "3.34.0",
     "@tiptap/react": "3.34.0",
     "idb": "^8.0.4",
+    "mammoth": "^1.13.0",
+    "pdfjs-dist": "^4.10.38",
     "pretendard": "1.3.9",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"

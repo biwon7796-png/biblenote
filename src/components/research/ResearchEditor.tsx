@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import type { Editor } from '@tiptap/react';
-import { RESEARCH_COLORS, type StudyNote } from '../../types';
+import { RESEARCH_COLORS, type StudyNote, type StudySource } from '../../types';
 import type { StudyPatch } from '../../data/useStudyNotes';
 import type { RichEditorHandle } from '../../editor/RichEditor';
 import { Popover } from '../Popover';
@@ -35,6 +35,10 @@ interface Props {
   /** 이 연구를 자료로 담은 설교들 (출처 추적) */
   usedIn?: { id: string; title: string }[];
   onOpenSermon?: (id: string) => void;
+  /** 연구 서재에서 발췌한 원문 인용의 출처 */
+  sources?: StudySource[];
+  resourceLive?: (id: string) => boolean;
+  onOpenResource?: (id: string) => void;
 }
 
 /**
@@ -177,6 +181,20 @@ export function ResearchEditor(p: Props) {
                 {x.title || '제목 없는 설교'}
               </button>
             ))}
+          </div>
+        )}
+        {!!p.sources?.length && (
+          <div className="rx-sources" aria-label="원문 인용 출처">
+            <span className="rx-used-label">원문 인용</span>
+            {p.sources.map((x, i) => {
+              const live = p.resourceLive?.(x.resourceId) ?? true;
+              return (
+                <button key={i} type="button" className={`rx-source ${live ? '' : 'broken'}`} onClick={() => live && p.onOpenResource?.(x.resourceId)} title={live ? '연구 서재에서 원본 보기' : '원본 자료가 서재에서 빠졌습니다 — 인용과 출처 기록은 그대로'}>
+                  {live ? '' : '⚠ 원본 연결 끊김 · '}
+                  {[x.author, `『${x.title}』`, x.printed ? `${x.printed}쪽` : x.page ? `PDF ${x.page}쪽` : x.locator].filter(Boolean).join(', ')}
+                </button>
+              );
+            })}
           </div>
         )}
         <div className="rx-tagline">

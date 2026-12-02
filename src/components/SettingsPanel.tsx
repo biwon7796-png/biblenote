@@ -15,6 +15,7 @@ interface Props {
 }
 
 export function SettingsPanel({ settings, update, index, persisted, onClose, onRestored, toast }: Props) {
+  const [withFiles, setWithFiles] = useState(false);
   const file = useRef<HTMLInputElement>(null);
   const [counts, setCounts] = useState<{ u: number; n: number; s: number } | null>(null);
   const refreshCounts = () =>
@@ -93,8 +94,8 @@ export function SettingsPanel({ settings, update, index, persisted, onClose, onR
               type="button"
               className="btn"
               onClick={async () => {
-                const c = await downloadBackup();
-                toast(`백업 파일을 저장했습니다 (필기 ${c.notes}개, 밑줄 ${c.underlines}개)`);
+                const c = await downloadBackup(withFiles);
+                toast(`백업 파일을 저장했습니다 (필기 ${c.notes}개, 밑줄 ${c.underlines}개${c.library ? `, 서재 자료 ${c.library}개${withFiles ? ` · 원본 ${c.libraryFiles}개 포함` : ' · 원본 파일 제외'}` : ''})`);
               }}
             >
               JSON 백업 내려받기
@@ -114,7 +115,7 @@ export function SettingsPanel({ settings, update, index, persisted, onClose, onR
                 if (!f) return;
                 try {
                   const r = await restoreBackup(f);
-                  toast(`복원했습니다 — 새로 ${r.added}개, 갱신 ${r.updated}개, 유지 ${r.kept}개`);
+                  toast(`복원했습니다 — 새로 ${r.added}개, 갱신 ${r.updated}개, 유지 ${r.kept}개${r.needRelink ? ` · 원본 파일이 없는 서재 자료 ${r.needRelink}개는 연구 서재에서 원본을 다시 연결하세요` : ''}`);
                   refreshCounts();
                   onRestored();
                 } catch (err) {
@@ -123,6 +124,9 @@ export function SettingsPanel({ settings, update, index, persisted, onClose, onR
               }}
             />
           </div>
+          <label className="check sheet-check">
+            <input type="checkbox" checked={withFiles} onChange={(e) => setWithFiles(e.target.checked)} /> 연구 서재의 원본 파일(PDF 등)도 백업에 넣기 <span className="sheet-muted">— 기본은 색인·연결 정보만 (개인 백업 전용, 공유 금지)</span>
+          </label>
           <p className="sheet-note">복원은 기존 자료를 지우지 않고 합칩니다. 같은 노트는 더 최근에 고친 쪽이 남습니다.</p>
         </section>
 

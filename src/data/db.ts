@@ -125,8 +125,15 @@ export async function getAll() {
   };
 }
 
+/** 연구 서재 백업 묶음 (선택) — 자료 정보·본문 조각·(선택) 원본 파일·유형 이름 */
+export interface LibraryBackup {
+  resources: { id: string; updatedAt: string }[];
+  sections: { key: string; value: unknown }[];
+  files?: { id: string; name: string; type: string; size: number; hash: string; data: string }[];
+  types?: unknown[] | null;
+}
 /** 병합 복원: 같은 ID 는 수정일이 더 최근인 쪽을 남긴다. 기존 자료를 지우지 않는다. */
-export async function mergeAll(data: Omit<Awaited<ReturnType<typeof getAll>>, 'sermons'> & { sermons?: Sermon[] }) {
+export async function mergeAll(data: Omit<Awaited<ReturnType<typeof getAll>>, 'sermons'> & { sermons?: Sermon[]; library?: LibraryBackup }) {
   const db = await getDB();
   const tx = db.transaction(['underlines', 'notes', 'studyNotes', 'meta'], 'readwrite');
   const result = { added: 0, updated: 0, kept: 0 };
@@ -154,6 +161,33 @@ export async function mergeAll(data: Omit<Awaited<ReturnType<typeof getAll>>, 's
       continue;
     }
     await meta.put({ key: SERMON + sm.id, value: sm });
+  }
+  // 연구 서재: 자료가 새것이거나 더 최근일 때만 그 자료의 본문 조각·원본까지 바꾼다
+  const lib = data.library;
+  if (lib) {
+    const take = new Set<string>();
+    for (const r of lib.resources) {
+      const cur = (await meta.get('lib:' + r.id))?.value as { updatedAt: string } | undefined;
+      if (!cur) result.added++;
+      else if (cur.updatedAt < r.updatedAt) result.updated++;
+      else {
+        result.kept++;
+        continue;
+      }
+      take.add(r.id);
+      await meta.delete(IDBKeyRange.bound(`libc:${r.id}:`, `libc:${r.id}:\uffff`));
+      await meta.put({ key: 'lib:' + r.id, value: r });
+    }
+    for (const sec of lib.sections) {
+      const id = sec.key.slice(0, sec.key.lastIndexOf(':'));
+      if (take.has(id)) await meta.put({ key: 'libc:' + sec.key, value: sec.value });
+    }
+    for (const f of lib.files ?? []) {
+      if (!take.has(f.id) && (await meta.get('libf:' + f.id))) continue;
+      const bin = Uint8Array.from(atob(f.data), (c) => c.charCodeAt(0));
+      await meta.put({ key: 'libf:' + f.id, value: { blob: new Blob([bin], { type: f.type }), name: f.name, type: f.type, size: f.size, hash: f.hash } });
+    }
+    if (Array.isArray(lib.types) && !(await meta.get('libtypes'))) await meta.put({ key: 'libtypes', value: lib.types });
   }
   await tx.done;
   return result;

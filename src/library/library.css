@@ -1,0 +1,167 @@
+/* ─────────────────────────────────────────────────────────────
+   BibleNote Library — 통합 연구 서재. 바이블노트 지면(종이·먹·성경책 빨강) 그대로.
+   ───────────────────────────────────────────────────────────── */
+.lib { position: fixed; z-index: 58; inset: 0; display: flex; flex-direction: column; background: var(--paper); }
+.lib-head { flex: none; display: flex; align-items: center; gap: 10px; padding: calc(10px + env(safe-area-inset-top)) 18px 10px; border-bottom: 1px solid var(--rule); background: var(--paper-2); }
+.lib-head h2 { margin: 0; font-size: 18px; font-weight: 600; white-space: nowrap; }
+.lib-storage { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.lib-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(280px, 380px) minmax(0, 1fr); }
+.lib-side { min-height: 0; display: flex; flex-direction: column; border-right: 1px solid var(--rule); background: var(--paper-2); }
+.lib-filters { flex: none; display: flex; flex-direction: column; gap: 7px; padding: 12px 14px 8px; }
+.lib-search { display: flex; gap: 6px; }
+.lib-search .rx-search { flex: 1; min-width: 0; }
+.lib-rows { list-style: none; margin: 0; padding: 0 8px 40px; }
+.lib-side > .lib-rows, .lib-hits { overflow: auto; overscroll-behavior: contain; }
+.lib-side > .lib-rows { flex: 1; min-height: 0; }
+.lib-hits { flex: 1; min-height: 0; padding: 0 6px; }
+.lib-hits > p { padding: 0 8px; }
+.lib-rows.cand { opacity: 0.85; }
+.lib-row { border-radius: 10px; margin: 2px 0; }
+.lib-row:hover { background: rgba(70, 52, 30, 0.04); }
+.lib-row.on { background: #fffdf8; box-shadow: inset 3px 0 0 var(--brand), 0 0 0 1px var(--rule); }
+.lib-row-main { width: 100%; display: flex; flex-direction: column; gap: 3px; border: 0; background: none; padding: 9px 10px; text-align: left; cursor: pointer; font: inherit; color: inherit; }
+.lib-snippet { font-size: 12.5px; color: var(--ink-2); line-height: 1.6; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
+.lib-refq { margin: 4px 16px; }
+.lib-badges { display: inline-flex; flex-wrap: wrap; gap: 4px; vertical-align: 1px; }
+.lib-type { font-size: 10.5px; padding: 1px 6px; border-radius: 5px; background: #efe8da; color: var(--ink-2); white-space: nowrap; }
+.lib-type.g-worbs { background: #f4dcd5; color: #7a2a26; }
+.lib-type.g-commentary { background: #e9dcd9; color: #6b2d27; }
+.lib-type.g-lang { background: #e3dcef; color: #4b3a72; }
+.lib-type.g-history { background: #efe2cc; color: #6a4b1c; }
+.lib-type.g-theology { background: #e9d7e2; color: #6b2d55; }
+.lib-type.g-paper { background: #d9e6ef; color: #2f4f66; }
+.lib-type.g-sermon { background: #ecdad6; color: #7a2a26; }
+.lib-type.g-personal { background: #dcecd9; color: #355a2f; }
+.lib-type.g-visual { background: #d6ece6; color: #285a4c; }
+.lib-status { font-size: 10.5px; padding: 1px 6px; border-radius: 5px; background: #f8e4dc; color: #7a2a26; white-space: nowrap; }
+p.lib-status { display: inline-block; white-space: normal; font-size: 12px; margin: 4px 0; }
+
+/* 상세 */
+.lib-detail { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.lib-detail-head { flex: none; display: flex; align-items: center; gap: 8px; padding: 12px 22px 0; }
+.lib-back { display: none; }
+.lib-title { flex: none; margin: 6px 22px 8px; border: 0; border-bottom: 1px solid transparent; background: none; font: inherit; font-size: 21px; font-weight: 600; color: var(--ink); padding: 3px 0; outline: none; }
+.lib-title:focus { border-bottom-color: var(--rule-strong); }
+.lib-scroll { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 0 22px 60px; }
+.lib-meta { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; font-size: 13px; margin: 4px 0 8px; }
+.lib-meta input, .lib-meta select { border: 1px solid var(--rule); border-radius: 7px; padding: 3px 6px; background: #fffdf8; font: inherit; font-size: 13px; color: var(--ink); max-width: 14em; }
+.lib-biblio { margin: 4px 0 8px; font-size: 13px; }
+.lib-biblio summary { cursor: pointer; color: var(--ink-2); }
+.lib-block { margin: 10px 0; padding: 10px 0 0; border-top: 1px solid var(--rule); font-size: 13px; line-height: 1.7; }
+.lib-block > .sm-label { display: block; margin-bottom: 4px; }
+.lib-block p { margin: 2px 0; word-break: keep-all; }
+.lib-chips { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.lib-addref { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.lib-addref .rx-search { flex: 1; min-width: 10em; }
+.lib-mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11.5px; word-break: break-all; }
+.lib-authority { background: #f7efe3; border-radius: 8px; padding: 6px 10px; font-size: 12.5px; color: var(--ink-2); }
+.lib-ok { color: #3c5530; }
+.lib-file .btn-row { margin-top: 6px; }
+.lib-img { display: block; max-width: 100%; border-radius: 8px; margin: 10px 0; box-shadow: 0 2px 10px rgba(40, 30, 20, 0.1); }
+.lib-views { margin: 10px 0 6px; }
+.lib-actions { margin-top: 16px; }
+
+/* 읽기 */
+.lib-reader { margin-top: 10px; }
+.lib-nav { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; }
+.lib-nav select { flex: 1; min-width: 0; border: 1px solid var(--rule); border-radius: 7px; padding: 4px 6px; background: #fffdf8; font: inherit; font-size: 13px; }
+.lib-text { background: #fffdf8; border: 1px solid var(--rule); border-radius: 10px; padding: 14px 18px; font-size: 15px; line-height: 1.9; max-height: 60vh; overflow: auto; word-break: keep-all; user-select: text; }
+.lib-reader.compact .lib-text { max-height: none; font-size: 14.5px; padding: 12px 14px; }
+.lib-text h4 { margin: 0 0 6px; font-size: 15px; color: var(--brand); }
+.lib-text p { margin: 0 0 0.8em; white-space: pre-wrap; }
+.lib-refline { font-size: 12.5px; color: var(--muted); margin: 0 0 6px !important; }
+.lib-ocr-note { font-size: 12px; background: #f8e4dc; color: #7a2a26; border-radius: 6px; padding: 3px 8px; }
+.lib-cite { font-size: 12px; color: var(--muted); margin: 6px 2px; word-break: keep-all; }
+.lib-exbar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 6px; }
+
+/* 연구 모드 탭 */
+.lib-tab { display: flex; flex-direction: column; min-height: 0; background: var(--paper-2); }
+.lib-tab-head { flex: none; display: flex; align-items: center; padding: 12px 18px 6px; }
+.lib-tab > .sm-chips { padding: 0 16px 6px; flex: none; }
+.lib-tab-scroll { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 0 16px 60px; }
+.lib-tab-scroll h5 { margin: 10px 0 4px; font-size: 12.5px; font-weight: 600; color: var(--ink-2); }
+.lib-items { list-style: none; margin: 0 -6px; padding: 0; }
+.lib-items.cand .rx-item-title { font-weight: 500; }
+.lib-item { border-radius: 9px; }
+.lib-item.on { background: #fffdf8; box-shadow: inset 3px 0 0 var(--brand); }
+.lib-item-main { width: 100%; display: flex; flex-direction: column; gap: 2px; border: 0; background: none; padding: 8px 10px; text-align: left; cursor: pointer; font: inherit; color: inherit; }
+.lib-tab-reader { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--rule-strong); }
+.lib-tab-reader-head { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+
+/* 주석 모드 서재 카드 */
+.lib-annot { --rc: #c9b28f; border-style: dashed; background: #fbf6ec; }
+.lib-annot.g-worbs { --rc: #c98b84; }
+.lib-annot .annot-kicker { color: var(--brand); }
+.lib-annot-h { margin: 0 0 4px; font-size: 14px; }
+
+/* 가져오기 */
+.lib-import, .lib-types { width: min(1180px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); display: flex; flex-direction: column; background: var(--paper); border-radius: 14px; box-shadow: 0 20px 60px rgba(30, 20, 10, 0.25); padding: 18px 22px; overflow: hidden; }
+.lib-types { width: min(560px, calc(100vw - 32px)); overflow: auto; }
+.lib-import .sm-tabs { margin: 8px 0 4px; flex-wrap: wrap; }
+.lib-import-body { flex: 1; min-height: 0; overflow: auto; }
+.lib-import-ctl { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 8px 0; }
+.lib-form { display: grid; gap: 6px; max-width: 640px; margin: 8px 0; }
+.lib-preview-wrap { overflow: auto; border: 1px solid var(--rule); border-radius: 10px; margin: 8px 0; }
+.lib-preview { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.lib-preview th { text-align: left; font-weight: 600; color: var(--ink-2); background: var(--paper-2); padding: 6px 8px; position: sticky; top: 0; white-space: nowrap; }
+.lib-preview td { padding: 6px 8px; border-top: 1px solid var(--rule); vertical-align: top; }
+.lib-preview input, .lib-preview select { width: 100%; min-width: 7em; border: 1px solid var(--rule); border-radius: 6px; padding: 3px 5px; font: inherit; font-size: 12.5px; background: #fffdf8; }
+.lib-warn { display: block; color: #7a2a26; font-size: 11.5px; margin-top: 3px; }
+.lib-judge { display: inline-block; font-size: 11.5px; padding: 1px 6px; border-radius: 5px; background: #dcecd9; color: #355a2f; white-space: nowrap; }
+.lib-judge.j-same { background: #ebe6dd; color: #5a5247; }
+.lib-judge.j-update { background: #f5e9c4; color: #6c5520; }
+.lib-judge.j-conflict, .lib-judge.j-unclear, .lib-judge.j-verify { background: #f8e4dc; color: #7a2a26; }
+.lib-ocr { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 13px; padding: 8px 10px; background: #fffdf8; border: 1px solid var(--rule); border-radius: 10px; margin: 6px 0; }
+.lib-import-foot { flex: none; display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; padding-top: 10px; border-top: 1px solid var(--rule); font-size: 13px; }
+.lib-import-foot .check { font-size: 13px; }
+.lib-type-list { list-style: none; margin: 8px 0; padding: 0; display: grid; gap: 4px; }
+.lib-type-list li { display: flex; gap: 6px; }
+.lib-type-list input { flex: 1; border: 1px solid var(--rule); border-radius: 6px; padding: 4px 6px; font: inherit; background: #fffdf8; }
+
+/* PDF 열람기 */
+.pdfv { border: 1px solid var(--rule); border-radius: 10px; background: #fffdf8; overflow: hidden; margin-top: 8px; }
+.pdfv-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 10px; border-bottom: 1px solid var(--rule); font-size: 13px; background: var(--paper-2); }
+.pdfv-page input { width: 4em; margin: 0 4px; border: 1px solid var(--rule); border-radius: 5px; padding: 2px 4px; font: inherit; }
+.pdfv-printed { color: var(--brand); font-size: 12.5px; }
+.pdfv-zoom { min-width: 3em; text-align: center; color: var(--muted); }
+.pdfv-sep { width: 1px; height: 18px; background: var(--rule-strong); }
+.pdfv-q { width: 10em; flex: 1; min-width: 7em; }
+.sm-btn.on { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.pdfv-hits { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; padding: 6px 10px; border-bottom: 1px solid var(--rule); font-size: 12.5px; }
+.pdfv-body { display: flex; min-height: 0; }
+.pdfv-toc { width: 220px; flex: none; max-height: 70vh; overflow: auto; border-right: 1px solid var(--rule); padding: 6px; }
+.pdfv-toc button { display: flex; justify-content: space-between; gap: 6px; width: 100%; border: 0; background: none; text-align: left; padding: 5px 6px; font: inherit; font-size: 13px; cursor: pointer; border-radius: 6px; }
+.pdfv-toc button:hover { background: rgba(70, 52, 30, 0.06); }
+.pdfv-scroll { flex: 1; min-width: 0; max-height: 72vh; overflow: auto; background: var(--desk); padding: 14px; }
+.pdfv-page-wrap { position: relative; margin: 0 auto; width: max-content; box-shadow: 0 2px 12px rgba(40, 30, 20, 0.15); background: #fff; }
+.pdfv-page-wrap canvas { display: block; }
+.pdfv-text { position: absolute; inset: 0; overflow: hidden; line-height: 1; text-align: initial; opacity: 1; }
+.pdfv-text span, .pdfv-text br { color: transparent; position: absolute; white-space: pre; cursor: text; transform-origin: 0 0; }
+.pdfv-text ::selection { background: rgba(158, 31, 28, 0.25); }
+.pdfv-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 10px; border-top: 1px solid var(--rule); font-size: 12.5px; }
+.pdfv-foot input { width: 5em; margin-left: 6px; border: 1px solid var(--rule); border-radius: 5px; padding: 2px 4px; font: inherit; }
+
+/* 좁은 화면 */
+@media (max-width: 999px) {
+  .lib-body { grid-template-columns: 1fr; }
+  .lib-body.has-detail .lib-side { display: none; }
+  .lib-back { display: inline-block; }
+  .lib-storage { display: none; }
+  .lib-head { gap: 6px; padding-left: 12px; padding-right: 8px; }
+  .lib-detail-head, .lib-scroll { padding-left: 14px; padding-right: 14px; }
+  .lib-title { margin-left: 14px; margin-right: 14px; font-size: 18px; }
+  .lib-import, .lib-types { width: 100vw; max-height: 100dvh; height: 100dvh; border-radius: 0; padding: 12px 14px; }
+  .pdfv-toc { position: absolute; z-index: 3; background: #fffdf8; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.15); }
+  .pdfv-scroll { max-height: 60vh; padding: 8px; }
+}
+@media (max-width: 480px) {
+  .lib-head .sm-btn:not(.primary) { display: none; }
+  .lib-head h2 { font-size: 16px; }
+  .lib-text { padding: 10px 12px; font-size: 14.5px; }
+}
+@media print {
+  .lib, .lib-import, .lib-types, .lib-sheet { display: none !important; }
+}
+/* 서재(전체 화면) 위에 뜨는 메뉴·확인 창 */
+.popover.lib-pop { z-index: 72; }
+.popover.lib-pop .plus-pop-q { max-width: 300px; word-break: keep-all; }
