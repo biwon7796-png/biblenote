@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { VerseRef } from '../types';
 import { richForPrint } from '../editor/format';
-import { plainToHtml, STATUS_LABEL, typeLabel, type Sermon } from './model';
+import { loadFonts, loadFontsIn } from '../editor/fonts';
+import { docVars, pageSize, PAPERS, pick, presetOf, PRESETS, SP_FONTS, type SermonFont, type SermonPaper, type SermonPrintOpts, type SermonPrintPrefs } from './print';
+import { plainToHtml, typeLabel, type Sermon } from './model';
 import './sermon.css';
 
 /**
@@ -250,20 +252,26 @@ export function PulpitView(p: { sermon: Sermon; refLabel: (r: VerseRef[]) => str
   );
 }
 
-/** 설교 인쇄 문서 — 편집 단추·연결선·관리 메뉴 없이 제목·주본문·날짜·내용만 */
-export type SermonPrintOpts = { part: 'manuscript' | 'outline' | 'both'; materials: boolean; refs: boolean };
+/** 설교 인쇄 문서 — 편집 단추·연결선·관리 메뉴 없이 제목·주본문·날짜·내용만 (설정한 글꼴·크기·간격으로) */
+export type { SermonPrintOpts } from './print';
 export function SermonPrintDocument({ sermon: s, refLabel, opts }: { sermon: Sermon; refLabel: (r: VerseRef[]) => string; opts: SermonPrintOpts }) {
   const html = richForPrint(s.manuscript.rich) ?? (s.manuscript.body ? plainToHtml(s.manuscript.body) : '');
+  const p = pick(opts);
+  useEffect(() => {
+    const k = SP_FONTS[p.font].lazy;
+    if (k) loadFonts([k]);
+    loadFontsIn(s.manuscript.rich);
+  }, [p.font, s.manuscript.rich]);
+  const info = [p.showRefs ? refLabel(s.mainRefs) : '', p.showDate ? s.date : '', p.showDate ? s.service : ''].filter(Boolean).join(' · ') + (p.showRefs && s.relatedRefs.length ? ` · 관련 본문 ${refLabel(s.relatedRefs)}` : '');
   return (
-    <div className={`sp ${opts.refs ? '' : 'hide-refs'}`} lang="ko">
-      <header className="sp-head">
-        <h1>{s.title || '제목 없는 설교'}</h1>
-        <p>
-          {[refLabel(s.mainRefs), s.date, s.service].filter(Boolean).join(' · ')}
-          {s.relatedRefs.length ? ` · 관련 본문 ${refLabel(s.relatedRefs)}` : ''}
-        </p>
-        {s.message && <p className="sp-msg">핵심 메시지 — {s.message}</p>}
-      </header>
+    <div className={`sp ${opts.refs ? '' : 'hide-refs'} ${p.color ? '' : 'sp-bw'}`} lang="ko" style={docVars(p) as React.CSSProperties} data-paper={p.paper} data-orient={p.orient}>
+      {(p.showTitle || info) && (
+        <header className="sp-head">
+          {p.showTitle && <h1>{s.title || '제목 없는 설교'}</h1>}
+          {info && <p>{info}</p>}
+          {p.showTitle && s.message && <p className="sp-msg">핵심 메시지 — {s.message}</p>}
+        </header>
+      )}
       {(opts.part === 'outline' || opts.part === 'both') && s.outline.length > 0 && (
         <section className="sp-outline">
           <h2>설교 개요</h2>
@@ -292,13 +300,21 @@ export function SermonPrintDocument({ sermon: s, refLabel, opts }: { sermon: Ser
           ))}
         </section>
       )}
-      <footer className="sp-foot">BibleNote · {STATUS_LABEL[s.status]}</footer>
     </div>
   );
 }
 
-/** 설교 인쇄 대화상자 — 출력 범위를 고르고 미리 본 뒤 브라우저 인쇄(PDF 저장)로 */
-export function SermonPrintDialog(p: { sermon: Sermon; refLabel: (r: VerseRef[]) => string; onPrint: (o: SermonPrintOpts) => void; onExport: (kind: 'txt' | 'html') => void; onClose: () => void }) {
+const MM = 96 / 25.4;
+/** 설교 인쇄 대화상자 — 프리셋·용지·글꼴·간격·여백을 고르고 실제 크기 미리보기(쪽 나눔 안내선) 뒤 인쇄(PDF 저장) */
+export function SermonPrintDialog(p: {
+  sermon: Sermon;
+  refLabel: (r: VerseRef[]) => string;
+  /** 마지막으로 쓴 인쇄 설정 */
+  initial?: Partial<SermonPrintPrefs>;
+  onPrint: (o: SermonPrintOpts) => void;
+  onExport: (kind: 'txt' | 'html') => void;
+  onClose: () => void;
+}) {
   const close = useRef(p.onClose);
   close.current = p.onClose;
   useEffect(() => {
@@ -306,7 +322,31 @@ export function SermonPrintDialog(p: { sermon: Sermon; refLabel: (r: VerseRef[])
     document.addEventListener('keydown', k);
     return () => document.removeEventListener('keydown', k);
   }, []);
-  const [o, setO] = useState<SermonPrintOpts>({ part: 'manuscript', materials: false, refs: false });
+  const [o, setO] = useState<SermonPrintOpts>(() => ({ part: 'manuscript', materials: false, refs: false, ...pick(p.initial) }));
+  const set = (patch: Partial<SermonPrintOpts>) => setO((x) => ({ ...x, ...patch }));
+  const preset = presetOf(o);
+  const { w, h } = pageSize(o);
+  // 미리보기: 실제 크기(mm)로 그린 뒤 화면 폭에 맞게 줄인다 · 쪽 나눔 안내선 · 예상 쪽 수
+  const box = useRef<HTMLDivElement>(null);
+  const inner = useRef<HTMLDivElement>(null);
+  const [scale, setScale] = useState(1);
+  const [pages, setPages] = useState(1);
+  const bodyH = (h - o.margin.t - o.margin.b) * MM;
+  useLayoutEffect(() => {
+    const fit = () => {
+      const cw = (box.current?.clientWidth ?? 600) - 32;
+      setScale(Math.min(1, cw / (w * MM)));
+      const ch = inner.current?.scrollHeight ?? 0;
+      setPages(Math.max(1, Math.ceil((ch - 1) / bodyH)));
+    };
+    fit();
+    const ro = new ResizeObserver(fit);
+    if (box.current) ro.observe(box.current);
+    if (inner.current) ro.observe(inner.current);
+    void document.fonts?.ready.then(fit);
+    return () => ro.disconnect();
+  }, [w, bodyH, o]);
+  const num = (k: 'size' | 'lh' | 'para', v: string) => set({ [k]: Number(v) } as Partial<SermonPrintOpts>);
   return (
     <div className="modal-backdrop" onClick={(e) => e.target === e.currentTarget && p.onClose()}>
       <div className="sm-print" role="dialog" aria-modal="true" aria-label="설교 인쇄">
@@ -318,6 +358,84 @@ export function SermonPrintDialog(p: { sermon: Sermon; refLabel: (r: VerseRef[])
             </button>
           </div>
           <fieldset>
+            <legend>프리셋</legend>
+            <div className="sp-presets" role="radiogroup" aria-label="인쇄 프리셋">
+              {PRESETS.map((x) => (
+                <button key={x.key} type="button" role="radio" aria-checked={preset === x.key} className={`sp-preset ${preset === x.key ? 'on' : ''}`} data-preset={x.key} onClick={() => set(x.prefs)}>
+                  <b>{x.label}</b>
+                  <span>{x.note}</span>
+                </button>
+              ))}
+            </div>
+            {!preset && <p className="sheet-muted sp-custom">사용자 지정 — 프리셋을 고친 설정</p>}
+          </fieldset>
+          <fieldset>
+            <legend>용지</legend>
+            <div className="sp-grid">
+              <label>
+                용지
+                <select aria-label="용지" value={o.paper} onChange={(e) => set({ paper: e.target.value as SermonPaper })}>
+                  {(Object.keys(PAPERS) as SermonPaper[]).map((k) => (
+                    <option key={k} value={k}>
+                      {PAPERS[k].label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                방향
+                <select aria-label="용지 방향" value={o.orient} onChange={(e) => set({ orient: e.target.value as 'portrait' | 'landscape' })}>
+                  <option value="portrait">세로</option>
+                  <option value="landscape">가로</option>
+                </select>
+              </label>
+            </div>
+            <div className="sp-margins" aria-label="여백 (mm)">
+              {(
+                [
+                  ['t', '위'],
+                  ['b', '아래'],
+                  ['l', '왼쪽'],
+                  ['r', '오른쪽'],
+                ] as const
+              ).map(([k, l]) => (
+                <label key={k}>
+                  {l}
+                  <input type="number" min={5} max={50} step={1} aria-label={`${l} 여백 (mm)`} value={o.margin[k]} onChange={(e) => set({ margin: { ...o.margin, [k]: Number(e.target.value) || 0 } })} />
+                </label>
+              ))}
+              <span className="sheet-muted">mm</span>
+            </div>
+          </fieldset>
+          <fieldset>
+            <legend>글자</legend>
+            <label className="sp-row">
+              글꼴
+              <select aria-label="글꼴" value={o.font} onChange={(e) => set({ font: e.target.value as SermonFont })}>
+                {(Object.keys(SP_FONTS) as SermonFont[]).map((k) => (
+                  <option key={k} value={k}>
+                    {SP_FONTS[k].label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <div className="sp-grid three">
+              <label>
+                크기 (pt)
+                <input type="number" min={8} max={40} step={0.5} aria-label="글자 크기 (pt)" value={o.size} onChange={(e) => num('size', e.target.value)} />
+              </label>
+              <label>
+                줄 간격 (%)
+                <input type="number" min={100} max={300} step={5} aria-label="줄 간격 (%)" value={o.lh} onChange={(e) => num('lh', e.target.value)} />
+              </label>
+              <label>
+                문단 간격
+                <input type="number" min={0} max={3} step={0.1} aria-label="문단 간격 (줄 배수)" value={o.para} onChange={(e) => num('para', e.target.value)} />
+              </label>
+            </div>
+            <p className="sheet-muted">히브리어·헬라어는 전용 글꼴(Noto Serif Hebrew · Gentium Book Plus)로 인쇄됩니다.</p>
+          </fieldset>
+          <fieldset>
             <legend>출력</legend>
             {(
               [
@@ -327,20 +445,35 @@ export function SermonPrintDialog(p: { sermon: Sermon; refLabel: (r: VerseRef[])
               ] as const
             ).map(([k, l]) => (
               <label key={k} className="radio">
-                <input type="radio" name="sp-part" checked={o.part === k} onChange={() => setO({ ...o, part: k })} /> {l}
+                <input type="radio" name="sp-part" checked={o.part === k} onChange={() => set({ part: k })} /> {l}
               </label>
             ))}
+            <label className="check">
+              <input type="checkbox" checked={o.materials} onChange={(e) => set({ materials: e.target.checked })} /> 연구 자료 목록 포함
+            </label>
+            <label className="check">
+              <input type="checkbox" checked={o.refs} onChange={(e) => set({ refs: e.target.checked })} /> 원고 속 연구 참조 카드 포함
+            </label>
           </fieldset>
           <fieldset>
-            <legend>더하기</legend>
+            <legend>표시</legend>
             <label className="check">
-              <input type="checkbox" checked={o.materials} onChange={(e) => setO({ ...o, materials: e.target.checked })} /> 연구 자료 목록 포함
+              <input type="checkbox" checked={o.showTitle} onChange={(e) => set({ showTitle: e.target.checked })} /> 제목
             </label>
             <label className="check">
-              <input type="checkbox" checked={o.refs} onChange={(e) => setO({ ...o, refs: e.target.checked })} /> 원고 속 연구 참조 카드 포함
+              <input type="checkbox" checked={o.showRefs} onChange={(e) => set({ showRefs: e.target.checked })} /> 본문 (성경 주소)
+            </label>
+            <label className="check">
+              <input type="checkbox" checked={o.showDate} onChange={(e) => set({ showDate: e.target.checked })} /> 날짜 · 예배
+            </label>
+            <label className="check">
+              <input type="checkbox" checked={o.pageNum} onChange={(e) => set({ pageNum: e.target.checked })} /> 쪽 번호
+            </label>
+            <label className="check">
+              <input type="checkbox" checked={!o.color} onChange={(e) => set({ color: !e.target.checked })} /> 흑백 인쇄
             </label>
           </fieldset>
-          <p className="sheet-note sheet-muted">편집 단추·연결선·관리 메뉴는 인쇄되지 않습니다. 기본은 제목·주본문·날짜·원고만.</p>
+          <p className="sheet-note sheet-muted">편집 단추·연결선·관리 메뉴는 인쇄되지 않습니다. 인쇄 창에서 ‘PDF로 저장’ 을 고르면 PDF 파일이 됩니다. 마지막 설정은 다음에도 그대로 쓰입니다.</p>
           <div className="btn-row">
             <button type="button" className="btn primary" onClick={() => p.onPrint(o)}>
               인쇄 · PDF 저장
@@ -353,9 +486,19 @@ export function SermonPrintDialog(p: { sermon: Sermon; refLabel: (r: VerseRef[])
             </button>
           </div>
         </aside>
-        <div className="sm-print-preview" aria-label="인쇄 미리보기">
-          <div className="sm-print-page">
-            <SermonPrintDocument sermon={p.sermon} refLabel={p.refLabel} opts={o} />
+        <div className="sm-print-preview" ref={box} aria-label="인쇄 미리보기">
+          <p className="sp-pv-info" role="status">
+            {PAPERS[o.paper].label.split(' (')[0]} {o.orient === 'landscape' ? '가로' : '세로'} · {w} × {h}mm · 예상 {pages}쪽 <span className="sheet-muted">(붉은 점선 = 쪽 나눔 · 실제 쪽 나눔은 문단 단위로 조금 다를 수 있음)</span>
+          </p>
+          <div className="sp-pv-scale" style={{ width: w * MM * scale, height: Math.max(h * MM, (o.margin.t + o.margin.b) * MM + pages * bodyH) * scale }}>
+            <div
+              className="sm-print-page sp-sheet"
+              style={{ width: `${w}mm`, minHeight: `${h}mm`, padding: `${o.margin.t}mm ${o.margin.r}mm ${o.margin.b}mm ${o.margin.l}mm`, transform: `scale(${scale})`, ['--sp-page' as string]: `${bodyH}px` }}
+            >
+              <div ref={inner} className="sp-pv-body">
+                <SermonPrintDocument sermon={p.sermon} refLabel={p.refLabel} opts={o} />
+              </div>
+            </div>
           </div>
         </div>
       </div>

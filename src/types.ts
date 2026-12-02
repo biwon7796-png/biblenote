@@ -147,6 +147,8 @@ export interface Settings {
   rightTab: 'mine' | 'library';
   /** 사용 안내: 처음 여는 화면에서 자동으로 보기 · 이미 본 안내 */
   guide: { auto: boolean; seen: string[] };
+  /** 마지막으로 쓴 설교 인쇄 설정 (용지·글꼴·크기·간격·여백·방향·색·표시) — 없으면 ‘일반 설교 원고’ 프리셋 */
+  sermonPrint?: Record<string, unknown>;
 }
 
 export const PENS = [
