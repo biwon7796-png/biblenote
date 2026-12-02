@@ -353,6 +353,7 @@ const CAFE = fx('library.json', JSON.stringify({ libraryName: '[합성] 북카�
       getSelection().addRange(rg);
       document.querySelector('.pdfv-scroll').dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
     });
+    await page.locator('.pdfv').evaluate((e) => e.scrollIntoView({ block: 'start' }));
     await shot(page, 'library-04-pdf-viewer.png');
     await page.click('.pdfv-foot button:has-text("선택한 글 발췌")');
     await page.waitForSelector('.rx-editor .rx-sources', { timeout: 15000 });
