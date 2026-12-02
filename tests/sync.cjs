@@ -8,6 +8,10 @@
  *   VITE_SUPABASE_URL=http://localhost:54321 VITE_SUPABASE_ANON_KEY=test-anon BASE_PATH=/biblenote/ npx vite build --outDir dist-sync
  *   npx vite preview --outDir dist-sync --port 4180 --strictPort   (다른 창)
  *   APP_URL=http://localhost:4180/biblenote/ node tests/sync.cjs
+ *
+ * 실제 Supabase 프로젝트에서 (같은 시나리오 · tests/sync-real-backend.cjs):
+ *   VITE_SUPABASE_URL=<프로젝트 URL> VITE_SUPABASE_ANON_KEY=<publishable 키> BASE_PATH=/biblenote/ npx vite build --outDir dist-real
+ *   SYNC_REAL=1 SYNC_REAL_URL=… SYNC_REAL_KEY=… SYNC_REAL_CREDS=<시험 계정 JSON, 저장소 밖> APP_URL=… node tests/sync.cjs
  */
 const { chromium, devices } = require('playwright');
 require('./_noguide.cjs');
@@ -16,7 +20,9 @@ const path = require('path');
 const fake = require('./sync-fake-server.cjs');
 
 const URL = process.env.APP_URL || 'http://localhost:4173/';
-const FAKE = 'http://localhost:54321';
+const REAL = process.env.SYNC_REAL === '1';
+const backend = REAL ? require('./sync-real-backend.cjs').create() : null;
+const FAKE = REAL ? backend.base : 'http://localhost:54321';
 const TMP = path.join(__dirname, '../.test-output/sync');
 const OUT = path.join(__dirname, '../docs/screenshots/sync');
 fs.mkdirSync(TMP, { recursive: true });
@@ -37,7 +43,7 @@ async function check(name, fn) {
 const assert = (c, m) => {
   if (!c) throw new Error(m);
 };
-const ctl = (q) => fetch(FAKE + q).then((r) => r.json());
+const ctl = (q) => (REAL ? backend.ctl(q) : fetch(FAKE + q).then((r) => r.json()));
 const NOW = '2026-12-01T00:00:00.000Z';
 const HEB = 'בְּרֵאשִׁית בָּרָא אֱלֹהִים';
 const GRK = 'Ἐν ἀρχῇ ἦν ὁ λόγος';
@@ -120,6 +126,7 @@ async function reopen(p) {
   await settled(p, ['synced', 'conflict', 'pending']);
 }
 async function login(p, user) {
+  if (REAL) return backend.login(p, user);
   await ctl(`/__test/user?u=${user}`);
   await openSettings(p);
   await p.click('.sync-sec button:has-text("Google 로 로그인")');
@@ -127,8 +134,16 @@ async function login(p, user) {
   await p.waitForFunction(() => !location.search.includes('code='));
 }
 
+/** ‘다시 로그인’ (가짜 서버: 단추 → PKCE 흐름 · 실제 서버: 시험 계정으로 다시 로그인) */
+async function relogin(p, user = 'user-a') {
+  if (REAL) return backend.login(p, user);
+  await ctl(`/__test/user?u=${user}`);
+  await p.click('.sync-sec button:has-text("다시 로그인")');
+  await p.waitForSelector('.verse');
+}
+
 (async () => {
-  const server = await fake.start(54321);
+  const server = REAL ? null : await fake.start(54321);
   const browser = await chromium.launch();
   const errors = [];
   const external = [];
@@ -137,7 +152,7 @@ async function login(p, user) {
     ctx.setDefaultTimeout(20000);
     ctx.on('request', (r) => {
       const u = new globalThis.URL(r.url());
-      if (!['localhost', '127.0.0.1'].includes(u.hostname) && !/^(data|blob):/.test(r.url())) external.push(r.url());
+      if (!['localhost', '127.0.0.1', new globalThis.URL(FAKE).hostname].includes(u.hostname) && !/^(data|blob):/.test(r.url())) external.push(r.url());
     });
     const p = await ctx.newPage();
     p.on('pageerror', (e) => errors.push(`${name}: ${e.message}`));
@@ -146,6 +161,7 @@ async function login(p, user) {
     p.ctx = ctx;
     p.cloud = [];
     p.on('request', (r) => r.url().startsWith(FAKE) && p.cloud.push(r.url()));
+    if (REAL) await backend.register(p);
     await p.goto(URL);
     await p.waitForSelector('.verse');
     return p;
@@ -225,7 +241,9 @@ async function login(p, user) {
     const a = (await all(phone, 'studyNotes')).find((x) => x.id === 'sy-p1');
     const b = (await all(desk, 'studyNotes')).find((x) => x.id === 'sy-p1');
     assert(b.rich.includes('<table') && b.rich.includes(HEB) && b.rich.includes(GRK) && b.rich.includes('color: #305EA8') && b.rich.includes('<strong>'), b.rich.slice(0, 200));
-    assert(JSON.stringify(a.refs) === JSON.stringify(b.refs) && a.tags.join() === b.tags.join() && a.color === b.color, 'refs/tags/color');
+    // 내용 비교는 키 순서와 무관하게 (실제 PostgreSQL jsonb 는 객체 키 순서를 바꿔 저장한다 — 앱의 변경 판정도 키를 정렬해 비교)
+    const canon = (v) => (Array.isArray(v) ? `[${v.map(canon).join(',')}]` : v && typeof v === 'object' ? `{${Object.keys(v).sort().map((k) => `${k}:${canon(v[k])}`).join(',')}}` : JSON.stringify(v));
+    assert(canon(a.refs) === canon(b.refs) && a.refs.length === 2 && a.tags.join() === b.tags.join() && a.color === b.color, `refs/tags/color ${JSON.stringify([a.refs, b.refs])}`);
     const s = (await sermons(desk))[0];
     assert(s.materials[0].source.title === '[합성] 출처' && s.outline[0].materialIds[0] === 'm1' && s.manuscript.body.includes(GRK) && s.message === '[합성] 중심 메시지', 'sermon');
     assert(s.pulpit.fontSize !== 30 || !s.pulpit.dark, '강단 설정이 다른 기기로 넘어감');
@@ -279,21 +297,29 @@ async function login(p, user) {
     await syncNow(desk);
     await syncNow(tab);
     await syncNow(desk);
+    // 어느 기기가 먼저 서버에 닿느냐(자동 동기화 시점)에 따라 ‘원본 자리’ 와 ‘충돌 사본’ 이 바뀔 수 있다 → 그 순서와 무관하게:
+    // 사본은 정확히 하나 · 두 본문 모두 남음 · 두 기기가 같은 상태 · 충돌을 받은 기기에 표시
+    const BODIES = ['[합성] 컴퓨터에서 쓴 본문', '[합성] 태블릿에서 쓴 본문'];
+    const views = [];
     for (const [k, p] of Object.entries({ desk, tab })) {
       const xs = await all(p, 'studyNotes');
       const main = xs.find((y) => y.id === 'sy-d1');
-      const copy = xs.find((y) => y.id.startsWith('sy-d1-c'));
-      assert(main.body === '[합성] 태블릿에서 쓴 본문' && copy && copy.body === '[합성] 컴퓨터에서 쓴 본문' && copy.title.includes('(충돌)') && copy.tags.includes('충돌'), `${k} ${JSON.stringify(xs.map((y) => [y.id, y.body]))}`);
+      const copies = xs.filter((y) => y.id.startsWith('sy-d1-c'));
+      const copy = copies[0];
+      assert(copies.length === 1 && main && BODIES.includes(main.body) && BODIES.includes(copy.body) && main.body !== copy.body && copy.title.includes('(충돌)') && copy.tags.includes('충돌'), `${k} ${JSON.stringify(xs.map((y) => [y.id, y.body]))}`);
+      views.push(`${main.body}|${copy.id}|${copy.body}`);
     }
-    assert((await dot(tab)) === 'conflict', `tab dot ${await dot(tab)}`);
-    await openSettings(tab);
-    const c = await tab.locator('[data-testid="sync-conflicts"]').innerText();
-    await tab.locator('.sync-sec').screenshot({ path: path.join(OUT, 'tablet-conflict.png') });
-    await tab.click('[data-testid="sync-conflicts"] button:has-text("확인함")');
-    await tab.waitForFunction(() => document.querySelector('[data-testid="sync-dot"]')?.dataset.status === 'synced');
-    await closeSettings(tab);
+    assert(views[0] === views[1], `기기 상태 다름 ${JSON.stringify(views)}`);
+    const holder = (await dot(tab)) === 'conflict' ? tab : (await dot(desk)) === 'conflict' ? desk : null;
+    assert(holder, `conflict dot ${await dot(desk)} / ${await dot(tab)}`);
+    await openSettings(holder);
+    const c = await holder.locator('[data-testid="sync-conflicts"]').innerText();
+    await holder.locator('.sync-sec').screenshot({ path: path.join(OUT, 'tablet-conflict.png') });
+    await holder.click('[data-testid="sync-conflicts"] button:has-text("확인함")');
+    await holder.waitForFunction(() => document.querySelector('[data-testid="sync-dot"]')?.dataset.status === 'synced');
+    await closeSettings(holder);
     assert(c.includes('충돌 1건'), c);
-    return '두 본문 모두 남음 (어느 쪽도 버리지 않음) · 확인 후 표시 해제';
+    return `두 본문 모두 남음 (어느 쪽도 버리지 않음) · 원본 자리: ${views[0].split('|')[0].includes('태블릿') ? '태블릿' : '컴퓨터'} 판 · ${holder === tab ? '태블릿' : '컴퓨터'}에서 확인 후 표시 해제`;
   });
 
   await check('밑줄 동시 변경 — 두 기기가 같은 밑줄 색을 다르게 바꾸면 나중에 동기화한 기기 판으로 통일 · 사본·충돌 표시 없음 · 위치·원문 그대로', async () => {
@@ -390,9 +416,7 @@ async function login(p, user) {
     await desk.waitForFunction(() => document.querySelector('[data-testid="sync-dot"]')?.dataset.status === 'expired');
     assert(await desk.locator('.sync-sec button:has-text("다시 로그인")').count(), 'no relogin');
     assert((await all(desk, 'notes')).some((n) => n.id === 'sy-n3'), 'local');
-    await ctl('/__test/user?u=user-a');
-    await desk.click('.sync-sec button:has-text("다시 로그인")');
-    await desk.waitForSelector('.verse');
+    await relogin(desk);
     await settled(desk);
     assert((await ctl('/__test/dump')).rows.some((r) => r.id === 'sy-n3'), 'not pushed after relogin');
     // 같은 계정의 다른 기기도 세션이 끊겼다 → 앱을 열면 ‘다시 로그인’ 안내, 다시 로그인하면 이어서
@@ -400,8 +424,8 @@ async function login(p, user) {
       await p.reload();
       await p.waitForFunction(() => document.querySelector('[data-testid="sync-dot"]')?.dataset.status === 'expired');
       await openSettings(p);
-      await p.click('.sync-sec button:has-text("다시 로그인")');
-      await p.waitForSelector('.verse');
+      assert(await p.locator('.sync-sec button:has-text("다시 로그인")').count(), 'no relogin button');
+      await relogin(p);
       await settled(p);
     }
     return '자동 갱신 → 완전 만료(세 기기 모두 안내) → 다시 로그인 후 이어서 보냄';
@@ -570,13 +594,13 @@ async function login(p, user) {
     return '시각 품질은 스크린샷으로 사람이 확인';
   });
 
-  await check('외부 요청 0 (이 기기의 가짜 서버만) · 페이지 오류 0', async () => {
+  await check(REAL ? '외부 요청은 이 Supabase 프로젝트뿐 · 페이지 오류 0' : '외부 요청 0 (이 기기의 가짜 서버만) · 페이지 오류 0', async () => {
     assert(!external.length, external.slice(0, 3).join(' '));
     assert(!errors.length, errors.slice(0, 3).join(' | '));
   });
 
   await browser.close();
-  server.close();
+  server?.close();
   const ok = results.filter((r) => r.ok).length;
   console.log(`\n${ok}/${results.length} passed`);
   process.exit(ok === results.length ? 0 : 1);

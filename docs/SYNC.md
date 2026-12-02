@@ -96,9 +96,22 @@
 6. GitHub 저장소 → Settings → Secrets and variables → Actions → **Variables** 에 `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` 추가 (배포 워크플로가 빌드할 때 읽도록 연결 — 아래 7절).
 7. 배포 뒤 실제 기기 둘 이상에서 합성 자료로 먼저 시험 → 이상이 없으면 실제 자료로.
 
-## 7. 아직 하지 않은 것 (HOLD)
+## 7. 실제 연결 상태 (2026-12-02)
 
-- 실제 Supabase 프로젝트 · Google OAuth · 실제 기기 시험: **하지 않음** (Captain 승인 필요). 현재 검증은 모두 이 기기 안의 가짜 서버와 격리된 브라우저 프로필로 한 **모의 검증**입니다.
+- 프로젝트: 조직 Jude Lee OS · 프로젝트 **Biblenote** (`gvtbueflnxkeoqspkmul`, ap-southeast-2, PostgreSQL 17) · **무료 플랜**. 새 프로젝트를 만들지 않음.
+- 연결: Claude 의 Supabase 커넥터(OAuth) — 수동 Access Token 없이. 관리자 비밀키(service_role)는 받지도 쓰지도 않음.
+- SQL: `0001_bn_sync` · `0002_bn_wipe_marker` 적용 (빈 프로젝트에 처음 적용).
+- RLS 실제 검증 (실제 `auth.users` 사용자 둘, 한 트랜잭션 안에서 하고 되돌림 — 남은 기록 0): 다른 사용자 행 0건 조회 · 고치기/지우기 0건 · 남의 user_id 로 넣기 RLS 거절 · 익명은 표와 함수 3개 모두 거부 · 충돌 · 삭제 기록 · 삭제 표시(gone) · 1MB · 종류 제한.
+- 실제 HTTPS 로 확인: 익명 `bn_pull` · 표 조회 401 · Google 로그인 시작 → `accounts.google.com` 으로 302 (client_id 설정됨, 돌아올 곳 = 프로젝트 `/auth/v1/callback`).
+- **실제 서버 동기화 시험 20/20** (`SYNC_REAL=1 node tests/sync.cjs`, `tests/sync-real-backend.cjs`): 휴대폰 · 컴퓨터 · 태블릿 격리 프로필 + 다른 사용자 프로필, 합성 시험 계정 2개(이메일 · 비밀번호, 데이터베이스에서 직접 만들고 시험 뒤 삭제). 서버 장애는 그 기기의 요청만 503 으로 흉내.
+  끝난 뒤 시험 자료 · 시험 계정 · 세션 모두 삭제 (행 0 · 사용자 0 · 세션 0).
+- 보안 점검기(Advisors): PR #16 과 무관한 경고 1건 — Supabase 가 만든 `public.rls_auto_enable()`(새 표 RLS 자동 켜기 이벤트 트리거)을 anon · authenticated 가 RPC 로 호출 가능. 트리거 전용이라 직접 호출은 오류뿐. Captain 결정 대기 (권장: 두 역할의 EXECUTE 회수).
+- 익명 로그인: 꺼 둠 (이 시험에 쓰지 않음).
+
+## 7-1. 아직 하지 않은 것 (HOLD)
+
+- **실제 Google 계정으로 로그인 · 로그아웃**: 사람이 브라우저에서 해야 함 — 동기화 설정이 들어간 빌드를 열 주소가 필요(운영 배포는 별도 승인). 개발 주소 `http://localhost:4173/biblenote/` 는 Redirect URL 에 등록되어 있음.
+- 실제 모바일 기기 시험 (지금까지는 브라우저 화면 흉내).
 - 배포 워크플로에 `VITE_SUPABASE_*` 변수 연결: 설정 전에는 넣지 않았습니다 (변수가 없으면 빌드는 지금과 같이 동기화 꺼짐).
 - 읽던 위치 · 즐겨찾기 · 서재 목록 정보 동기화.
 - 충돌 사본을 나란히 비교하는 전용 화면 (지금은 사본 노트를 열어 비교 후 하나를 지움).
