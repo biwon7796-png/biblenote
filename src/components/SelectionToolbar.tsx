@@ -143,7 +143,7 @@ export function SelectionToolbar(p: Props) {
           <span className="swatch-pair" style={{ ['--a' as string]: p.underlineColor, ['--b' as string]: p.highlightColor }} />
         </button>
         {p.onListen && (
-          <button type="button" className="sel-icon" aria-label="듣기" title="고른 절 듣기 (음성 낭독)" onClick={act(() => p.onListen!(sel.spans))}>
+          <button type="button" className="sel-icon sel-listen" aria-label="듣기" title="고른 절 듣기 (음성 낭독)" onClick={act(() => p.onListen!(sel.spans))}>
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" />
               <path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" />

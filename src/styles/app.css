@@ -394,6 +394,10 @@ button { font: inherit; color: inherit; }
   .pp-scroll { padding: 16px; }
   .sheet { width: 100vw; }
 }
+/* 휴대전화: 선택 도구 칸이 모자라 ‘듣기’ 는 절 메뉴(여기부터 듣기 · 이 절만 듣기)로 */
+@media (max-width: 420px) {
+  .sel-toolbar .sel-listen { display: none; }
+}
 @media (max-width: 420px) {
   .sel-toolbar button { padding: 8px 8px; gap: 5px; font-size: 13.5px; }
   .sel-toolbar .sel-icon { padding: 8px 7px; }

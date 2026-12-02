@@ -1748,6 +1748,9 @@ export default function App() {
           <button type="button" className="link-btn" onClick={() => { const v = verseMenu.verse; setVerseMenu(null); listen(v); }}>
             여기부터 듣기
           </button>
+          <button type="button" className="link-btn" onClick={() => { const v = verseMenu.verse; setVerseMenu(null); listen(v, v, 'range'); }}>
+            이 절만 듣기
+          </button>
           <button type="button" className="link-btn" onClick={() => { const v = verseMenu.verse; setVerseMenu(null); setSearchQ(null); setExplore({ refs: selRefs([v]) }); }}>
             탐구
           </button>
