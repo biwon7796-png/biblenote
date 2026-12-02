@@ -53,6 +53,8 @@ interface Props extends ChapterHandlers {
   fontSize: number;
   showHint: boolean;
   notice: string;
+  /** 장 제목 옆 도구 (예: 다른 번역본) */
+  headExtra?: React.ReactNode;
   rootRef: React.RefObject<HTMLElement>;
   footer: React.ReactNode;
   study: StudyMarks;
@@ -79,6 +81,7 @@ export function Chapter(props: Props) {
           <span className="ch-num">{text.chapter}</span>
           <span className="ch-unit">{props.unit}</span>
         </h1>
+        {props.headExtra}
         {props.notice && <p className="ch-notice">{props.notice}</p>}
         {props.showHint && (
           <p className="ch-hint">본문을 길게 누르거나 끌어 선택하면 밑줄을 그을 수 있고, 절 번호를 누르면 그 절 아래에 필기할 수 있습니다.</p>

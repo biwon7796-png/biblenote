@@ -46,6 +46,7 @@
   .xs-form, .xs-body { padding-left: 12px; padding-right: 12px; }
   .xs-note { display: none; }
   .xs-results li { grid-template-columns: auto 1fr auto; }
+  .xs-results .xs-ref { justify-self: start; }
   .xs-results .xs-text { grid-column: 1 / -1; }
 }
 @media print { .xs, .xp { display: none !important; } }

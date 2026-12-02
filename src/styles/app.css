@@ -90,6 +90,9 @@ button { font: inherit; color: inherit; }
 /* ── 장 머리 ─────────────────────────────────────────────── */
 .ch-head { text-align: center; margin: 0 0 calc(var(--fs) * 2.2); padding-left: var(--gut); }
 .ch-head h1 { margin: 0; font-weight: 400; line-height: 1.1; }
+.ch-other { margin: 8px auto 0; display: inline-block; border: 1px solid var(--rule); background: transparent; color: var(--ink-2); border-radius: 999px; padding: 3px 12px; font: inherit; font-size: 12.5px; cursor: pointer; }
+.ch-other:hover, .ch-other:focus-visible { color: var(--ink); border-color: currentColor; }
+@media print { .ch-other { display: none !important; } }
 .ch-book { display: block; font-size: calc(var(--fs) * 0.8); letter-spacing: 0.42em; padding-left: 0.42em; color: var(--ink-2); font-weight: 600; }
 .ch-num { font-size: calc(var(--fs) * 3); letter-spacing: 0.02em; }
 .ch-unit { font-size: calc(var(--fs) * 0.9); margin-left: 0.15em; color: var(--ink-2); }

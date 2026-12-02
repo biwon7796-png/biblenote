@@ -823,6 +823,19 @@ export default function App() {
     document.addEventListener('keydown', k);
     return () => document.removeEventListener('keydown', k);
   }, []);
+  /**
+   * 대한성서공회 공식 성경 플랫폼 — 다른 번역본은 공식 사이트에서 읽는다 (본문을 가져오거나 저장하지 않음).
+   * 장 단위 직접 연결 주소 규칙은 이 개발 환경에서 사이트에 접속할 수 없어 확인하지 못했다 → 공식 첫 화면을 열고 성경 주소를 복사한다.
+   */
+  const openBsk = () => {
+    if (!ref) return;
+    const where = `${bookName(index, ref.book)} ${ref.chapter}${unit}`;
+    window.open('https://bible.bskorea.or.kr/', '_blank', 'noopener,noreferrer');
+    navigator.clipboard?.writeText(where).then(
+      () => toast(`대한성서공회 성경 플랫폼을 열었습니다 — ‘${where}’ 를 복사했으니 검색 창에 붙여 넣으세요`),
+      () => toast(`대한성서공회 성경 플랫폼을 열었습니다 — ‘${where}’ 를 찾아 읽으세요`),
+    );
+  };
   const exploreSelected = () => ref && selected.size > 0 && setExplore({ refs: selRefs([...selected].sort((a, b) => a - b)) });
   const selRanges: ScriptureRange[] = ref ? verseRuns([...selected].sort((a, b) => a - b)).map(([a, b]) => ({ book: ref.book, c1: ref.chapter, v1: a, ...(b !== a ? { v2: b } : {}) })) : [];
   const exCtx = { hasSermon: !!activeSermon, hasActiveStudy: mode === 'study' && !!activeNote, onExcerpt: (t: ExcerptTarget, ex: Excerpt) => void onExcerpt(t, ex) };
@@ -1092,6 +1105,13 @@ export default function App() {
               fontSize={s.fontSize}
               showHint={!hasAny}
               notice={index?.copyright ?? index?.notice ?? ''}
+              headExtra={
+                !pure && (
+                  <button type="button" className="ch-other" onClick={openBsk} title="대한성서공회 성경 플랫폼에서 다른 번역본 보기 (새 창 · 성경 주소 복사)">
+                    다른 번역본 ↗
+                  </button>
+                )
+              }
               rootRef={rootRef}
               onMarkClick={(m, rect) => !pure && setMarkPop({ ...m, rect })}
               onVerseNumberClick={(verse, el) => setVerseMenu({ verse, el })}
