@@ -92,7 +92,7 @@ export function SettingsPanel({ settings, update, index, persisted, onClose, onR
           <p className="sheet-note sheet-muted">화면에서만 숨깁니다. 밑줄·필기·연구 노트는 그대로 저장되어 있습니다.</p>
         </section>
 
-        {sync && <SyncSection sync={sync} toast={toast} />}
+        {sync?.configured && <SyncSection sync={sync} toast={toast} />}
 
         <section className="sheet-sec">
           <h3>백업과 복원</h3>

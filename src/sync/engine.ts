@@ -38,6 +38,8 @@ export interface SyncState {
   preBackupAt?: string;
   /** 클라우드 자료가 삭제되어 이 기기 동기화를 멈춘 시각 (다시 로그인하면 지움) */
   wipedAt?: string;
+  /** 이 기기에서 처음 동기화를 시작해도 된다고 사용자가 직접 고른 계정 (그 전에는 아무것도 보내거나 받지 않음) */
+  consent?: string;
 }
 interface Base {
   rev: number;
@@ -91,7 +93,7 @@ export async function resetSyncMarks() {
   const db = await getDB();
   await db.delete('meta', IDBKeyRange.bound(BASE, `${BASE}￿`));
   const s = await loadState();
-  await saveState({ ...s, userId: null, email: undefined, lastRev: 0, lastSync: undefined, lastError: undefined, conflicts: [] });
+  await saveState({ ...s, userId: null, email: undefined, lastRev: 0, lastSync: undefined, lastError: undefined, conflicts: [], consent: undefined });
 }
 
 // ── 기록 모으기 · 정규화 ──

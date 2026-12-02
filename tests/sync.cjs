@@ -126,12 +126,29 @@ async function reopen(p) {
   await settled(p, ['synced', 'conflict', 'pending']);
 }
 async function login(p, user) {
-  if (REAL) return backend.login(p, user);
-  await ctl(`/__test/user?u=${user}`);
+  if (REAL) await backend.login(p, user);
+  else {
+    await ctl(`/__test/user?u=${user}`);
+    await openSettings(p);
+    await p.click('.sync-sec button:has-text("Google 로 로그인")');
+    await p.waitForSelector('.verse');
+    await p.waitForFunction(() => !location.search.includes('code='));
+  }
+  await startIfAsked(p);
+}
+/** 처음 동기화하는 기기는 ‘동기화 시작’ 확인에서 멈춘다 — 그때까지 동기화 요청(bn_*) 0 을 확인하고 직접 시작 */
+async function startIfAsked(p) {
+  await p.waitForFunction(() => ['consent', 'synced', 'conflict', 'pending', 'account', 'expired', 'error'].includes(document.querySelector('[data-testid="sync-dot"]')?.dataset.status), null, { timeout: 20000 });
+  if ((await dot(p)) !== 'consent') return false;
+  const rpc = p.cloud.filter((u) => /\/rest\/v1\/rpc\/bn_/.test(u)).length;
   await openSettings(p);
-  await p.click('.sync-sec button:has-text("Google 로 로그인")');
-  await p.waitForSelector('.verse');
-  await p.waitForFunction(() => !location.search.includes('code='));
+  await p.waitForSelector('[data-testid="sync-consent"]');
+  await p.waitForTimeout(500);
+  const rpc2 = p.cloud.filter((u) => /\/rest\/v1\/rpc\/bn_/.test(u)).length;
+  assert(rpc2 === rpc && (p.rpcBeforeStart ?? 0) === 0, `시작 전 동기화 요청 ${rpc2}`);
+  await p.click('[data-testid="sync-start"]');
+  await closeSettings(p);
+  return true;
 }
 
 /** ‘다시 로그인’ (가짜 서버: 단추 → PKCE 흐름 · 실제 서버: 시험 계정으로 다시 로그인) */
@@ -147,8 +164,10 @@ async function relogin(p, user = 'user-a') {
   const browser = await chromium.launch();
   const errors = [];
   const external = [];
-  const mk = async (name, opts) => {
+  const mk = async (name, opts, preview = true) => {
     const ctx = await browser.newContext({ ...opts, acceptDownloads: true });
+    // 초기 제한 운영: 동기화 메뉴는 ?sync=preview 로 한 번 연 기기에서만 (시험 기기는 미리 켜 둠)
+    if (preview) await ctx.addInitScript(() => { try { localStorage.setItem('biblenote:sync-preview', 'on'); } catch {} });
     ctx.setDefaultTimeout(20000);
     ctx.on('request', (r) => {
       const u = new globalThis.URL(r.url());
@@ -170,6 +189,31 @@ async function relogin(p, user = 'user-a') {
   const desk = await mk('desktop', { viewport: { width: 1440, height: 900 } });
   const tab = await mk('tablet', { ...devices['iPad (gen 7)'] });
   global.pages = { phone, desk, tab };
+
+  await check('초기 제한 운영 — ?sync=preview 로 켜지 않은 기기는 동기화 메뉴 · 상단 표시 · 클라우드 요청 모두 없음 (지금까지와 같은 앱) · ?sync=preview 로 켜고 ?sync=off 로 끔', async () => {
+    const plain = await mk('plain', { viewport: { width: 1280, height: 800 } }, false);
+    await plain.click('button[aria-label="설정"]');
+    await plain.waitForSelector('.sheet[aria-label="설정"]');
+    await plain.waitForTimeout(400);
+    const none = await plain.locator('.sync-sec').count();
+    await closeSettings(plain);
+    assert(none === 0 && (await plain.locator('[data-testid="sync-dot"]').count()) === 0 && plain.cloud.length === 0, `plain ${none} ${plain.cloud.length}`);
+    await plain.goto(URL + '?sync=preview');
+    await plain.waitForSelector('.verse');
+    assert(!(await plain.evaluate(() => location.search.includes('sync='))), '주소에 sync= 남음');
+    await openSettings(plain);
+    assert(await plain.locator('.sync-sec button:has-text("Google 로 로그인")').count(), 'preview 켜도 메뉴 없음');
+    await closeSettings(plain);
+    await plain.goto(URL + '?sync=off');
+    await plain.waitForSelector('.verse');
+    await plain.click('button[aria-label="설정"]');
+    await plain.waitForSelector('.sheet[aria-label="설정"]');
+    await plain.waitForTimeout(400);
+    const off = await plain.locator('.sync-sec').count();
+    assert(off === 0 && plain.cloud.length === 0, `off ${off} · 요청 ${plain.cloud.length}`);
+    await plain.ctx.close();
+    return '켜기 전 · 끈 뒤 메뉴 0 · 클라우드 요청 0';
+  });
 
   await check('로그인하지 않으면 기존 방식 그대로 — 클라우드 요청 0 · 상단 표시 없음 · 설정에 ‘Google 로 로그인’ 과 보내는 범위 안내', async () => {
     await openSettings(desk);

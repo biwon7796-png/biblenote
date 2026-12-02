@@ -4,9 +4,10 @@ import { createBackup } from '../data/backup';
 import { AuthExpired, completeLogin, loadSession, logout as signOut, rpc, startLogin, syncConfigured, type Session } from './client';
 import { AccountMismatch, CloudWiped, loadState, pendingCount, resetSyncMarks, saveState, syncOnce, type Api, type PushItem, type PushResult, type SyncReport, type SyncState } from './engine';
 
-export type SyncStatus = 'off' | 'syncing' | 'synced' | 'pending' | 'offline' | 'conflict' | 'error' | 'account' | 'expired';
+export type SyncStatus = 'off' | 'consent' | 'syncing' | 'synced' | 'pending' | 'offline' | 'conflict' | 'error' | 'account' | 'expired';
 export const STATUS_LABEL: Record<SyncStatus, string> = {
   off: '이 기기에만 저장',
+  consent: '동기화 시작 전 — 확인 필요',
   syncing: '동기화 중',
   synced: '클라우드 동기화 완료',
   pending: '동기화 대기',
@@ -63,6 +64,14 @@ export function useSync(p: { flush: () => void; onApplied: () => void; toast: (m
     async (manual = false): Promise<SyncReport | null> => {
       const s = await loadSession();
       if (!configured || !s || busy.current) return null;
+      // 이 기기에서 아직 동기화한 적이 없으면, 사용자가 ‘동기화 시작’ 을 직접 누르기 전에는 아무것도 보내거나 받지 않는다
+      // (전에 다른 계정과 동기화한 기기는 계정 확인 단계가 먼저 — syncOnce 의 AccountMismatch)
+      const pre = await loadState();
+      if (!pre.userId && pre.consent !== s.user.id) {
+        setStatus('consent');
+        await refreshInfo();
+        return null;
+      }
       if (!navigator.onLine) {
         setStatus('offline');
         return null;
@@ -164,6 +173,15 @@ export function useSync(p: { flush: () => void; onApplied: () => void; toast: (m
       return (await refreshInfo()).n;
     },
     syncNow: () => void run(true),
+    /** 이 기기 자료로 첫 동기화 시작 (사용자가 직접 고른 경우만) */
+    startSync: async () => {
+      const s = await loadSession();
+      if (!s) return;
+      const st = await loadState();
+      await saveState({ ...st, consent: s.user.id });
+      await refreshInfo();
+      void run(true);
+    },
     setAuto: async (auto: boolean) => {
       setState((x) => (x ? { ...x, auto } : x));
       const st = await loadState();
@@ -193,6 +211,8 @@ export function useSync(p: { flush: () => void; onApplied: () => void; toast: (m
     /** 다른 계정으로 바꾼 뒤 이 기기 자료를 새 계정에 합치기 (사용자가 고른 경우만) */
     adoptAccount: async () => {
       await resetSyncMarks();
+      const s = await loadSession();
+      if (s) await saveState({ ...(await loadState()), consent: s.user.id });
       setMismatch(null);
       await refreshInfo();
       void run(true);

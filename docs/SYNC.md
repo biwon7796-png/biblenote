@@ -100,13 +100,21 @@
 
 - 프로젝트: 조직 Jude Lee OS · 프로젝트 **Biblenote** (`gvtbueflnxkeoqspkmul`, ap-southeast-2, PostgreSQL 17) · **무료 플랜**. 새 프로젝트를 만들지 않음.
 - 연결: Claude 의 Supabase 커넥터(OAuth) — 수동 Access Token 없이. 관리자 비밀키(service_role)는 받지도 쓰지도 않음.
-- SQL: `0001_bn_sync` · `0002_bn_wipe_marker` 적용 (빈 프로젝트에 처음 적용).
+- SQL: `0001_bn_sync` · `0002_bn_wipe_marker` · `0003_bn_limited_access` 적용.
 - RLS 실제 검증 (실제 `auth.users` 사용자 둘, 한 트랜잭션 안에서 하고 되돌림 — 남은 기록 0): 다른 사용자 행 0건 조회 · 고치기/지우기 0건 · 남의 user_id 로 넣기 RLS 거절 · 익명은 표와 함수 3개 모두 거부 · 충돌 · 삭제 기록 · 삭제 표시(gone) · 1MB · 종류 제한.
 - 실제 HTTPS 로 확인: 익명 `bn_pull` · 표 조회 401 · Google 로그인 시작 → `accounts.google.com` 으로 302 (client_id 설정됨, 돌아올 곳 = 프로젝트 `/auth/v1/callback`).
 - **실제 서버 동기화 시험 20/20** (`SYNC_REAL=1 node tests/sync.cjs`, `tests/sync-real-backend.cjs`): 휴대폰 · 컴퓨터 · 태블릿 격리 프로필 + 다른 사용자 프로필, 합성 시험 계정 2개(이메일 · 비밀번호, 데이터베이스에서 직접 만들고 시험 뒤 삭제). 서버 장애는 그 기기의 요청만 503 으로 흉내.
   끝난 뒤 시험 자료 · 시험 계정 · 세션 모두 삭제 (행 0 · 사용자 0 · 세션 0).
-- 보안 점검기(Advisors): PR #16 과 무관한 경고 1건 — Supabase 가 만든 `public.rls_auto_enable()`(새 표 RLS 자동 켜기 이벤트 트리거)을 anon · authenticated 가 RPC 로 호출 가능. 트리거 전용이라 직접 호출은 오류뿐. Captain 결정 대기 (권장: 두 역할의 EXECUTE 회수).
-- 익명 로그인: 꺼 둠 (이 시험에 쓰지 않음).
+- 보안 보강 (Captain 승인, `0003`):
+  - Supabase 가 만든 `public.rls_auto_enable()` 의 외부 EXECUTE 회수 → 실효 권한 anon · authenticated 모두 없음, 자동 RLS 이벤트 트리거는 그대로 동작(시험 표에서 RLS 자동 켜짐 확인).
+  - **초기 제한 운영 허용 목록** `bn_allowed_users` + `bn_records` 에 제한(RESTRICTIVE) 정책 `bn_limited`: 허용 목록에 있는, 익명이 아닌 계정만 동기화 자료를 읽고 씀. 기존 사용자별 정책 4개는 그대로.
+    목록 밖 계정 · 익명 토큰: 읽기 0 · 쓰기 거절(42501) · 스스로 목록에 넣기 거절 · anon 은 목록 조회도 거부 (실제 서버에서 확인).
+  - 허용 목록 추가: `insert into public.bn_allowed_users (user_id, note) values ('<auth.users.id>', '…');` (관리자 SQL 로만)
+- 앱 쪽 초기 제한 운영:
+  - 동기화 메뉴는 그 기기에서 한 번 `?sync=preview` 로 연 경우에만 보임 (`?sync=off` 로 숨김). 그 밖의 사용자는 지금과 같은 앱 — 메뉴 · 상단 표시 · 클라우드 요청 없음.
+  - 로그인해도 이 기기에서 처음이면 **‘이 기기 자료로 동기화 시작’ 을 직접 누르기 전에는 아무것도 보내거나 받지 않음** (올라갈 자료 수 · 백업 단추를 먼저 보여 줌).
+- 배포 설정: `.github/workflows/deploy-pages.yml` 빌드 환경에 공개용 URL · publishable 키 (저장소 Variables 가 있으면 그것을 우선).
+- 익명 로그인: 대시보드에서 꺼야 함 (켜져 있어도 `bn_limited` 가 익명 계정의 동기화를 막음).
 
 ## 7-1. 아직 하지 않은 것 (HOLD)
 

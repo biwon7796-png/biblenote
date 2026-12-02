@@ -9,7 +9,29 @@ import { getDB } from '../data/db';
 
 export const SYNC_URL = (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.replace(/\/$/, '') ?? '';
 const ANON = (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined) ?? '';
-export const syncConfigured = () => !!SYNC_URL && !!ANON && /^https:\/\/|^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(SYNC_URL);
+/**
+ * 초기 제한 운영: 동기화 메뉴는 이 기기에서 한 번 `?sync=preview` 로 연 경우에만 보인다 (`?sync=off` 로 다시 숨김).
+ * 그 밖의 사용자에게는 지금까지와 똑같은 앱 — 동기화 메뉴 · 상단 표시 · 클라우드 요청 모두 없음.
+ * (서버도 허용 목록에 있는 계정만 받는다 — supabase/migrations/0003_bn_limited_access.sql)
+ */
+const PREVIEW = 'biblenote:sync-preview';
+function readPreview(): boolean {
+  try {
+    const url = new URL(location.href);
+    const q = url.searchParams.get('sync');
+    if (q === 'preview') localStorage.setItem(PREVIEW, 'on');
+    if (q === 'off') localStorage.removeItem(PREVIEW);
+    if (q) {
+      url.searchParams.delete('sync');
+      history.replaceState(history.state, '', url.pathname + url.search + url.hash);
+    }
+    return localStorage.getItem(PREVIEW) === 'on';
+  } catch {
+    return false;
+  }
+}
+const PREVIEW_ON = readPreview();
+export const syncConfigured = () => PREVIEW_ON && !!SYNC_URL && !!ANON && /^https:\/\/|^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(SYNC_URL);
 
 export interface Session {
   access_token: string;
@@ -84,6 +106,8 @@ export async function rpc<T>(fn: 'bn_pull' | 'bn_push' | 'bn_wipe', body: unknow
     if (!n) throw new AuthExpired('로그인이 만료되었습니다');
     r = await call(n.access_token);
   }
+  // 403: 로그인은 됐지만 서버가 막음 — 초기 시험 운영의 허용 목록 밖이거나 익명 로그인 계정
+  if (r.status === 403) throw new Error('이 계정은 아직 클라우드 동기화가 허용되지 않았습니다 (초기 시험 운영)');
   if (!r.ok) throw new Error(`동기화 서버 오류 (${r.status})`);
   return (await r.json()) as T;
 }

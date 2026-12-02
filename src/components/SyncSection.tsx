@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { STATUS_LABEL, type SyncApi } from '../sync/useSync';
 import { downloadBackup } from '../data/backup';
+import { getAll, getAllSermons } from '../data/db';
 
 const fmt = (iso?: string) => (iso ? new Date(iso).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '없음');
 const KIND: Record<string, string> = { study: '연구 노트', note: '필기', underline: '밑줄', sermon: '설교' };
@@ -48,6 +49,8 @@ export function SyncSection({ sync, toast }: { sync: SyncApi; toast: (m: string)
             )}
           </p>
 
+          {status === 'consent' && <ConsentPanel sync={sync} toast={toast} />}
+
           {mismatch !== null && (
             <div className="sync-warn" role="alert">
               이 기기는 전에 <b>{mismatch || '다른 계정'}</b> 과 동기화했습니다. 지금 계정({session.user.email})으로 바꾸면 이 기기의 자료가 새 계정에도 올라갑니다.
@@ -73,7 +76,7 @@ export function SyncSection({ sync, toast }: { sync: SyncApi; toast: (m: string)
           )}
 
           <div className="btn-row">
-            <button type="button" className="btn primary" onClick={actions.syncNow} disabled={status === 'syncing' || mismatch !== null}>
+            <button type="button" className="btn primary" onClick={actions.syncNow} disabled={status === 'syncing' || status === 'consent' || mismatch !== null}>
               지금 동기화
             </button>
             <button type="button" className="btn" onClick={async () => ((await actions.countPending()) ? setAsk('logout') : void actions.logout())}>
@@ -181,6 +184,35 @@ export function SyncSection({ sync, toast }: { sync: SyncApi; toast: (m: string)
         </>
       )}
     </section>
+  );
+}
+
+/** 첫 동기화 전 확인: 무엇이 올라가는지 · 백업 · 직접 시작 (누르기 전에는 아무것도 보내거나 받지 않음) */
+function ConsentPanel({ sync, toast }: { sync: SyncApi; toast: (m: string) => void }) {
+  const [c, setC] = useState<{ s: number; n: number; u: number; m: number } | null>(null);
+  useEffect(() => {
+    void Promise.all([getAll(), getAllSermons()]).then(([d, ss]) => setC({ s: d.studyNotes.length, n: d.notes.length, u: d.underlines.length, m: ss.length }));
+  }, []);
+  const sermon = sync.state?.scopes.sermon !== false;
+  return (
+    <div className="sync-warn" role="region" aria-label="동기화 시작 확인" data-testid="sync-consent">
+      <b>아직 아무것도 보내거나 받지 않았습니다.</b> ‘동기화 시작’ 을 누르면 이 기기의 자료를 이 계정의 개인 클라우드와 합칩니다 (지우거나 덮어쓰지 않고, 시작 직전 복구용 사본을 이 기기에 만들어 둡니다).
+      {c && (
+        <>
+          <br />
+          올라갈 자료 — 연구 노트 {c.s} · 필기 {c.n} · 밑줄 · 형광펜 {c.u}
+          {sermon ? ` · 설교 ${c.m}` : ' · 설교는 보내지 않음'}
+        </>
+      )}
+      <div className="btn-row">
+        <button type="button" className="btn" onClick={async () => (await downloadBackup(false), toast('백업 파일을 저장했습니다'))}>
+          먼저 백업 내려받기
+        </button>
+        <button type="button" className="btn primary" data-testid="sync-start" onClick={() => void sync.actions.startSync()}>
+          이 기기 자료로 동기화 시작
+        </button>
+      </div>
+    </div>
   );
 }
 
