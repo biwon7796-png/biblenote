@@ -56,9 +56,11 @@ export function Coach(p: { tour: TourId; onDone: (finished: boolean) => void }) 
     };
   }, [step]);
 
+  // 말풍선이 자리를 잡아 보이게 된 뒤에 포커스 (숨겨진 요소는 포커스를 받지 못한다)
+  const shown = !!box;
   useEffect(() => {
-    bubble.current?.focus();
-  }, [i]);
+    if (shown) bubble.current?.focus({ preventScroll: true });
+  }, [i, shown]);
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -99,11 +101,11 @@ export function Coach(p: { tour: TourId; onDone: (finished: boolean) => void }) 
           </button>
           <span className="gd-spacer" />
           {i > 0 && (
-            <button type="button" className="sm-btn" onClick={() => setI(i - 1)}>
+            <button type="button" className="btn" onClick={() => setI(i - 1)}>
               이전
             </button>
           )}
-          <button type="button" className="sm-btn primary" onClick={() => (last ? p.onDone(true) : setI(i + 1))}>
+          <button type="button" className="btn primary" onClick={() => (last ? p.onDone(true) : setI(i + 1))}>
             {last ? '마치기' : '다음'}
           </button>
         </div>

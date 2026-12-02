@@ -96,6 +96,7 @@ const inView = (b, vw, vh) => b && b.x >= 0 && b.y >= 0 && b.x + b.width <= vw +
   });
   await check('도움말 메뉴: 이 화면 안내 · 기능별 안내 (서재)', async () => {
     await p.click('button[aria-label="사용 안내"]');
+    await p.waitForSelector('.gd-menu .gd-main');
     const items = await p.locator('.gd-menu > button').allInnerTexts();
     await p.click('.gd-menu .gd-main');
     const s = await step(p);
@@ -180,7 +181,7 @@ const inView = (b, vw, vh) => b && b.x >= 0 && b.y >= 0 && b.x + b.width <= vw +
     const mp = await mc.newPage();
     global.cur = mp;
     mp.on('pageerror', (e) => errors.push(e.message));
-    await check(`${name}: 처음 안내 말풍선이 화면 안 · ? 단추 · 넘침 없음`, async () => {
+    await check(`${name}: 처음 안내 말풍선이 화면 안 · 설정 안 사용 안내 · 장 제목 잘림 없음 · 넘침 없음`, async () => {
       await mp.goto(URL);
       await ready(mp);
       await mp.waitForSelector(bubble);
@@ -195,15 +196,20 @@ const inView = (b, vw, vh) => b && b.x >= 0 && b.y >= 0 && b.x + b.width <= vw +
         await nx.tap();
         await mp.waitForTimeout(150);
       }
-      const help = await mp.locator('button[aria-label="사용 안내"]').boundingBox();
+      const helpHidden = !(await mp.locator('button[aria-label="사용 안내"]').isVisible());
+      const title = await mp.locator('.tb-title-text').evaluate((e) => e.scrollWidth <= e.clientWidth + 1 && e.textContent === '창세기 1장');
       const ov = await mp.evaluate(() => document.documentElement.scrollWidth - innerWidth);
       await mp.tap(`${bubble} button:has-text("마치기")`);
-      await mp.tap('button[aria-label="사용 안내"]');
+      // 좁은 화면: 머리 막대 대신 설정 안에서 사용 안내
+      await mp.tap('button[aria-label="설정"]');
+      await mp.tap('.set-help .btn');
+      await mp.waitForSelector('.gd-menu .gd-main');
       const menu = await mp.locator('.gd-pop').boundingBox();
+      const help = menu;
       if (name === '320px') await mp.screenshot({ path: path.join(OUT, 'guide-help-320.png') });
       const bad = boxes.filter((b) => !inView(b, vw, vh));
-      assert(!bad.length && inView(help, vw, vh) && inView(menu, vw, vh) && ov <= 0, JSON.stringify({ bad, help, menu, ov }));
-      return `${boxes.length}단계 모두 화면 안 · 넘침 0`;
+      assert(!bad.length && helpHidden && title && inView(help, vw, vh) && inView(menu, vw, vh) && ov <= 0, JSON.stringify({ bad, helpHidden, title, menu, ov }));
+      return `${boxes.length}단계 모두 화면 안 · 장 제목 온전 · 설정 → 사용 안내 · 넘침 0`;
     });
     await mc.close();
   }

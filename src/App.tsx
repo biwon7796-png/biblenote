@@ -88,6 +88,8 @@ export default function App() {
   const [editorRev, setEditorRev] = useState(0);
   const openLibrary = (id?: string, query?: string) => (setLibFocus(id ?? null), setLibQuery(query), setLibOpen(true), setLibSheet(false));
   const wide = useMedia('(min-width: 1000px)');
+  /** 아주 좁은 화면: 머리 막대의 ? 단추 대신 설정 안에서 사용 안내 */
+  const narrow = useMedia('(max-width: 400px)');
   const [studyOverlay, setStudyOverlay] = useState(false);
   const [focusNoteId, setFocusNoteId] = useState<string | null>(null);
   const [focusStudyId, setFocusStudyId] = useState<string | null>(null);
@@ -1715,6 +1717,14 @@ export default function App() {
           index={index}
           persisted={persisted}
           onClose={() => setSettingsOpen(false)}
+          onHelp={
+            narrow
+              ? () => {
+                  setSettingsOpen(false);
+                  setHelpEl(document.querySelector<HTMLElement>('button[aria-label="설정"]'));
+                }
+              : undefined
+          }
           onRestored={async () => {
             const m = await runDataMigrations(settingsRef.current ?? DEFAULT_SETTINGS);
             if (m.moved) update({ last: m.settings.last, collapsedVerses: m.settings.collapsedVerses }, true);

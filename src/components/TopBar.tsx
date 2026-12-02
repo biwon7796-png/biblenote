@@ -109,10 +109,10 @@ export function TopBar(p: Props) {
           <span className="tb-title-text">{p.label}</span> <IconChevron />
         </button>
         <nav className="tb-nav" aria-label="장 이동">
-          <button type="button" className="icon-btn" aria-label="이전 장" disabled={!p.prev} onClick={() => p.prev && p.go(p.prev)}>
+          <button type="button" className="icon-btn" aria-label="이전 장" title="이전 장 (←)" disabled={!p.prev} onClick={() => p.prev && p.go(p.prev)}>
             <IconPrev />
           </button>
-          <button type="button" className="icon-btn" aria-label="다음 장" disabled={!p.next} onClick={() => p.next && p.go(p.next)}>
+          <button type="button" className="icon-btn" aria-label="다음 장" title="다음 장 (→)" disabled={!p.next} onClick={() => p.next && p.go(p.next)}>
             <IconNext />
           </button>
         </nav>

@@ -43,3 +43,4 @@
 .help-btn { font-weight: 600; font-size: 16px; }
 
 @media print { .gd-ring, .gd-bubble { display: none !important; } }
+.gd-actions .btn { padding: 6px 14px; }
