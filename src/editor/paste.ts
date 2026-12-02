@@ -9,9 +9,45 @@
  * 지원하지 않는 서식(pt 단위 크기, 낯선 글꼴, 표·그림·링크 등)은 억지로 바꾸지 않고 글자만 남긴다.
  * 결과는 편집기 스키마로 다시 걸러지고, 저장할 때 sanitizeRich() 를 한 번 더 거친다 → 스크립트·이벤트·외부 주소는 남지 않는다.
  */
+import { marked } from 'marked';
 import { normColor } from './format';
 
-export type PasteMode = 'keep' | 'match' | 'text';
+/** research: 연구 노트 서식 — 내용·구조(제목·목록·표·인용·코드·링크·굵게·기울임·첨자)는 그대로, 겉모양(색·글꼴·크기·정렬·배경)은 걷고 줄·문단 간격을 통일 */
+export type PasteMode = 'keep' | 'match' | 'text' | 'research';
+export type PasteSource = 'html' | 'markdown';
+
+const STRUCT = /<(table|h[1-6]|ul|ol|blockquote|pre|hr)\b/i;
+/** 글자가 Markdown 인지 (제목·표 구분줄·코드 울타리·목록+강조 등 신호 개수로) */
+export function looksMarkdown(text: string): boolean {
+  if (!text) return false;
+  const lines = text.split(/\r?\n/);
+  const tableSep = lines.some((l) => /^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)+\|?\s*$/.test(l));
+  let signals = 0;
+  if (lines.some((l) => /^#{1,6}\s+\S/.test(l))) signals++;
+  if (tableSep) signals += 2;
+  if (lines.some((l) => /^\s*```/.test(l))) signals++;
+  if (lines.some((l) => /^\s*([-*+]|\d+[.)])\s+\S/.test(l))) signals++;
+  if (/\*\*[^*\n]+\*\*|__[^_\n]+__/.test(text)) signals++;
+  if (lines.some((l) => /^>\s?\S/.test(l))) signals++;
+  if (/\[[^\]\n]+\]\(https?:\/\/[^)\s]+\)/.test(text)) signals++;
+  return signals >= 2;
+}
+/**
+ * 클립보드에서 구조를 더 잘 지키는 쪽을 고른다.
+ *  - HTML 이 표·제목·목록 같은 구조를 담고 있으면 HTML
+ *  - 그렇지 않은데 글자가 Markdown 이면 Markdown 을 문서 구조로 바꿔서
+ *  - 그 밖에는 HTML (없으면 null → 편집기 기본 글자 붙여넣기)
+ */
+export function pickSource(html: string, text: string): { html: string; kind: PasteSource } | null {
+  if (html && STRUCT.test(html)) return { html, kind: 'html' };
+  if (looksMarkdown(text)) return { html: mdToHtml(text), kind: 'markdown' };
+  if (html) return { html, kind: 'html' };
+  return null;
+}
+/** Markdown → HTML (GFM 표·목록·인용·코드·구분선). 결과는 아래 정리와 편집기 스키마·저장 정제를 거친다 */
+export function mdToHtml(md: string): string {
+  return marked.parse(md.replace(/\r\n?/g, '\n'), { async: false, gfm: true, breaks: false }) as string;
+}
 
 const DROP = /^(SCRIPT|STYLE|IFRAME|OBJECT|EMBED|TEMPLATE|NOSCRIPT|SVG|MATH|IMG|PICTURE|VIDEO|AUDIO|CANVAS|LINK|META|TITLE|HEAD|INPUT|TEXTAREA|SELECT|BUTTON|FORM)$/;
 /** 알려진 글꼴 이름 → 편집기 글꼴 키 (모르는 글꼴은 버림) */
@@ -59,7 +95,15 @@ function normalizeEl(el: HTMLElement, mode: PasteMode) {
     el.replaceWith(...el.childNodes);
     return;
   }
-  for (const a of [...el.attributes]) if (a.name !== 'start' && a.name !== 'data-color') el.removeAttribute(a.name);
+  const keepAttr = new Set(['start', 'data-color', 'colspan', 'rowspan', 'colwidth', 'data-bg', 'href']);
+  for (const a of [...el.attributes]) if (!keepAttr.has(a.name)) el.removeAttribute(a.name);
+  // 표 칸: 칸 배경은 원본 서식 유지에서만 (흰색·거의 흰색 배경은 버림)
+  if ((tag === 'TD' || tag === 'TH') && mode === 'keep' && bg && !/^#F[A-F0-9]F[A-F0-9]F[A-F0-9]$/i.test(bg) && !plainColor(bg)) el.setAttribute('data-bg', bg);
+  if (tag === 'A' && !/^(https?:\/\/|mailto:)/i.test(el.getAttribute('href') ?? '')) {
+    el.replaceWith(...el.childNodes);
+    return;
+  }
+  if (/^(TABLE|THEAD|TBODY|TR|TD|TH|PRE|CODE|HR|A)$/.test(tag)) return;
   if (isBlock && mode === 'keep' && /^(left|center|right|justify)$/.test(align)) el.style.textAlign = align;
   if (tag === 'MARK' && mode === 'keep' && bg && !plainColor(bg)) el.setAttribute('data-color', bg);
   if (tag === 'U' && mode === 'keep' && ucolor && !plainColor(ucolor)) el.setAttribute('data-color', ucolor);
@@ -117,9 +161,34 @@ export function cleanPastedHtml(html: string, mode: PasteMode): string {
   // 안쪽부터 바꿔야 바깥 요소를 바꿀 때 안쪽 결과가 그대로 남는다
   const els = [...body.querySelectorAll<HTMLElement>('*')].reverse();
   for (const el of els) normalizeEl(el, mode);
-  if (mode === 'match') {
+  // 머리글 칸이 없는 표에서 첫 줄이 모두 굵은 글자면 머리글 줄로 (Gemini·웹 표)
+  body.querySelectorAll('table').forEach((t) => {
+    if (t.querySelector('th')) return;
+    const first = t.querySelector('tr');
+    const cells = first ? [...first.children] : [];
+    if (cells.length > 1 && cells.every((c) => (c.textContent ?? '').trim() && [...c.querySelectorAll('strong, b')].map((b) => b.textContent).join('').replace(/\s/g, '') === (c.textContent ?? '').replace(/\s/g, ''))) {
+      cells.forEach((c) => {
+        const th = doc.createElement('th');
+        for (const a of [...c.attributes]) th.setAttribute(a.name, a.value);
+        c.querySelectorAll('strong, b').forEach((b) => b.replaceWith(...b.childNodes));
+        while (c.firstChild) th.appendChild(c.firstChild);
+        c.replaceWith(th);
+      });
+    }
+  });
+  if (mode === 'match' || mode === 'research') {
     body.querySelectorAll('mark, span').forEach((el) => el.replaceWith(...el.childNodes));
     body.querySelectorAll('u[data-color]').forEach((el) => el.removeAttribute('data-color'));
+    body.querySelectorAll('[data-bg]').forEach((el) => el.removeAttribute('data-bg'));
+  }
+  if (mode === 'research') {
+    // 연구 노트 서식: 문단 줄 간격 160% · 문단 뒤 0.6em, 제목 뒤 0.3em (제목 위 여백은 CSS)
+    body.querySelectorAll('p, div').forEach((el) => {
+      if (el.closest('li, td, th, blockquote')) return;
+      el.setAttribute('data-lh', '1.6');
+      el.setAttribute('data-space', '0.6');
+    });
+    body.querySelectorAll('h1, h2, h3, h4, h5, h6').forEach((el) => el.setAttribute('data-space', '0.3'));
   }
   return body.innerHTML;
 }

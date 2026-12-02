@@ -15,11 +15,17 @@ import Highlight from '@tiptap/extension-highlight';
 import TextAlign from '@tiptap/extension-text-align';
 import Subscript from '@tiptap/extension-subscript';
 import Superscript from '@tiptap/extension-superscript';
-import { BlockAttrs, BnTextStyle, BnUnderline, RefCard, changeIndent } from './extensions';
-import { DEFAULT_SIZE, FONTS, HIGHLIGHTS, SIZES, TEXT_COLORS, docToPlain, normColor, plainToDoc, sanitizeRich } from './format';
+import { TableKit } from '@tiptap/extension-table';
+import Link from '@tiptap/extension-link';
+import CodeBlock from '@tiptap/extension-code-block';
+import Code from '@tiptap/extension-code';
+import HorizontalRule from '@tiptap/extension-horizontal-rule';
+import { BlockAttrs, BnTableCell, BnTableHeader, BnTextStyle, BnUnderline, RefCard, changeIndent } from './extensions';
+import { DEFAULT_SIZE, FONTS, HIGHLIGHTS, LINE_HEIGHTS, SIZES, SPACINGS, TEXT_COLORS, docToPlain, normColor, plainToDoc, sanitizeRich } from './format';
+import { NodeSelection } from '@tiptap/pm/state';
 import { Popover } from '../components/Popover';
 import { loadFonts, loadFontsIn } from './fonts';
-import { cleanPastedHtml, textToHtml, type PasteMode } from './paste';
+import { cleanPastedHtml, pickSource, textToHtml, type PasteMode, type PasteSource } from './paste';
 import { applyFormat, captureFormat, type Painted } from './painter';
 
 export interface RichEditorHandle {
@@ -40,7 +46,7 @@ export const RichEditor = forwardRef<RichEditorHandle, EditorProps>(function Ric
   cb.current = p;
   loadFontsIn(p.rich);
   // 마지막 붙여넣기 — 방식(원본 서식 · 서식 맞추기 · 텍스트만)을 바로 바꿀 수 있게 범위와 원본을 기억한다
-  const [pasted, setPasted] = useState<{ from: number; to: number; html: string; text: string; mode: PasteMode; doc: unknown; x: number; y: number } | null>(null);
+  const [pasted, setPasted] = useState<{ from: number; to: number; html: string; text: string; mode: PasteMode; kind: PasteSource; doc: unknown; x: number; y: number } | null>(null);
   const pasting = useRef(false);
   const wrapRef = useRef<HTMLDivElement>(null);
   const editor = useEditor({
@@ -68,6 +74,21 @@ export const RichEditor = forwardRef<RichEditorHandle, EditorProps>(function Ric
       Superscript,
       BlockAttrs,
       RefCard,
+      // 연구 문서 구조: 표(공식 확장 · 열 너비 조절) · 구분선 · 코드 블록 · 코드 · 링크(안전한 주소만, 편집 중에는 열지 않음)
+      TableKit.configure({ table: { resizable: true, cellMinWidth: 48, lastColumnResizable: false }, tableCell: false, tableHeader: false }),
+      BnTableCell,
+      BnTableHeader,
+      HorizontalRule,
+      CodeBlock,
+      Code,
+      Link.configure({
+        openOnClick: false,
+        autolink: false,
+        linkOnPaste: false,
+        protocols: ['http', 'https', 'mailto'],
+        isAllowedUri: (url) => /^(https?:\/\/|mailto:)/i.test(url),
+        HTMLAttributes: { target: '_blank', rel: 'noopener noreferrer nofollow' },
+      }),
     ],
     // 예전 노트(rich 없음)는 줄마다 문단으로만 펼친다 — 고치기 전에는 저장하지 않으므로 기록은 그대로
     content: p.rich ? sanitizeRich(p.rich) : plainToDoc(p.body),
@@ -77,16 +98,19 @@ export const RichEditor = forwardRef<RichEditorHandle, EditorProps>(function Ric
       handlePaste: (view, event) => {
         const html = event.clipboardData?.getData('text/html') ?? '';
         const text = event.clipboardData?.getData('text/plain') ?? '';
-        // Shift 를 누른 붙여넣기(텍스트만)·글자만 있는 클립보드·편집기 안 복사는 기본 동작 그대로
-        if (pasting.current || !html || (view as unknown as { input?: { shiftKey?: boolean } }).input?.shiftKey || /data-pm-slice/.test(html)) return false;
+        // Shift 를 누른 붙여넣기(텍스트만)·편집기 안 복사는 기본 동작 그대로
+        if (pasting.current || (view as unknown as { input?: { shiftKey?: boolean } }).input?.shiftKey || /data-pm-slice/.test(html)) return false;
+        // 구조를 더 잘 지키는 쪽: 구조 있는 HTML → 그대로, 아니면 Markdown 글자 → 문서 구조로, 둘 다 아니면 기본 동작
+        const src = pickSource(html, text);
+        if (!src) return false;
         const from = view.state.selection.from;
         pasting.current = true;
         try {
-          view.pasteHTML(cleanPastedHtml(html, 'keep'), event);
+          view.pasteHTML(cleanPastedHtml(src.html, 'keep'), event);
         } finally {
           pasting.current = false;
         }
-        rememberPaste(view, from, html, text, 'keep');
+        rememberPaste(view, from, src.html, text, 'keep', src.kind);
         return true;
       },
       attributes: {
@@ -108,11 +132,11 @@ export const RichEditor = forwardRef<RichEditorHandle, EditorProps>(function Ric
   });
   useEffect(() => () => editor && cb.current.onRelease(editor), [editor]);
   /** 붙여넣은 범위와 붙여넣기 방식 단추 위치를 기억한다 */
-  function rememberPaste(view: Editor['view'], from: number, html: string, text: string, mode: PasteMode) {
+  function rememberPaste(view: Editor['view'], from: number, html: string, text: string, mode: PasteMode, kind: PasteSource) {
     const to = view.state.selection.to;
     const at = view.coordsAtPos(to);
     const box = wrapRef.current?.getBoundingClientRect();
-    setPasted({ from, to, html, text, mode, doc: view.state.doc, x: box ? Math.max(0, Math.min(at.left - box.left, box.width - 260)) : 0, y: box ? at.bottom - box.top + 6 : 0 });
+    setPasted({ from, to, html, text, mode, kind, doc: view.state.doc, x: box ? Math.max(0, Math.min(at.left - box.left, box.width - 260)) : 0, y: box ? at.bottom - box.top + 6 : 0 });
   }
   // 붙여넣은 뒤 다른 편집이 생기면 방식 단추를 걷는다
   useEffect(() => {
@@ -125,7 +149,7 @@ export const RichEditor = forwardRef<RichEditorHandle, EditorProps>(function Ric
     if (!editor || !pasted) return;
     const html = mode === 'text' ? textToHtml(pasted.text) : cleanPastedHtml(pasted.html, mode);
     editor.chain().focus().insertContentAt({ from: pasted.from, to: pasted.to }, html).run();
-    rememberPaste(editor.view, pasted.from, pasted.html, pasted.text, mode);
+    rememberPaste(editor.view, pasted.from, pasted.html, pasted.text, mode, pasted.kind);
   };
   useImperativeHandle(ref, () => ({ focus: () => editor?.commands.focus('end') }), [editor]);
   const empty = useEditorState({ editor, selector: ({ editor: ed }) => !!ed?.isEmpty });
@@ -139,10 +163,12 @@ export const RichEditor = forwardRef<RichEditorHandle, EditorProps>(function Ric
       <EditorContent editor={editor} />
       {pasted && (
         <div className="rt-paste" role="group" aria-label="붙여넣기 방식" style={{ left: pasted.x, top: pasted.y }} onMouseDown={(e) => e.preventDefault()}>
+          {pasted.kind === 'markdown' && <span className="rt-paste-kind" title="Markdown 기호(#, |, **)를 제목·표·목록 같은 문서 구조로 바꿨습니다">Markdown 변환</span>}
           {(
             [
-              ['keep', '원본 서식', '복사한 문서의 굵게·색·형광펜·정렬 등을 지원하는 범위에서 유지'],
-              ['match', '서식 맞추기', '글꼴·크기·색·형광펜은 이 문서에 맞추고 굵게·기울임·목록만 유지'],
+              ['keep', '원본 서식', '복사한 문서의 굵게·색·형광펜·정렬·표 등을 지원하는 범위에서 유지'],
+              ['research', '연구 노트 서식', '내용과 구조(제목·목록·표·인용·코드·링크)는 그대로, 색·글꼴·배경을 걷고 줄·문단 간격을 연구 노트에 맞게 통일'],
+              ['match', '서식 맞추기', '글꼴·크기·색·형광펜은 이 문서에 맞추고 굵게·기울임·목록·표만 유지'],
               ['text', '텍스트만', '서식 없이 글자만'],
             ] as const
           ).map(([m, l, t]) => (
@@ -239,6 +265,12 @@ function readState(ed: Editor | null) {
     ul: ed.isActive('bulletList'),
     ol: ed.isActive('orderedList'),
     align: (['center', 'right', 'justify'] as const).find((a) => ed.isActive({ textAlign: a })) ?? 'left',
+    lh: ((ed.isActive('heading') ? ed.getAttributes('heading') : ed.getAttributes('paragraph')).lineHeight as string | null) ?? '',
+    space: ((ed.isActive('heading') ? ed.getAttributes('heading') : ed.getAttributes('paragraph')).spacing as string | null) ?? '',
+    inTable: ed.isActive('table'),
+    canMerge: ed.can().mergeCells(),
+    canSplit: ed.can().splitCell(),
+    cellBg: normColor((ed.getAttributes('tableCell').backgroundColor ?? ed.getAttributes('tableHeader').backgroundColor) as string) ?? '',
     undo: ed.can().undo(),
     redo: ed.can().redo(),
   };
@@ -247,7 +279,7 @@ function readState(ed: Editor | null) {
 /** 연구 노트 패널 위쪽의 공용 도구 모음. 마지막으로 초점을 받은 노트에 적용된다. */
 export function RichToolbar({ editor }: { editor: Editor | null }) {
   const st = useEditorState({ editor, selector: ({ editor: ed }) => readState(ed) });
-  const [pop, setPop] = useState<{ kind: 'color' | 'hl' | 'more' | 'ucolor'; el: HTMLElement } | null>(null);
+  const [pop, setPop] = useState<{ kind: 'color' | 'hl' | 'more' | 'ucolor' | 'cell'; el: HTMLElement } | null>(null);
   // 서식 복사: once = 한 번 적용 후 끝, sticky = Esc·단추를 다시 누를 때까지 계속
   const [paint, setPaint] = useState<{ f: Painted; sticky: boolean } | null>(null);
   const paintRef = useRef(paint);
@@ -294,7 +326,7 @@ export function RichToolbar({ editor }: { editor: Editor | null }) {
   const btns = useRef<Record<string, HTMLButtonElement | null>>({});
   const off = !editor || !st;
   const chain = () => editor!.chain().focus();
-  const toggle = (kind: 'color' | 'hl' | 'more' | 'ucolor') => setPop((cur) => (cur?.kind === kind ? null : { kind, el: btns.current[kind]! }));
+  const toggle = (kind: 'color' | 'hl' | 'more' | 'ucolor' | 'cell') => setPop((cur) => (cur?.kind === kind ? null : { kind, el: btns.current[kind]! }));
   const setStyle = (attrs: Record<string, string | null>) => {
     if (attrs.font) loadFonts([attrs.font]);
     return chain().setMark('textStyle', attrs).removeEmptyTextStyle().run();
@@ -309,6 +341,44 @@ export function RichToolbar({ editor }: { editor: Editor | null }) {
       else c.setHeading({ level: Number(v[1]) as 1 | 2 | 3 });
     }
     c.run();
+  };
+  /** 고른 문단(제목 포함)의 줄 간격·문단 간격 */
+  const setBlockAttr = (k: 'lineHeight' | 'spacing', v: string | null) => {
+    chain().updateAttributes('paragraph', { [k]: v }).updateAttributes('heading', { [k]: v }).run();
+  };
+  /** 연구 노트 서식으로 정리 (내용은 그대로, 본문 줄 간격 160% · 문단 뒤 0.6em · 제목 뒤 0.3em) — 한 번의 되돌리기 */
+  const tidyResearch = () => {
+    const ed = editor!;
+    const tr = ed.state.tr;
+    ed.state.doc.descendants((node, pos, parent) => {
+      if (node.type.name === 'paragraph' && parent && parent.type.name === 'doc') tr.setNodeMarkup(pos, undefined, { ...node.attrs, lineHeight: '1.6', spacing: '0.6' });
+      else if (node.type.name === 'heading') tr.setNodeMarkup(pos, undefined, { ...node.attrs, spacing: '0.3' });
+      return !['table', 'bulletList', 'orderedList', 'blockquote', 'codeBlock'].includes(node.type.name);
+    });
+    if (tr.docChanged) ed.view.dispatch(tr);
+  };
+  /** 표 전체 고르기 (복사·삭제용) */
+  const selectTable = () => {
+    const { state } = editor!;
+    const $a = state.selection.$anchor;
+    for (let d = $a.depth; d > 0; d--) {
+      if ($a.node(d).type.name === 'table') {
+        editor!.view.dispatch(state.tr.setSelection(NodeSelection.create(state.doc, $a.before(d))));
+        return true;
+      }
+    }
+    return false;
+  };
+  const copyTable = () => {
+    if (selectTable()) document.execCommand('copy');
+  };
+  const addLink = () => {
+    const cur = (editor!.getAttributes('link').href as string) ?? '';
+    const url = window.prompt('링크 주소 (https:// 또는 mailto:)', cur || 'https://');
+    if (url === null) return;
+    if (!url.trim() || url.trim() === 'https://') return chain().unsetLink().run();
+    if (!/^(https?:\/\/|mailto:)/i.test(url.trim())) return window.alert('https://, http://, mailto: 로 시작하는 주소만 넣을 수 있습니다.');
+    chain().extendMarkRange('link').setLink({ href: url.trim() }).run();
   };
   const clearFormat = () => {
     chain().unsetAllMarks().unsetTextAlign().run();
@@ -413,6 +483,45 @@ export function RichToolbar({ editor }: { editor: Editor | null }) {
         </Btn>
       </div>
 
+      {st?.inTable && editor && (
+        <div className="rt-row rt-table-row" role="group" aria-label="표 편집">
+          <span className="rt-table-label">표</span>
+          {(
+            [
+              ['위에 행', () => chain().addRowBefore().run()],
+              ['아래 행', () => chain().addRowAfter().run()],
+              ['행 삭제', () => chain().deleteRow().run()],
+              ['왼쪽 열', () => chain().addColumnBefore().run()],
+              ['오른쪽 열', () => chain().addColumnAfter().run()],
+              ['열 삭제', () => chain().deleteColumn().run()],
+              ['머리글 줄', () => chain().toggleHeaderRow().run()],
+            ] as const
+          ).map(([l, f]) => (
+            <button key={l} type="button" className="rt-tbtn" onMouseDown={(e) => e.preventDefault()} onClick={f} title={`표: ${l}`}>
+              {l}
+            </button>
+          ))}
+          <button type="button" className="rt-tbtn" disabled={!st.canMerge} onMouseDown={(e) => e.preventDefault()} onClick={() => chain().mergeCells().run()} title="고른 칸 병합 (여러 칸을 끌어 고른 뒤)">
+            병합
+          </button>
+          <button type="button" className="rt-tbtn" disabled={!st.canSplit} onMouseDown={(e) => e.preventDefault()} onClick={() => chain().splitCell().run()} title="병합한 칸 분할">
+            분할
+          </button>
+          <button type="button" className="rt-tbtn" onMouseDown={(e) => e.preventDefault()} onClick={() => chain().setTextAlign(st.align === 'left' ? 'center' : st.align === 'center' ? 'right' : 'left').run()} title="칸 정렬 (왼쪽 → 가운데 → 오른쪽)">
+            정렬 {st.align === 'center' ? '가운데' : st.align === 'right' ? '오른쪽' : '왼쪽'}
+          </button>
+          <button type="button" className="rt-tbtn" onMouseDown={(e) => e.preventDefault()} onClick={() => toggle('cell')} ref={(el) => (btns.current.cell = el)} aria-expanded={pop?.kind === 'cell'} title="칸 배경색">
+            <span className="rt-cell-sw" style={{ background: st.cellBg || 'transparent' }} /> 칸 색
+          </button>
+          <button type="button" className="rt-tbtn" onMouseDown={(e) => e.preventDefault()} onClick={copyTable} title="표 전체 복사">
+            표 복사
+          </button>
+          <button type="button" className="rt-tbtn danger" onMouseDown={(e) => e.preventDefault()} onClick={() => chain().deleteTable().run()} title="표 삭제">
+            표 삭제
+          </button>
+        </div>
+      )}
+
       {pop && editor && st && (
         <Popover anchor={pop.el} onClose={() => setPop(null)} align="end" closeOnScroll={false} className="rt-pop">
           {pop.kind === 'color' && (
@@ -424,6 +533,18 @@ export function RichToolbar({ editor }: { editor: Editor | null }) {
               textSwatch
               onPick={(c, done) => {
                 setStyle({ color: c });
+                if (done) setPop(null);
+              }}
+            />
+          )}
+          {pop.kind === 'cell' && (
+            <ColorPicker
+              title="칸 배경색"
+              value={st.cellBg}
+              swatches={HIGHLIGHTS}
+              noneLabel="칸 배경 없음"
+              onPick={(c, done) => {
+                chain().setCellAttribute('backgroundColor', c).run();
                 if (done) setPop(null);
               }}
             />
@@ -489,7 +610,54 @@ export function RichToolbar({ editor }: { editor: Editor | null }) {
                   </Btn>
                 ))}
               </div>
+              <div className="rt-pop-label" style={{ marginTop: 10 }}>
+                문단 간격
+              </div>
+              <div className="rt-spacing">
+                <label>
+                  줄 간격
+                  <select aria-label="줄 간격" value={st.lh} onChange={(e) => setBlockAttr('lineHeight', e.target.value || null)}>
+                    <option value="">기본</option>
+                    {LINE_HEIGHTS.map((v) => (
+                      <option key={v} value={v}>
+                        {Math.round(Number(v) * 100)}%
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  문단 뒤
+                  <select aria-label="문단 간격" value={st.space} onChange={(e) => setBlockAttr('spacing', e.target.value === '' ? null : e.target.value)}>
+                    <option value="">기본</option>
+                    {SPACINGS.map((v) => (
+                      <option key={v} value={v}>
+                        {v === '0' ? '없음' : `${v}줄`}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+              <div className="rt-pop-label" style={{ marginTop: 10 }}>
+                넣기
+              </div>
+              <div className="rt-menu-wide rt-insert">
+                <button type="button" onClick={() => (chain().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(), setPop(null))}>
+                  표 넣기 (3×3)
+                </button>
+                <button type="button" onClick={() => (chain().setHorizontalRule().run(), setPop(null))}>
+                  구분선
+                </button>
+                <button type="button" onClick={() => (chain().toggleCodeBlock().run(), setPop(null))}>
+                  코드 블록
+                </button>
+                <button type="button" onClick={() => (setPop(null), addLink())}>
+                  링크
+                </button>
+              </div>
               <div className="rt-menu-wide">
+                <button type="button" onClick={() => (tidyResearch(), setPop(null))} title="내용은 그대로 두고 본문 줄 간격 160% · 문단 간격 · 제목 간격을 연구 노트 서식으로 통일합니다 (되돌리기 한 번)">
+                  연구 노트 서식으로 정리
+                </button>
                 <button type="button" onClick={() => (clearFormat(), setPop(null))}>
                   <span style={{ display: 'inline-flex', width: 18, verticalAlign: -4, marginRight: 6 }}>{I.clear}</span>선택 영역 서식 지우기
                 </button>

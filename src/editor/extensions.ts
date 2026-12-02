@@ -1,7 +1,8 @@
 import { Extension, Node, mergeAttributes } from '@tiptap/core';
 import { TextStyle } from '@tiptap/extension-text-style';
 import Underline from '@tiptap/extension-underline';
-import { normColor, normFont, normIndent, normSize } from './format';
+import { TableCell, TableHeader } from '@tiptap/extension-table';
+import { normColor, normFont, normIndent, normLh, normSize, normSpace } from './format';
 
 /**
  * 글자 서식(span): 글꼴 키 · 크기 · 색. 모두 허용 목록 값만 읽고 쓴다.
@@ -71,6 +72,22 @@ export const BlockAttrs = Extension.create({
           dir: { default: 'auto', parseHTML: () => 'auto', renderHTML: () => ({ dir: 'auto' }) },
         },
       },
+      {
+        // 줄 간격·문단 간격 — 고른 문단에만 붙는다 (예전 문서는 값이 없어 예전 표시 그대로)
+        types: ['paragraph', 'heading'],
+        attributes: {
+          lineHeight: {
+            default: null,
+            parseHTML: (el) => normLh(el.getAttribute('data-lh')),
+            renderHTML: (a) => (a.lineHeight ? { 'data-lh': a.lineHeight } : {}),
+          },
+          spacing: {
+            default: null,
+            parseHTML: (el) => normSpace(el.getAttribute('data-space')),
+            renderHTML: (a) => (a.spacing != null ? { 'data-space': a.spacing } : {}),
+          },
+        },
+      },
     ];
   },
   addKeyboardShortcuts() {
@@ -105,6 +122,17 @@ export function changeIndent(ed: import('@tiptap/core').Editor, delta: number): 
   // Tab 키가 다른 곳으로 초점을 옮기지 않도록, 들여쓸 것이 없어도 처리한 것으로 본다
   return true;
 }
+
+/** 표 칸 배경색 (허용 색만) · 표 칸 정렬은 칸 안 문단의 정렬을 쓴다 */
+const cellBg = {
+  backgroundColor: {
+    default: null,
+    parseHTML: (el: HTMLElement) => normColor(el.getAttribute('data-bg')) ?? normColor(el.style.backgroundColor),
+    renderHTML: (a: Record<string, string | null>) => (a.backgroundColor ? { 'data-bg': a.backgroundColor, style: `background-color: ${a.backgroundColor}` } : {}),
+  },
+};
+export const BnTableCell = TableCell.extend({ addAttributes() { return { ...this.parent?.(), ...cellBg }; } });
+export const BnTableHeader = TableHeader.extend({ addAttributes() { return { ...this.parent?.(), ...cellBg }; } });
 
 /**
  * 연구 참조 카드 — 설교 원고에 연구 발췌를 넣을 때 출처(원본 연구 id·본문·제목·발췌 시점)를 함께 남긴다.

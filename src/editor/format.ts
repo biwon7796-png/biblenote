@@ -57,6 +57,11 @@ export function normColor(v: string | null | undefined): string | null {
 }
 export const normSize = (v: string | null | undefined) => (v && SIZE_VALUES.has(v.trim()) ? v.trim() : null);
 export const normFont = (v: string | null | undefined) => (v && FONT_KEYS.has(v) ? v : null);
+/** 줄 간격 (배수) · 문단 간격(문단 뒤 여백, em) — 허용 목록 값만. 없으면 예전 표시 그대로 */
+export const LINE_HEIGHTS = ['1', '1.2', '1.4', '1.6', '1.8', '2', '2.4'] as const;
+export const SPACINGS = ['0', '0.3', '0.6', '1', '1.5'] as const;
+export const normLh = (v: string | null | undefined) => (v && (LINE_HEIGHTS as readonly string[]).includes(String(Number(v))) ? String(Number(v)) : null);
+export const normSpace = (v: string | null | undefined) => (v != null && v !== '' && (SPACINGS as readonly string[]).includes(String(Number(v))) ? String(Number(v)) : null);
 export const normIndent = (v: string | null | undefined) => {
   const n = Number(v);
   return Number.isInteger(n) && n >= 1 && n <= 8 ? n : 0;
@@ -66,7 +71,11 @@ const ALIGN = new Set(['left', 'center', 'right', 'justify']);
 // ── 정제 ─────────────────────────────────────────────────────────
 const BLOCKS = new Set(['P', 'H1', 'H2', 'H3', 'BLOCKQUOTE', 'UL', 'OL', 'LI']);
 const MARKS = new Set(['STRONG', 'EM', 'U', 'S', 'SUP', 'SUB', 'MARK', 'SPAN']);
-const ALIAS: Record<string, string> = { B: 'STRONG', I: 'EM', STRIKE: 'S', DEL: 'S', DIV: 'P', H4: 'H3', H5: 'H3', H6: 'H3' };
+/** 표 · 구분선 · 코드 · 링크 (연구 문서 구조) */
+const TABLE = new Set(['TABLE', 'THEAD', 'TBODY', 'TR', 'TH', 'TD']);
+const ALIAS: Record<string, string> = { B: 'STRONG', I: 'EM', STRIKE: 'S', DEL: 'S', DIV: 'P', H4: 'H3', H5: 'H3', H6: 'H3', TFOOT: 'TBODY' };
+const SAFE_HREF = /^(https?:\/\/|mailto:)/i;
+const int = (v: string | null, lo: number, hi: number) => { const n = Number(v); return Number.isInteger(n) && n >= lo && n <= hi ? n : null; };
 
 function cleanNode(src: Node, doc: Document): Node[] {
   if (src.nodeType === Node.TEXT_NODE) return [doc.createTextNode(src.nodeValue ?? '')];
@@ -77,6 +86,52 @@ function cleanNode(src: Node, doc: Document): Node[] {
   const kids = () => [...el.childNodes].flatMap((c) => cleanNode(c, doc));
   if (tag === 'BR') return [doc.createElement('br')];
   if (tag === 'ASIDE' && el.hasAttribute('data-ref-card')) return [refCard(el, doc)];
+  if (tag === 'HR') return [doc.createElement('hr')];
+  if (tag === 'PRE') {
+    // 코드 블록: 글자만 (줄바꿈 그대로)
+    const pre = doc.createElement('pre');
+    const code = doc.createElement('code');
+    code.textContent = el.textContent ?? '';
+    pre.appendChild(code);
+    return [pre];
+  }
+  if (tag === 'CODE') {
+    const code = doc.createElement('code');
+    code.textContent = el.textContent ?? '';
+    return [code];
+  }
+  if (tag === 'A') {
+    const href = (el.getAttribute('href') ?? '').trim();
+    if (!SAFE_HREF.test(href)) return kids();
+    const a = doc.createElement('a');
+    a.setAttribute('href', href);
+    a.setAttribute('target', '_blank');
+    a.setAttribute('rel', 'noopener noreferrer nofollow');
+    for (const k of kids()) a.appendChild(k);
+    return [a];
+  }
+  if (TABLE.has(tag)) {
+    const out = doc.createElement(tag.toLowerCase());
+    if (tag === 'TD' || tag === 'TH') {
+      const cs = int(el.getAttribute('colspan'), 2, 50);
+      const rs = int(el.getAttribute('rowspan'), 2, 500);
+      if (cs) out.setAttribute('colspan', String(cs));
+      if (rs) out.setAttribute('rowspan', String(rs));
+      const cw = el.getAttribute('colwidth');
+      if (cw && /^\d{1,4}(,\d{1,4}){0,49}$/.test(cw)) out.setAttribute('colwidth', cw);
+      const bg = normColor(el.getAttribute('data-bg')) ?? normColor(el.style.backgroundColor);
+      if (bg) {
+        out.setAttribute('data-bg', bg);
+        out.setAttribute('style', `background-color: ${bg}`);
+      }
+    }
+    for (const k of kids()) {
+      // 표 안에는 표 구조와 칸 내용만 (공백 글자 등은 칸 밖에 두지 않음)
+      if (tag !== 'TD' && tag !== 'TH' && k.nodeType === Node.TEXT_NODE && !k.textContent?.trim()) continue;
+      out.appendChild(k);
+    }
+    return [out];
+  }
   if (!BLOCKS.has(tag) && !MARKS.has(tag)) {
     // 허용하지 않는 요소: 스크립트·스타일 등은 내용째 버리고, 나머지는 글자만 남긴다
     if (/^(SCRIPT|STYLE|IFRAME|OBJECT|EMBED|TEMPLATE|NOSCRIPT|SVG|MATH|IMG|VIDEO|AUDIO|LINK|META|INPUT|TEXTAREA|SELECT|BUTTON|FORM)$/.test(tag)) return [];
@@ -94,6 +149,12 @@ function cleanNode(src: Node, doc: Document): Node[] {
       if (Number.isInteger(start) && start > 1 && start < 100000) out.setAttribute('start', String(start));
     }
     if (/^(P|H1|H2|H3|LI)$/.test(tag)) out.setAttribute('dir', 'auto');
+    if (/^(P|H1|H2|H3)$/.test(tag)) {
+      const lh = normLh(el.getAttribute('data-lh'));
+      const sp = normSpace(el.getAttribute('data-space'));
+      if (lh) out.setAttribute('data-lh', lh);
+      if (sp != null) out.setAttribute('data-space', sp);
+    }
   } else if (tag === 'MARK') {
     const c = normColor(el.getAttribute('data-color')) ?? normColor(el.style.backgroundColor);
     if (c) {
@@ -170,7 +231,28 @@ export function plainToDoc(text: string) {
 export function richForPrint(rich: string | undefined): string | null {
   if (!rich) return null;
   const clean = sanitizeRich(rich);
-  return clean.replace(/<[^>]*>/g, '').trim() ? clean : null;
+  if (!clean.replace(/<[^>]*>/g, '').trim()) return null;
+  return clean.includes('<table') ? printTables(clean) : clean;
+}
+
+/**
+ * 인쇄용 표: 첫 줄이 모두 머리글 칸이면 <thead> 로 옮겨 여러 쪽에 걸칠 때 머리글이 되풀이되게 하고,
+ * 열이 많은 표는 글자를 줄여 용지 너비 안에 들게 한다 (화면 편집 문서는 그대로).
+ */
+function printTables(html: string): string {
+  const doc = new DOMParser().parseFromString(`<body>${html}</body>`, 'text/html');
+  for (const t of doc.querySelectorAll('table')) {
+    const rows = [...t.querySelectorAll(':scope > tbody > tr, :scope > tr')];
+    const first = rows[0];
+    if (first && !t.querySelector(':scope > thead') && first.children.length && [...first.children].every((c) => c.tagName === 'TH')) {
+      const head = doc.createElement('thead');
+      head.appendChild(first);
+      t.insertBefore(head, t.firstChild);
+    }
+    const cols = Math.max(0, ...[...t.querySelectorAll('tr')].map((r) => [...r.children].reduce((n, c) => n + (Number(c.getAttribute('colspan')) || 1), 0)));
+    t.setAttribute('class', cols >= 10 ? 'pt-wide2' : cols >= 6 ? 'pt-wide1' : 'pt');
+  }
+  return doc.body.innerHTML;
 }
 
 interface PmNode {
