@@ -21,6 +21,7 @@ import { useSermons } from './sermon/useSermons';
 import { findDuplicate, pastSermons, relatedStudies, type Material, type MaterialSource, type Sermon } from './sermon/model';
 import type { WorkView } from './sermon/SermonUI';
 import type { SermonPrintOpts } from './sermon/Pulpit';
+import { sermonPageCss, type SermonPrintPrefs } from './sermon/print';
 import { now as nowIso, uid as newId } from './lib/util';
 import { useStudyNotes, type StudyPatch } from './data/useStudyNotes';
 import { colorOf as studyColor, formatRefs, isEmptyStudy, numText, versesIn, verseRuns } from './lib/refs';
@@ -920,12 +921,21 @@ export default function App() {
   // 설교 인쇄: 인쇄 영역에 설교 문서를 그린 뒤 브라우저 인쇄
   useEffect(() => {
     if (!sermonPrinting) return;
+    // 설교 인쇄 용지·여백·쪽 번호 (장 인쇄용 @page 보다 뒤에 두어 덮어쓴다 — 인쇄가 끝나면 걷는다)
+    const st = document.createElement('style');
+    st.id = 'sermon-page-style';
+    st.textContent = `${sermonPageCss(sermonPrinting)} @page { @top-right { content: none; } ${sermonPrinting.pageNum ? '' : '@bottom-center { content: none; }'} }`;
+    document.head.append(st);
     const done = () => setSermonPrinting(null);
     window.addEventListener('afterprint', done);
-    const t = window.setTimeout(() => window.print(), 300);
+    let live = true;
+    // 글꼴(히브리어·헬라어·고른 한글 글꼴)이 준비된 뒤 인쇄
+    const t = window.setTimeout(() => void document.fonts.ready.then(() => live && window.print()), 300);
     return () => {
+      live = false;
       window.clearTimeout(t);
       window.removeEventListener('afterprint', done);
+      st.remove();
     };
   }, [sermonPrinting]);
   const commitSermonPanels = (p: Partial<Settings['sermonPanels']>) => update({ sermonPanels: { ...s.sermonPanels, ...p } }, true);
@@ -1414,7 +1424,15 @@ export default function App() {
           <SermonPrintDialog
             sermon={activeSermon}
             refLabel={refsLabel}
-            onPrint={(o) => (flushSaves(), setSermonPrintOpen(false), setSermonPrinting(o))}
+            initial={s.sermonPrint as Partial<SermonPrintPrefs> | undefined}
+            onPrint={(o) => {
+              flushSaves();
+              setSermonPrintOpen(false);
+              // 마지막 인쇄 설정 기억 (출력 범위 선택은 매번 새로)
+              const { part: _p, materials: _m, refs: _r, ...prefs } = o;
+              update({ sermonPrint: prefs as unknown as Record<string, unknown> }, true);
+              setSermonPrinting(o);
+            }}
             onExport={exportAt}
             onClose={() => setSermonPrintOpen(false)}
           />

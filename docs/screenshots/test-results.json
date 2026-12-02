@@ -57,7 +57,7 @@
   {
     "name": "마지막 장·스크롤 위치 복원",
     "ok": true,
-    "detail": "scrollY 1745 → 1745"
+    "detail": "scrollY 1779 → 1779"
   },
   {
     "name": "개역한글 66권 1,189장 목차·출처 표시",
@@ -107,7 +107,7 @@
   {
     "name": "무해성 — 외부 요청 없음, 자체 저장소만 사용",
     "ok": true,
-    "detail": "IndexedDB: bible-study-notes · localStorage 0개 · 외부 요청 0건"
+    "detail": "IndexedDB: bible-study-notes · localStorage 1개 · 외부 요청 0건"
   },
   {
     "name": "콘솔 오류 없음",
