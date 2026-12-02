@@ -30,6 +30,9 @@ import { useLibrary } from './library/useLibrary';
 import { applyRange, rangeOpFor, toggleOne, type RangeOp } from './lib/verseSelect';
 import { citation, rangeHitsChapter, rangeVersesIn, typeOf, type Excerpt, type Resource, type ScriptureRange } from './library/model';
 import type { ExcerptTarget } from './library/LibraryParts';
+import type { ExploreCtx } from './explore/ExplorePanel';
+import type { VerseHit } from './explore/search';
+import type { VerseRef } from './types';
 import { getSection } from './library/store';
 // 연구 모드 전용 화면은 연구 모드에 들어갈 때 불러온다 (첫 화면 용량 유지)
 const ResearchList = lazy(() => import('./components/research/ResearchList').then((m) => ({ default: m.ResearchList })));
@@ -47,6 +50,9 @@ const libParts = () => import('./library/LibraryParts');
 const LibraryPanel = lazy(() => import('./library/LibraryPanel').then((m) => ({ default: m.LibraryPanel })));
 const ResearchLibraryTab = lazy(() => libParts().then((m) => ({ default: m.ResearchLibraryTab })));
 const LibraryAnnotCard = lazy(() => libParts().then((m) => ({ default: m.LibraryAnnotCard })));
+const exploreMod = () => import('./explore/ExplorePanel');
+const SearchPanel = lazy(() => exploreMod().then((m) => ({ default: m.SearchPanel })));
+const ExploreMenu = lazy(() => exploreMod().then((m) => ({ default: m.ExploreMenu })));
 const ResearchEditor = lazy(() => import('./components/research/ResearchEditor').then((m) => ({ default: m.ResearchEditor })));
 import { AnnotationCard, CurveOverlay, RangeToggle, Resizer, SelectionBar } from './components/research/Links';
 
@@ -76,13 +82,17 @@ export default function App() {
   const [libFocus, setLibFocus] = useState<string | null>(null);
   const [libSheet, setLibSheet] = useState(false);
   const [editorRev, setEditorRev] = useState(0);
-  const openLibrary = (id?: string) => (setLibFocus(id ?? null), setLibOpen(true), setLibSheet(false));
+  const openLibrary = (id?: string, query?: string) => (setLibFocus(id ?? null), setLibQuery(query), setLibOpen(true), setLibSheet(false));
   const wide = useMedia('(min-width: 1000px)');
   const [studyOverlay, setStudyOverlay] = useState(false);
   const [focusNoteId, setFocusNoteId] = useState<string | null>(null);
   const [focusStudyId, setFocusStudyId] = useState<string | null>(null);
   const [markPop, setMarkPop] = useState<{ underline: Underline | null; highlight: Underline | null; rect: DOMRect } | null>(null);
   const [verseMenu, setVerseMenu] = useState<{ verse: number; el: HTMLElement } | null>(null);
+  /** 성구 검색 창 (처음 검색어) · 성경 탐구 메뉴 (선택한 절·낱말) */
+  const [searchQ, setSearchQ] = useState<string | null>(null);
+  const [explore, setExplore] = useState<ExploreCtx | null>(null);
+  const [libQuery, setLibQuery] = useState<string | undefined>(undefined);
   const [printOpen, setPrintOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [printOpts, setPrintOpts] = useState<PrintOptions>({ paper: 'A4', from: 1, to: 999, includeNotes: true, includeStudy: true });
@@ -758,6 +768,62 @@ export default function App() {
     studies: (study.all ?? []).filter((n) => n.sources?.some((x) => x.resourceId === id)).length,
     sermons: (sermons.all ?? []).filter((x) => x.materials.some((m) => m.source?.kind === 'library' && m.source.resourceId === id)).length,
   });
+  // ── 성경 탐구: 성구 검색 · 탐구 메뉴 (사용자가 누를 때만 동작, 외부로 자동 전송 없음) ──
+  const closeExplore = () => (setSearchQ(null), setExplore(null));
+  const goVerse = (r: VerseRef) => (closeExplore(), goRefs([r]));
+  const verseTextOf = (r: VerseRef) => (text && ref && r.book === ref.book && r.chapter === ref.chapter ? text.verses.find((v) => v.v === r.verse)?.t : undefined);
+  /** 여러 절로 새 연구 노트 (첫 절의 장에 둔다). extra: 미리 채울 본문·태그 */
+  const studyFromRefs = (refs: VerseRef[], extra?: { html: string; plain: string; title: string; tags: string[] }) => {
+    if (!ref || !refs.length) return;
+    closeExplore();
+    const first = refs[0];
+    const home = { translationId: ref.translationId, book: first.book, chapter: first.chapter };
+    const n = study.add(home, { refs, title: extra?.title, chapterNotes: (study.all ?? []).filter((x) => x.chapterKey === chapterKey(home)) });
+    if (extra) study.update(n.id, { rich: extra.html, body: extra.plain, tags: extra.tags }, { immediate: true });
+    setSelected(new Set());
+    anchor.current = null;
+    if (chapterKey(home) !== key) go(home);
+    activate(n.id, { scroll: true, title: !extra });
+    toast(extra ? '연구 노트에 기록했습니다' : `새 연구 노트 — ${formatRefs(refs, index)}`);
+  };
+  const versesMaterial = (items: { book: string; chapter: number; verse: number; text?: string }[]) => {
+    if (!items.length) return;
+    const refs = items.map((h) => ({ book: h.book, chapter: h.chapter, verse: h.verse }));
+    addMaterial({ type: 'verse', title: formatRefs(refs, index), excerpt: items.map((h) => `${h.chapter}:${h.verse} ${h.text ?? ''}`.trim()).join('\n'), note: '', source: { kind: 'verse', refs } });
+  };
+  /** 개인 주제 성구사전 — 서재의 ‘주제 성구’ 자료 하나에 성구를 모은다 (내가 만든 자료, 외부 데이터 아님) */
+  const addTopic = async (topic: string, refs: VerseRef[]) => {
+    const title = `주제 성구 · ${topic}`;
+    const ranges: ScriptureRange[] = refs.map((r) => ({ book: r.book, c1: r.chapter, v1: r.verse, c2: r.chapter, v2: r.verse }));
+    const same = (a: ScriptureRange, b: ScriptureRange) => a.book === b.book && a.c1 === b.c1 && a.v1 === b.v1;
+    const old = (lib.all ?? []).find((r) => r.type === 'topic-verses' && r.title === title);
+    if (old) {
+      const add = ranges.filter((x) => !old.refs.some((y) => same(x, y)));
+      if (!add.length) return toast('이미 이 주제에 있는 성구입니다');
+      await lib.update(old.id, { refs: [...old.refs, ...add], topics: [...new Set([...old.topics, topic])] });
+      return toast(`‘${topic}’ 주제에 성구 ${add.length}개를 더했습니다`);
+    }
+    const t = nowIso();
+    const resource: Resource = {
+      id: newId(), title, type: 'topic-verses', source: { kind: 'manual' }, refs: ranges, crossRefs: [], mentions: [], topics: [topic], tags: ['주제 성구'], langs: ['ko'], lemmas: [],
+      sections: [{ title: topic, kind: 'text' }], chars: 0, hash: '', rights: 'private', importedAt: t, updatedAt: t,
+    };
+    await lib.save({ resource, sections: [{ title: topic, kind: 'text', text: `${topic} — 개인 주제 성구 모음` }], warnings: [] }, { storeFile: false });
+    toast(`새 주제 ‘${topic}’ 에 성구 ${ranges.length}개를 담았습니다 (연구 서재 · 주제 성구)`);
+  };
+  // Ctrl/⌘ + K: 성구 검색
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setExplore(null);
+        setSearchQ((q) => q ?? '');
+      }
+    };
+    document.addEventListener('keydown', k);
+    return () => document.removeEventListener('keydown', k);
+  }, []);
+  const exploreSelected = () => ref && selected.size > 0 && setExplore({ refs: selRefs([...selected].sort((a, b) => a - b)) });
   const selRanges: ScriptureRange[] = ref ? verseRuns([...selected].sort((a, b) => a - b)).map(([a, b]) => ({ book: ref.book, c1: ref.chapter, v1: a, ...(b !== a ? { v2: b } : {}) })) : [];
   const exCtx = { hasSermon: !!activeSermon, hasActiveStudy: mode === 'study' && !!activeNote, onExcerpt: (t: ExcerptTarget, ex: Excerpt) => void onExcerpt(t, ex) };
   // 설교 주본문의 장들에 연결된 서재 자료
@@ -953,6 +1019,7 @@ export default function App() {
         pure={pure}
         onLibrary={() => (libOpen ? setLibOpen(false) : openLibrary())}
         libraryOpen={libOpen}
+        onSearch={(q) => (setExplore(null), setSearchQ(q))}
       />
       <div
         className={`layout ${mode === 'read' && !pure && wide && studyVisible ? 'with-panel' : ''} ${research && wide ? 'research' : ''} ${sermonMode && wide ? `research sermon sm-${sermonView}` : ''} ${pure ? 'pure' : ''}`}
@@ -1234,6 +1301,9 @@ export default function App() {
               + 이 본문으로 새 설교
             </button>
           )}
+          <button type="button" className="btn" onClick={exploreSelected} title="성경 탐구 — 성구 검색·원어·구글·AI 질문·예술·역사">
+            탐구
+          </button>
           <RangeToggle on={rangeMode} toggle={() => setRangeMode(!rangeMode)} />
           <button type="button" className="btn" onClick={() => (setSelected(new Set()), (anchor.current = null))}>
             선택 해제
@@ -1280,9 +1350,45 @@ export default function App() {
           />
         </Suspense>
       )}
+      {searchQ !== null && index && ref && (
+        <Suspense fallback={null}>
+          <SearchPanel
+            index={index}
+            translationId={ref.translationId}
+            initial={searchQ}
+            hasSermon={!!activeSermon}
+            onClose={() => setSearchQ(null)}
+            onGo={goVerse}
+            onToStudy={(refs) => studyFromRefs(refs)}
+            onToSermon={(hits: VerseHit[]) => versesMaterial(hits)}
+            toast={toast}
+          />
+        </Suspense>
+      )}
+      {explore && index && ref && (
+        <Suspense fallback={null}>
+          <ExploreMenu
+            ctx={explore}
+            index={index}
+            translationId={ref.translationId}
+            verseText={verseTextOf}
+            library={lib.all ?? []}
+            hasSermon={!!activeSermon}
+            onClose={() => setExplore(null)}
+            onSearch={(q) => (setExplore(null), setSearchQ(q))}
+            onOpenLibrary={(q) => (setExplore(null), openLibrary(undefined, q))}
+            onOpenResource={(id) => (setExplore(null), openLibrary(id))}
+            onGo={goVerse}
+            onRecord={studyFromRefs}
+            onSermon={(refs) => versesMaterial(refs.map((r) => ({ ...r, text: verseTextOf(r) })))}
+            onAddTopic={(t, refs) => void addTopic(t, refs)}
+            toast={toast}
+          />
+        </Suspense>
+      )}
       {libOpen && (
         <Suspense fallback={<div className="lib" aria-busy="true" />}>
-          <LibraryPanel {...exCtx} lib={lib} books={index?.books ?? []} selection={selRanges} focusId={libFocus} usage={libUsage} onClose={() => setLibOpen(false)} toast={toast} />
+          <LibraryPanel {...exCtx} lib={lib} books={index?.books ?? []} selection={selRanges} focusId={libFocus} initialQuery={libQuery} usage={libUsage} onClose={() => setLibOpen(false)} toast={toast} />
         </Suspense>
       )}
       {research && !wide && libSheet && ref && (
@@ -1304,6 +1410,7 @@ export default function App() {
           onCreate={() => createStudy([...selected])}
           onDone={finishRangeEdit}
           range={{ on: rangeMode, toggle: () => setRangeMode(!rangeMode) }}
+          onExplore={exploreSelected}
           onClear={() => {
             setSelected(new Set());
             anchor.current = null;
@@ -1355,6 +1462,12 @@ export default function App() {
         onUnderlineAndNote={onUnderlineAndNote}
         onNote={onNoteOnly}
         onDelete={onDelete}
+        onExplore={(spans) => {
+          if (!ref || !spans.length) return;
+          const vs = [...new Set(spans.map((x) => x.verse))].sort((a, b) => a - b);
+          setSearchQ(null);
+          setExplore({ refs: selRefs(vs), words: spans.map((x) => x.quote).join(' ').replace(/\s+/g, ' ').trim() });
+        }}
       />
       )}
 
@@ -1463,6 +1576,9 @@ export default function App() {
             }}
           >
             여러 절 선택
+          </button>
+          <button type="button" className="link-btn" onClick={() => { const v = verseMenu.verse; setVerseMenu(null); setSearchQ(null); setExplore({ refs: selRefs([v]) }); }}>
+            탐구
           </button>
           {notes.data && (() => {
             const v = verseMenu.verse;
