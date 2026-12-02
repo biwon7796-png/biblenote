@@ -17,7 +17,8 @@
     "test:sermon": "node tests/sermon.cjs",
     "test:library": "node tests/library.cjs",
     "test:selection": "node tests/selection.cjs",
-    "import-bible": "node scripts/import-bible.mjs"
+    "import-bible": "node scripts/import-bible.mjs",
+    "test:sw-update": "node tests/sw-update.cjs"
   },
   "dependencies": {
     "@fontsource-variable/noto-sans-kr": "5.3.1",
