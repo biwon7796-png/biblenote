@@ -25,7 +25,8 @@
     "test:editor-format": "node tests/editor-format.cjs",
     "test:tts": "node tests/tts.cjs",
     "test:research-paste": "node tests/research-paste.cjs",
-    "test:orig-fonts": "node tests/orig-fonts.cjs"
+    "test:orig-fonts": "node tests/orig-fonts.cjs",
+    "test:images": "node tests/images.cjs"
   },
   "dependencies": {
     "@fontsource-variable/noto-sans-kr": "5.3.1",
@@ -62,6 +63,7 @@
     "idb": "^8.0.4",
     "mammoth": "^1.13.0",
     "marked": "15.0.12",
+    "mermaid": "12.3.0",
     "pdfjs-dist": "^4.10.38",
     "pretendard": "1.3.9",
     "react": "^18.3.1",

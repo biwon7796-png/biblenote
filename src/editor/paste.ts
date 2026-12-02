@@ -16,7 +16,7 @@ import { normColor } from './format';
 export type PasteMode = 'keep' | 'match' | 'text' | 'research';
 export type PasteSource = 'html' | 'markdown';
 
-const STRUCT = /<(table|h[1-6]|ul|ol|blockquote|pre|hr)\b/i;
+const STRUCT = /<(table|h[1-6]|ul|ol|blockquote|pre|hr|figure)\b/i;
 /** 글자가 Markdown 인지 (제목·표 구분줄·코드 울타리·목록+강조 등 신호 개수로) */
 export function looksMarkdown(text: string): boolean {
   if (!text) return false;
@@ -181,15 +181,19 @@ export function cleanPastedHtml(html: string, mode: PasteMode): string {
   const comments: Node[] = [];
   while (walker.nextNode()) comments.push(walker.currentNode);
   comments.forEach((c) => c.parentNode?.removeChild(c));
+  // 그림(<figure data-bn-image>)은 media.ts 가 만든 것 — 저장할 때 data-* 로 다시 만들므로 여기서는 건드리지 않는다
+  const inFig = (el: Element) => !!el.closest('figure[data-bn-image]');
   body.querySelectorAll('*').forEach((el) => {
-    if (DROP.test(el.tagName) || /:/.test(el.tagName)) {
+    if (inFig(el)) return;
+    // SVG · MathML 요소는 tagName 이 소문자(svg · style)라 대문자로 견준다
+    if (DROP.test(el.tagName.toUpperCase()) || /:/.test(el.tagName)) {
       // <o:p> 같은 Office 전용 태그는 글자만, 스크립트·그림 등은 통째로
       if (/:/.test(el.tagName)) el.replaceWith(...el.childNodes);
       else el.remove();
     }
   });
   // 안쪽부터 바꿔야 바깥 요소를 바꿀 때 안쪽 결과가 그대로 남는다
-  const els = [...body.querySelectorAll<HTMLElement>('*')].reverse();
+  const els = [...body.querySelectorAll<HTMLElement>('*')].reverse().filter((el) => !inFig(el));
   for (const el of els) normalizeEl(el, mode);
   // 머리글 칸이 없는 표에서 첫 줄이 모두 굵은 글자면 머리글 줄로 (Gemini·웹 표)
   body.querySelectorAll('table').forEach((t) => {

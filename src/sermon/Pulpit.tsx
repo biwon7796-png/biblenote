@@ -507,7 +507,7 @@ export function SermonPrintDialog(p: {
 }
 
 /** 내보내기: 일반 텍스트 / 서식 있는 HTML (정제된 원고) */
-export function exportSermon(s: Sermon, refLabel: (r: VerseRef[]) => string, kind: 'txt' | 'html') {
+export async function exportSermon(s: Sermon, refLabel: (r: VerseRef[]) => string, kind: 'txt' | 'html') {
   const head = [s.title || '제목 없는 설교', [refLabel(s.mainRefs), s.date, s.service].filter(Boolean).join(' · ')];
   const outline = s.outline.map((b, i) => `${i + 1}. ${[b.label, b.title].filter(Boolean).join('. ')}${b.body ? `\n   ${b.body.replace(/\n/g, '\n   ')}` : ''}`);
   let blob: Blob;
@@ -516,8 +516,8 @@ export function exportSermon(s: Sermon, refLabel: (r: VerseRef[]) => string, kin
     blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
   } else {
     const esc = (t: string) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
-    const body = richForPrint(s.manuscript.rich) ?? plainToHtml(s.manuscript.body);
-    const html = `<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>${esc(head[0])}</title><style>body{font-family:'Noto Serif KR',serif;max-width:720px;margin:40px auto;line-height:1.85;color:#2a2520;padding:0 20px}aside[data-ref-card]{display:block;border-left:3px solid #8DB0DC;padding:6px 12px;margin:12px 0;color:#4d453c;font-size:.92em;background:#f6f0e3}</style></head><body><h1>${esc(head[0])}</h1><p>${esc(head[1])}</p>${s.message ? `<p><b>핵심 메시지</b> ${esc(s.message)}</p>` : ''}${body}</body></html>`;
+    const body = await inlineImages(richForPrint(s.manuscript.rich) ?? plainToHtml(s.manuscript.body));
+    const html = `<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>${esc(head[0])}</title><style>body{font-family:'Noto Serif KR',serif;max-width:720px;margin:40px auto;line-height:1.85;color:#2a2520;padding:0 20px}figure{margin:1em auto;max-width:100%;break-inside:avoid}figure img{display:block;max-width:100%;height:auto;margin:0 auto}figcaption{font-size:.86em;color:#7a7268;text-align:center;margin-top:.35em}aside[data-ref-card]{display:block;border-left:3px solid #8DB0DC;padding:6px 12px;margin:12px 0;color:#4d453c;font-size:.92em;background:#f6f0e3}</style></head><body><h1>${esc(head[0])}</h1><p>${esc(head[1])}</p>${s.message ? `<p><b>핵심 메시지</b> ${esc(s.message)}</p>` : ''}${body}</body></html>`;
     blob = new Blob([html], { type: 'text/html;charset=utf-8' });
   }
   const a = document.createElement('a');
@@ -526,4 +526,17 @@ export function exportSermon(s: Sermon, refLabel: (r: VerseRef[]) => string, kin
   document.body.append(a);
   a.click();
   setTimeout(() => (a.remove(), URL.revokeObjectURL(a.href)), 1500);
+}
+
+/** 내보낸 HTML 파일은 이 앱 밖에서 열리므로, 그림을 파일 안에 data: 로 넣는다 (없는 그림은 대체 텍스트만) */
+async function inlineImages(html: string): Promise<string> {
+  if (!html.includes('data-img')) return html;
+  const { imageDataUrl } = await import('../editor/images');
+  const doc = new DOMParser().parseFromString(`<body>${html}</body>`, 'text/html');
+  for (const img of [...doc.querySelectorAll('img[data-img]')]) {
+    const u = await imageDataUrl(img.getAttribute('data-img') ?? '');
+    if (u) img.setAttribute('src', u);
+    else img.replaceWith(doc.createTextNode(`[그림 없음${img.getAttribute('alt') ? `: ${img.getAttribute('alt')}` : ''}]`));
+  }
+  return doc.body.innerHTML;
 }
