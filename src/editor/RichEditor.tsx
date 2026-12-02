@@ -640,7 +640,7 @@ export function RichToolbar({ editor }: { editor: Editor | null }) {
               <div className="rt-pop-label" style={{ marginTop: 10 }}>
                 넣기
               </div>
-              <div className="rt-menu-wide rt-insert">
+              <div className="rt-insert">
                 <button type="button" onClick={() => (chain().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(), setPop(null))}>
                   표 넣기 (3×3)
                 </button>
@@ -655,11 +655,11 @@ export function RichToolbar({ editor }: { editor: Editor | null }) {
                 </button>
               </div>
               <div className="rt-menu-wide">
-                <button type="button" onClick={() => (tidyResearch(), setPop(null))} title="내용은 그대로 두고 본문 줄 간격 160% · 문단 간격 · 제목 간격을 연구 노트 서식으로 통일합니다 (되돌리기 한 번)">
-                  연구 노트 서식으로 정리
-                </button>
                 <button type="button" onClick={() => (clearFormat(), setPop(null))}>
                   <span style={{ display: 'inline-flex', width: 18, verticalAlign: -4, marginRight: 6 }}>{I.clear}</span>선택 영역 서식 지우기
+                </button>
+                <button type="button" onClick={() => (tidyResearch(), setPop(null))} title="내용은 그대로 두고 본문 줄 간격 160% · 문단 간격 · 제목 간격을 연구 노트 서식으로 통일합니다 (되돌리기 한 번)">
+                  연구 노트 서식으로 정리
                 </button>
               </div>
             </div>
