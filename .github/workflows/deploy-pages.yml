@@ -35,6 +35,11 @@ jobs:
       - run: npm run build
         env:
           BASE_PATH: ${{ steps.pages.outputs.base_path }}/
+          # 개인 클라우드 동기화 (Supabase · 초기 제한 운영 — 기기에서 ?sync=preview 로 켠 경우에만 메뉴가 보임)
+          # 공개용 값만: 프로젝트 URL · publishable 키 (브라우저에 그대로 실리는 키, RLS 로만 보호).
+          # 관리자 비밀키(service_role / secret)는 절대 넣지 않는다. 저장소 Variables 에 같은 이름이 있으면 그것을 쓴다.
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL || 'https://gvtbueflnxkeoqspkmul.supabase.co' }}
+          VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY || 'sb_publishable_Pnj15j2Vw4B4L8G-_y-u2A_nzRSl90I' }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
