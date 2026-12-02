@@ -5,7 +5,6 @@ import Paragraph from '@tiptap/extension-paragraph';
 import Text from '@tiptap/extension-text';
 import Bold from '@tiptap/extension-bold';
 import Italic from '@tiptap/extension-italic';
-import Underline from '@tiptap/extension-underline';
 import Strike from '@tiptap/extension-strike';
 import Heading from '@tiptap/extension-heading';
 import Blockquote from '@tiptap/extension-blockquote';
@@ -16,10 +15,12 @@ import Highlight from '@tiptap/extension-highlight';
 import TextAlign from '@tiptap/extension-text-align';
 import Subscript from '@tiptap/extension-subscript';
 import Superscript from '@tiptap/extension-superscript';
-import { BlockAttrs, BnTextStyle, RefCard, changeIndent } from './extensions';
+import { BlockAttrs, BnTextStyle, BnUnderline, RefCard, changeIndent } from './extensions';
 import { DEFAULT_SIZE, FONTS, HIGHLIGHTS, SIZES, TEXT_COLORS, docToPlain, normColor, plainToDoc, sanitizeRich } from './format';
 import { Popover } from '../components/Popover';
 import { loadFonts, loadFontsIn } from './fonts';
+import { cleanPastedHtml, textToHtml, type PasteMode } from './paste';
+import { applyFormat, captureFormat, type Painted } from './painter';
 
 export interface RichEditorHandle {
   focus: () => void;
@@ -38,6 +39,10 @@ export const RichEditor = forwardRef<RichEditorHandle, EditorProps>(function Ric
   const cb = useRef(p);
   cb.current = p;
   loadFontsIn(p.rich);
+  // 마지막 붙여넣기 — 방식(원본 서식 · 서식 맞추기 · 텍스트만)을 바로 바꿀 수 있게 범위와 원본을 기억한다
+  const [pasted, setPasted] = useState<{ from: number; to: number; html: string; text: string; mode: PasteMode; doc: unknown; x: number; y: number } | null>(null);
+  const pasting = useRef(false);
+  const wrapRef = useRef<HTMLDivElement>(null);
   const editor = useEditor({
     extensions: [
       // 필요한 것만 골라 쓴다 (StarterKit 은 링크·코드 블록 등 쓰지 않는 기능까지 묶어 온다)
@@ -47,7 +52,7 @@ export const RichEditor = forwardRef<RichEditorHandle, EditorProps>(function Ric
       HardBreak,
       Bold,
       Italic,
-      Underline,
+      BnUnderline,
       Strike,
       Heading.configure({ levels: [1, 2, 3] }),
       Blockquote,
@@ -69,6 +74,21 @@ export const RichEditor = forwardRef<RichEditorHandle, EditorProps>(function Ric
     // 저장된 HTML 의 공백(두 칸 띄움·탭·공백만 있는 줄)을 접지 않고 그대로 읽는다
     parseOptions: { preserveWhitespace: 'full' },
     editorProps: {
+      handlePaste: (view, event) => {
+        const html = event.clipboardData?.getData('text/html') ?? '';
+        const text = event.clipboardData?.getData('text/plain') ?? '';
+        // Shift 를 누른 붙여넣기(텍스트만)·글자만 있는 클립보드·편집기 안 복사는 기본 동작 그대로
+        if (pasting.current || !html || (view as unknown as { input?: { shiftKey?: boolean } }).input?.shiftKey || /data-pm-slice/.test(html)) return false;
+        const from = view.state.selection.from;
+        pasting.current = true;
+        try {
+          view.pasteHTML(cleanPastedHtml(html, 'keep'), event);
+        } finally {
+          pasting.current = false;
+        }
+        rememberPaste(view, from, html, text, 'keep');
+        return true;
+      },
       attributes: {
         class: 'study-body rt',
         role: 'textbox',
@@ -80,19 +100,61 @@ export const RichEditor = forwardRef<RichEditorHandle, EditorProps>(function Ric
     },
     shouldRerenderOnTransaction: false,
     onUpdate: ({ editor: ed }) => cb.current.onChange({ rich: sanitizeRich(ed.getHTML()), body: docToPlain(ed.state.doc) }),
-    onFocus: ({ editor: ed }) => cb.current.onActivate(ed),
+    onFocus: ({ editor: ed }) => {
+      cb.current.onActivate(ed);
+      // 도구 모음의 상태 구독은 다음 변경 때 새로 읽으므로, 문서를 바꾸지 않는 빈 변경 하나로 곧바로 켜지게 한다 (되돌리기·저장 없음)
+      window.setTimeout(() => !ed.isDestroyed && ed.view.dispatch(ed.state.tr.setMeta('addToHistory', false).setMeta('bnActivate', true)), 0);
+    },
   });
   useEffect(() => () => editor && cb.current.onRelease(editor), [editor]);
+  /** 붙여넣은 범위와 붙여넣기 방식 단추 위치를 기억한다 */
+  function rememberPaste(view: Editor['view'], from: number, html: string, text: string, mode: PasteMode) {
+    const to = view.state.selection.to;
+    const at = view.coordsAtPos(to);
+    const box = wrapRef.current?.getBoundingClientRect();
+    setPasted({ from, to, html, text, mode, doc: view.state.doc, x: box ? Math.max(0, Math.min(at.left - box.left, box.width - 260)) : 0, y: box ? at.bottom - box.top + 6 : 0 });
+  }
+  // 붙여넣은 뒤 다른 편집이 생기면 방식 단추를 걷는다
+  useEffect(() => {
+    if (!editor || !pasted) return;
+    const off = () => editor.state.doc !== pasted.doc && setPasted(null);
+    editor.on('update', off);
+    return () => void editor.off('update', off);
+  }, [editor, pasted]);
+  const repaste = (mode: PasteMode) => {
+    if (!editor || !pasted) return;
+    const html = mode === 'text' ? textToHtml(pasted.text) : cleanPastedHtml(pasted.html, mode);
+    editor.chain().focus().insertContentAt({ from: pasted.from, to: pasted.to }, html).run();
+    rememberPaste(editor.view, pasted.from, pasted.html, pasted.text, mode);
+  };
   useImperativeHandle(ref, () => ({ focus: () => editor?.commands.focus('end') }), [editor]);
   const empty = useEditorState({ editor, selector: ({ editor: ed }) => !!ed?.isEmpty });
   return (
-    <div className="rt-wrap" style={{ position: 'relative' }}>
+    <div className="rt-wrap" ref={wrapRef} style={{ position: 'relative' }}>
       {empty && (
         <div className="rt rt-placeholder" aria-hidden="true">
           {p.placeholder}
         </div>
       )}
       <EditorContent editor={editor} />
+      {pasted && (
+        <div className="rt-paste" role="group" aria-label="붙여넣기 방식" style={{ left: pasted.x, top: pasted.y }} onMouseDown={(e) => e.preventDefault()}>
+          {(
+            [
+              ['keep', '원본 서식', '복사한 문서의 굵게·색·형광펜·정렬 등을 지원하는 범위에서 유지'],
+              ['match', '서식 맞추기', '글꼴·크기·색·형광펜은 이 문서에 맞추고 굵게·기울임·목록만 유지'],
+              ['text', '텍스트만', '서식 없이 글자만'],
+            ] as const
+          ).map(([m, l, t]) => (
+            <button key={m} type="button" className={pasted.mode === m ? 'on' : ''} aria-pressed={pasted.mode === m} title={t} onClick={() => repaste(m)}>
+              {l}
+            </button>
+          ))}
+          <button type="button" className="rt-paste-x" aria-label="붙여넣기 방식 닫기" onClick={() => setPasted(null)}>
+            ✕
+          </button>
+        </div>
+      )}
     </div>
   );
 });
@@ -112,14 +174,34 @@ const I = {
   indent: <svg {...ico}><path d="M11 6h9M11 10h9M11 14h9M4 18h16" /><path d="M4 8l3 2.5L4 13" /></svg>,
   outdent: <svg {...ico}><path d="M11 6h9M11 10h9M11 14h9M4 18h16" /><path d="M7 8l-3 2.5L7 13" /></svg>,
   clear: <svg {...ico}><path d="M6 5h12M12 5l-3 14" /><path d="M15 14l5 5M20 14l-5 5" /></svg>,
+  brush: <svg {...ico}><path d="M14.5 4.5l5 5-6.2 6.2-5-5z" /><path d="M8.3 10.7l-1.8 1.8c-.8.8-.8 2 0 2.8l.2.2c.8.8.8 2 0 2.8L5 20" /><path d="M16.8 2.2l5 5" /></svg>,
+  caret: <svg viewBox="0 0 10 10" fill="currentColor" aria-hidden="true"><path d="M2 3.5h6L5 7z" /></svg>,
 };
 
-function Btn(props: { label: string; on?: boolean; disabled?: boolean; onClick: () => void; children: ReactNode; shortcut?: string; menu?: boolean; expanded?: boolean; btnRef?: (el: HTMLButtonElement | null) => void }) {
+/** 최근 쓴 밑줄 색 (이 기기에서만 기억, 최대 6개) */
+const RECENT_KEY = 'biblenote:underline-colors';
+function recentUnderline(): string[] {
+  try {
+    const v = JSON.parse(localStorage.getItem(RECENT_KEY) ?? '[]');
+    return Array.isArray(v) ? v.map((x) => normColor(String(x))).filter((x): x is string => !!x).slice(0, 6) : [];
+  } catch {
+    return [];
+  }
+}
+function rememberUnderline(c: string) {
+  try {
+    localStorage.setItem(RECENT_KEY, JSON.stringify([c, ...recentUnderline().filter((x) => x !== c)].slice(0, 6)));
+  } catch {
+    /* 저장소 없음 — 기억만 못 함 */
+  }
+}
+
+function Btn(props: { label: string; on?: boolean; disabled?: boolean; onClick: (e: React.MouseEvent) => void; children: ReactNode; shortcut?: string; menu?: boolean; expanded?: boolean; btnRef?: (el: HTMLButtonElement | null) => void; narrow?: boolean; paint?: boolean }) {
   return (
     <button
       ref={props.btnRef}
       type="button"
-      className="rt-btn"
+      className={`rt-btn${props.narrow ? ' narrow' : ''}${props.paint ? ' paint' : ''}`}
       aria-label={props.label}
       title={props.shortcut ? `${props.label} (${props.shortcut})` : props.label}
       aria-pressed={props.menu ? undefined : props.on ?? undefined}
@@ -150,6 +232,7 @@ function readState(ed: Editor | null) {
     bold: ed.isActive('bold'),
     italic: ed.isActive('italic'),
     underline: ed.isActive('underline'),
+    ucolor: normColor(ed.getAttributes('underline').color as string) ?? '',
     strike: ed.isActive('strike'),
     sup: ed.isActive('superscript'),
     sub: ed.isActive('subscript'),
@@ -164,11 +247,54 @@ function readState(ed: Editor | null) {
 /** 연구 노트 패널 위쪽의 공용 도구 모음. 마지막으로 초점을 받은 노트에 적용된다. */
 export function RichToolbar({ editor }: { editor: Editor | null }) {
   const st = useEditorState({ editor, selector: ({ editor: ed }) => readState(ed) });
-  const [pop, setPop] = useState<{ kind: 'color' | 'hl' | 'more'; el: HTMLElement } | null>(null);
+  const [pop, setPop] = useState<{ kind: 'color' | 'hl' | 'more' | 'ucolor'; el: HTMLElement } | null>(null);
+  // 서식 복사: once = 한 번 적용 후 끝, sticky = Esc·단추를 다시 누를 때까지 계속
+  const [paint, setPaint] = useState<{ f: Painted; sticky: boolean } | null>(null);
+  const paintRef = useRef(paint);
+  paintRef.current = paint;
+  useEffect(() => {
+    if (!paint || !editor) return;
+    const dom = editor.view.dom;
+    dom.classList.add('rt-painting');
+    // 대상 글자를 고른 뒤(마우스·터치를 뗀 때) 적용
+    const up = () =>
+      window.setTimeout(() => {
+        const cur = paintRef.current;
+        if (!cur || editor.isDestroyed) return;
+        if (applyFormat(editor, cur.f) && !cur.sticky) setPaint(null);
+      }, 0);
+    const esc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        e.preventDefault();
+        setPaint(null);
+      }
+    };
+    dom.addEventListener('mouseup', up);
+    dom.addEventListener('touchend', up);
+    document.addEventListener('keydown', esc, true);
+    return () => {
+      dom.classList.remove('rt-painting');
+      dom.removeEventListener('mouseup', up);
+      dom.removeEventListener('touchend', up);
+      document.removeEventListener('keydown', esc, true);
+    };
+  }, [paint, editor]);
+  const onPaint = (detail: number) => {
+    if (!editor) return;
+    // 두 번 누르기 → 계속 적용, 켜진 상태에서 한 번 누르기 → 끄기
+    if (detail >= 2) setPaint((cur) => ({ f: cur?.f ?? captureFormat(editor), sticky: true }));
+    else if (paint) setPaint(null);
+    else setPaint({ f: captureFormat(editor), sticky: false });
+  };
+  const setUnderlineColor = (c: string | null) => {
+    if (c) rememberUnderline(c);
+    return chain().setMark('underline', { color: c }).run();
+  };
   const btns = useRef<Record<string, HTMLButtonElement | null>>({});
   const off = !editor || !st;
   const chain = () => editor!.chain().focus();
-  const toggle = (kind: 'color' | 'hl' | 'more') => setPop((cur) => (cur?.kind === kind ? null : { kind, el: btns.current[kind]! }));
+  const toggle = (kind: 'color' | 'hl' | 'more' | 'ucolor') => setPop((cur) => (cur?.kind === kind ? null : { kind, el: btns.current[kind]! }));
   const setStyle = (attrs: Record<string, string | null>) => {
     if (attrs.font) loadFonts([attrs.font]);
     return chain().setMark('textStyle', attrs).removeEmptyTextStyle().run();
@@ -229,6 +355,17 @@ export function RichToolbar({ editor }: { editor: Editor | null }) {
           <option value="quote">인용문</option>
         </select>
         <span className="rt-spacer" />
+        <Btn
+          label={paint ? (paint.sticky ? '서식 복사 계속 적용 중 — 누르거나 Esc 로 끝내기' : '서식 복사 중 — 적용할 글자를 고르세요 (Esc 로 취소)') : '서식 복사'}
+          shortcut={paint ? undefined : '한 번: 한 번 적용 · 두 번: 계속 적용 · 문단 전체를 고르면 정렬·들여쓰기도'}
+          disabled={off}
+          on={!!paint}
+          onClick={(e) => onPaint(e.detail)}
+          paint
+        >
+          {I.brush}
+          {paint?.sticky && <span className="rt-paint-dot" aria-hidden="true" />}
+        </Btn>
         <Btn label="실행 취소" shortcut={`${mod}Z`} disabled={off || !st.undo} onClick={() => chain().undo().run()}>
           {I.undo}
         </Btn>
@@ -244,7 +381,11 @@ export function RichToolbar({ editor }: { editor: Editor | null }) {
           <span className="rt-glyph" style={{ fontStyle: 'italic', fontFamily: 'Georgia, serif' }}>I</span>
         </Btn>
         <Btn label="밑줄" shortcut={`${mod}U`} disabled={off} on={st?.underline} onClick={() => chain().toggleUnderline().run()}>
-          <span className="rt-glyph" style={{ textDecoration: 'underline', textUnderlineOffset: 3 }}>U</span>
+          <span className="rt-glyph" style={{ textDecoration: 'underline', textUnderlineOffset: 3, textDecorationColor: st?.ucolor || undefined, textDecorationThickness: st?.ucolor ? 2 : undefined }}>U</span>
+        </Btn>
+        <Btn label="밑줄 색" menu expanded={pop?.kind === 'ucolor'} disabled={off} onClick={() => toggle('ucolor')} btnRef={(el) => (btns.current.ucolor = el)} narrow>
+          <span className="rt-caret">{I.caret}</span>
+          <span className="rt-swatch-bar" style={{ background: st?.ucolor || 'var(--ink-2)' }} />
         </Btn>
         <Btn label="취소선" shortcut={`${mod}Shift+S`} disabled={off} on={st?.strike} onClick={() => chain().toggleStrike().run()}>
           <span className="rt-glyph" style={{ textDecoration: 'line-through' }}>S</span>
@@ -285,6 +426,27 @@ export function RichToolbar({ editor }: { editor: Editor | null }) {
                 setStyle({ color: c });
                 if (done) setPop(null);
               }}
+            />
+          )}
+          {pop.kind === 'ucolor' && (
+            <ColorPicker
+              title="밑줄 색"
+              value={st.underline ? st.ucolor : ''}
+              swatches={TEXT_COLORS}
+              recent={recentUnderline()}
+              noneLabel="밑줄 색 초기화 (글자색을 따름)"
+              lineSwatch
+              onPick={(c, done) => {
+                setUnderlineColor(c);
+                if (done) setPop(null);
+              }}
+              extra={
+                <div className="rt-menu-wide">
+                  <button type="button" disabled={!st.underline} onClick={() => (chain().unsetUnderline().run(), setPop(null))}>
+                    밑줄 제거
+                  </button>
+                </div>
+              }
             />
           )}
           {pop.kind === 'hl' && (
@@ -348,7 +510,13 @@ function ColorPicker(p: {
   textSwatch?: boolean;
   /** done: 견본을 눌러 고른 경우 → 창을 닫는다 (직접 고르기는 열어 둔다) */
   onPick: (hex: string | null, done?: boolean) => void;
+  /** 최근 쓴 색 */
+  recent?: string[];
+  /** 밑줄 견본 */
+  lineSwatch?: boolean;
+  extra?: ReactNode;
 }) {
+  const sw = (hex: string) => (p.textSwatch ? { ['--sw' as string]: '#fffdf8', ['--sw-ink' as string]: hex } : p.lineSwatch ? { ['--sw' as string]: '#fffdf8', ['--sw-line' as string]: hex } : { ['--sw' as string]: hex });
   const [custom, setCustom] = useState(p.value || (p.textSwatch ? '#4D453C' : '#FBE38E'));
   const input = useRef<HTMLInputElement>(null);
   const pick = useRef(p.onPick);
@@ -373,8 +541,8 @@ function ColorPicker(p: {
             type="button"
             role="radio"
             aria-checked={p.value === s.hex}
-            className={`rt-sw ${p.value === s.hex ? 'on' : ''}`}
-            style={p.textSwatch ? { ['--sw' as string]: '#fffdf8', ['--sw-ink' as string]: s.hex } : { ['--sw' as string]: s.hex }}
+            className={`rt-sw ${p.lineSwatch ? 'line' : ''} ${p.value === s.hex ? 'on' : ''}`}
+            style={sw(s.hex)}
             title={s.name}
             aria-label={s.name}
             onClick={() => p.onPick(s.hex, true)}
@@ -383,6 +551,18 @@ function ColorPicker(p: {
           </button>
         ))}
       </div>
+      {!!p.recent?.length && (
+        <>
+          <div className="rt-pop-label" style={{ marginTop: 8 }}>
+            최근 쓴 색
+          </div>
+          <div className="rt-swatches" role="radiogroup" aria-label={`최근 쓴 ${p.title}`}>
+            {p.recent.map((hex) => (
+              <button key={hex} type="button" role="radio" aria-checked={p.value === hex} className={`rt-sw ${p.lineSwatch ? 'line' : ''} ${p.value === hex ? 'on' : ''}`} style={sw(hex)} title={hex} aria-label={`최근 색 ${hex}`} onClick={() => p.onPick(hex, true)} />
+            ))}
+          </div>
+        </>
+      )}
       <label className="rt-custom">
         <input
           ref={input}
@@ -393,6 +573,7 @@ function ColorPicker(p: {
         />
         사용자 지정 색
       </label>
+      {p.extra}
     </div>
   );
 }
