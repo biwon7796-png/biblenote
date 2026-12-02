@@ -56,7 +56,7 @@ const opened = (p) => p.evaluate(() => window.__opened.splice(0));
   ctx.setDefaultTimeout(20000);
   // 외부 사이트는 열지 않는다 — 주소만 기록
   await ctx.addInitScript(() => { window.__opened = []; window.open = (u) => (window.__opened.push(String(u)), null); });
-  ctx.on('request', (r) => { const u = new globalThis.URL(r.url()); if (!['localhost', '127.0.0.1'].includes(u.hostname) && !u.protocol.startsWith('data') && !u.protocol.startsWith('blob')) external.push(r.url()); });
+  ctx.on('request', (r) => { const u = new globalThis.URL(r.url()); if (!['localhost', '127.0.0.1', new globalThis.URL(URL).hostname].includes(u.hostname) && !u.protocol.startsWith('data') && !u.protocol.startsWith('blob')) external.push(r.url()); });
   const p = await ctx.newPage();
   global.cur = p;
   p.on('pageerror', (e) => errors.push(e.message));
