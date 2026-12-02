@@ -142,16 +142,24 @@ export function useSync(p: { flush: () => void; onApplied: () => void; toast: (m
 
   const actions = {
     login: () => void startLogin(),
+    /** 보낼 변경 수를 지금 다시 센다 (저장 대기열을 먼저 비움) */
+    countPending: async () => {
+      cb.current.flush();
+      return (await refreshInfo()).n;
+    },
     syncNow: () => void run(true),
     setAuto: async (auto: boolean) => {
+      setState((x) => (x ? { ...x, auto } : x));
       const st = await loadState();
       await saveState({ ...st, auto });
       await refreshInfo();
       if (auto) void run();
     },
     setSermon: async (on: boolean) => {
+      setState((x) => (x ? { ...x, scopes: { ...x.scopes, sermon: on } } : x));
       const st = await loadState();
-      await saveState({ ...st, scopes: { ...st.scopes, sermon: on } });
+      // 다시 켜면 처음부터 다시 받는다 (꺼 둔 동안 건너뛴 설교 판을 놓치지 않게 — 이미 받은 판은 기준판 번호로 걸러짐)
+      await saveState({ ...st, scopes: { ...st.scopes, sermon: on }, lastRev: on && !st.scopes.sermon ? 0 : st.lastRev });
       await refreshInfo();
     },
     dismissConflict: async (kind: string, id: string) => {

@@ -102,7 +102,7 @@ function canon(kind: Kind, r: Rec): Rec {
 }
 const stable = (v: unknown): string => {
   if (Array.isArray(v)) return `[${v.map(stable).join(',')}]`;
-  if (v && typeof v === 'object') return `{${Object.keys(v as Rec).sort().map((key) => `${JSON.stringify(key)}:${stable((v as Rec)[key])}`).join(',')}}`;
+  if (v && typeof v === 'object') return `{${Object.keys(v as Rec).filter((key) => (v as Rec)[key] !== undefined).sort().map((key) => `${JSON.stringify(key)}:${stable((v as Rec)[key])}`).join(',')}}`;
   return JSON.stringify(v ?? null);
 };
 async function hash(r: Rec | null): Promise<string> {
@@ -131,7 +131,7 @@ async function loadBases(): Promise<Map<string, Base>> {
 function fromServer(kind: Kind, d: Rec, local?: Rec): Rec {
   if (kind === 'study') {
     const n = d as unknown as StudyNote;
-    return { ...n, rich: n.rich ? sanitizeRich(n.rich) : n.rich } as unknown as Rec;
+    return (typeof n.rich === 'string' ? { ...n, rich: sanitizeRich(n.rich) } : n) as unknown as Rec;
   }
   if (kind === 'sermon') {
     const s = normalizeSermon(d as unknown as Sermon);
@@ -198,7 +198,9 @@ export async function syncOnce(api: Api, userId: string, email?: string): Promis
   const writeLocal = async (kind: Kind, id: string, data: Rec | null) => {
     report.changedLocal = true;
     if (kind === 'sermon') {
-      if (data) await db.put('meta', { key: `sermon:${id}`, value: data });
+      // 강단 보기 설정은 기기별 → 이 기기에 있던 것을 그대로 둔다
+      const prev = (await db.get('meta', `sermon:${id}`))?.value as Rec | undefined;
+      if (data) await db.put('meta', { key: `sermon:${id}`, value: prev?.pulpit ? { ...data, pulpit: prev.pulpit } : data });
       else await db.delete('meta', `sermon:${id}`);
       return;
     }
@@ -238,16 +240,18 @@ export async function syncOnce(api: Api, userId: string, email?: string): Promis
     const b = bases.get(key);
     if (b && b.rev >= r.rev) return; // 이미 반영한 판 (이 기기가 보낸 것 포함)
     const l = local.get(key);
-    const lh = l ? await hash(l.data) : null;
-    const theirs = r.deleted ? null : r.data ? canon(r.kind, r.data) : null;
+    const lh = l ? await hash(l.data) : DELETED;
+    const raw = r.deleted ? null : r.data ? canon(r.kind, r.data) : null;
+    // 이 기기 형식으로 정규화한 서버 판 (서식 정제 · 설교 정규화) — 기준판도 이것으로 두어야 ‘바뀐 것’ 으로 잘못 보이지 않는다
+    const theirs = raw ? canon(r.kind, fromServer(r.kind, raw, l?.data)) : null;
     const th = await hash(theirs);
     const localChanged = l ? !b || lh !== b.hash : !!b && b.hash !== DELETED;
     report.pulled++;
     if (!localChanged || lh === th) {
       // 이 기기에서 안 바뀜(또는 같은 내용) → 서버 판으로
-      if (!localChanged) await writeLocal(r.kind, r.id, theirs ? fromServer(r.kind, theirs, l?.data) : null);
+      if (!localChanged && (l || theirs)) await writeLocal(r.kind, r.id, theirs ? fromServer(r.kind, theirs, l?.data) : null);
       await setBase(r.kind, r.id, r.rev, theirs);
-      if (theirs) local.set(key, { kind: r.kind, id: r.id, data: canon(r.kind, fromServer(r.kind, theirs, l?.data)) });
+      if (theirs) local.set(key, { kind: r.kind, id: r.id, data: theirs });
       else local.delete(key);
       return;
     }
@@ -256,7 +260,7 @@ export async function syncOnce(api: Api, userId: string, email?: string): Promis
       report.restoredEdits++;
       await writeLocal(r.kind, r.id, fromServer(r.kind, theirs));
       await setBase(r.kind, r.id, r.rev, theirs);
-      local.set(key, { kind: r.kind, id: r.id, data: canon(r.kind, fromServer(r.kind, theirs)) });
+      local.set(key, { kind: r.kind, id: r.id, data: theirs });
       return;
     }
     if (l && !theirs) {
@@ -271,7 +275,8 @@ export async function syncOnce(api: Api, userId: string, email?: string): Promis
         report.merged++;
         await writeLocal(r.kind, r.id, fromServer(r.kind, m, l.data));
         local.set(key, { kind: r.kind, id: r.id, data: canon(r.kind, m) });
-      } else await keepBoth(r.kind, r.id, theirs, r.rev);
+      } else if (r.kind === 'underline') report.merged++; // 밑줄 하나의 색·범위가 엇갈림 → 이 기기 판 유지 (사본을 만들 만한 글이 아님)
+      else await keepBoth(r.kind, r.id, theirs, r.rev);
       // 서버 판을 기준으로 삼고, 이 기기 판(또는 병합본)을 그 위에 보낸다
       await setBase(r.kind, r.id, r.rev, theirs);
     }

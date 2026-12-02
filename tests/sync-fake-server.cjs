@@ -1,7 +1,7 @@
 /* 시험용 가짜 Supabase (외부 서비스 대신 이 기기에서만) — 동기화 시험(tests/sync.cjs)이 쓴다.
  * supabase/migrations/0001_bn_sync.sql 의 동작을 그대로 흉내: 사용자별 격리(RLS 와 같음) · 서버 판 번호 · 비교 후 교체 · 삭제 기록.
  * 로그인은 Supabase Auth 의 Google PKCE 흐름 모양만 (실제 Google 에 접속하지 않음).
- * 시험 조작: /__test/user?u=… (다음 로그인 사용자) · /__test/down?on=1 (서버 장애) · /__test/expire (토큰 만료) · /__test/dump · /__test/reset
+ * 시험 조작: /__test/user?u=… (다음 로그인 사용자) · /__test/down?on=1 (서버 장애) · /__test/expire[?all=1] (접근 토큰 만료 · all 이면 갱신 토큰도) · /__test/dump · /__test/reset
  */
 const http = require('http');
 const crypto = require('crypto');
@@ -39,7 +39,7 @@ function start(port = 54321) {
       // ── 시험 조작 ──
       if (p === '/__test/user') return (nextUser = url.searchParams.get('u')), send(200, { ok: true });
       if (p === '/__test/down') return (down = url.searchParams.get('on') === '1'), send(200, { down });
-      if (p === '/__test/expire') return access.clear(), send(200, { ok: true });
+      if (p === '/__test/expire') return access.clear(), url.searchParams.get('all') === '1' && refresh.clear(), send(200, { ok: true });
       if (p === '/__test/reset') return (rows = []), (seq = 0), access.clear(), refresh.clear(), Object.assign(calls, { push: 0, pull: 0, pushedItems: 0 }), send(200, { ok: true });
       if (p === '/__test/dump') return send(200, { rows, calls });
       if (down) return send(503, { message: 'service unavailable' });

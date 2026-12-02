@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { HIGHLIGHT_PENS, type ChapterRef, type Settings, type TranslationIndex, type ViewMode } from '../types';
 import { IconChevron, IconNext, IconPrev, IconPrint, IconSettings, IconStudy } from './Icons';
 import { PenDots, Popover } from './Popover';
+import { STATUS_LABEL, type SyncStatus } from '../sync/useSync';
 
 interface Props {
   index: TranslationIndex | null;
@@ -28,6 +29,8 @@ interface Props {
   onSearch: (q: string) => void;
   /** 사용 안내 · 도움말 메뉴 */
   onHelp: (el: HTMLElement) => void;
+  /** 개인 클라우드 동기화 상태 (로그인하지 않으면 'off' — 표시 없음) */
+  syncStatus?: SyncStatus;
   helpOpen: boolean;
 }
 
@@ -177,8 +180,9 @@ export function TopBar(p: Props) {
           <button type="button" className={`icon-btn help-btn ${p.helpOpen ? 'active' : ''}`} aria-label="사용 안내" aria-expanded={p.helpOpen} aria-haspopup="menu" title="사용 안내 · 도움말" onClick={(e) => p.onHelp(e.currentTarget)}>
             ?
           </button>
-          <button type="button" className="icon-btn" aria-label="설정" title="설정" onClick={p.onSettings}>
+          <button type="button" className="icon-btn sync-host" aria-label="설정" title={p.syncStatus && p.syncStatus !== 'off' ? `설정 · ${STATUS_LABEL[p.syncStatus]}` : '설정'} onClick={p.onSettings}>
             <IconSettings />
+            {p.syncStatus && p.syncStatus !== 'off' && <span className={`sync-dot s-${p.syncStatus}`} data-testid="sync-dot" data-status={p.syncStatus} aria-label={STATUS_LABEL[p.syncStatus]} role="status" />}
           </button>
         </div>
       </div>

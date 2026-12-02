@@ -447,3 +447,28 @@ button { font: inherit; color: inherit; }
 /* 장 선택 창의 성구 검색칸 */
 .picker-search { display: flex; gap: 6px; align-items: center; margin: 0 0 10px; }
 .picker-search input { flex: 1; min-width: 0; border: 1px solid var(--rule-strong); border-radius: 8px; padding: 7px 10px; font: inherit; font-size: 14px; background: #fffdf8; color: var(--ink); }
+
+/* ── 개인 클라우드 동기화 ── */
+.sync-host { position: relative; }
+.sync-dot {
+  position: absolute; top: 7px; right: 6px; width: 8px; height: 8px; border-radius: 50%;
+  border: 1.5px solid var(--paper); background: var(--muted); pointer-events: none;
+}
+.sync-dot.s-synced { background: #4c8a5b; }
+.sync-dot.s-syncing, .sync-dot.s-pending { background: #c49a3a; }
+.sync-dot.s-offline { background: #9a9187; }
+.sync-dot.s-conflict, .sync-dot.s-account, .sync-dot.s-expired { background: #c26a2e; }
+.sync-dot.s-error { background: #b2463a; }
+.sync-sec .btn-row { margin-top: 12px; }
+.sync-sec .check { margin-top: 10px; }
+.sync-state.s-synced { color: #3d7049; }
+.sync-state.s-error, .sync-err { color: #a33d32; }
+.sync-state.s-conflict, .sync-state.s-account, .sync-state.s-expired { color: #a85a24; }
+.sync-warn, .sync-conf {
+  margin-top: 12px; padding: 10px 12px; border-radius: 9px; font-size: 13px; line-height: 1.65;
+  background: rgba(196, 140, 60, 0.1); border: 1px solid rgba(196, 140, 60, 0.35); word-break: keep-all;
+}
+.sync-conf ul { margin: 6px 0 0; padding-left: 18px; }
+.sync-more { margin-top: 14px; font-size: 13px; }
+.sync-more summary { cursor: pointer; color: var(--ink-2); }
+.btn.danger { color: #a33d32; border-color: rgba(163, 61, 50, 0.5); }
