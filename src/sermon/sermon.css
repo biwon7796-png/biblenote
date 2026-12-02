@@ -390,3 +390,8 @@ body.pulpit-open { overflow: hidden; }
 @media print {
   .sm-work, .sm-side, .pulpit, .sm-print, .sm-peek { display: none !important; }
 }
+/* 강단 보기 어두운 화면: 표·코드도 어두운 바탕에 맞게 */
+.pulpit.dark .pl-text th { background: rgba(240, 225, 200, 0.08); color: var(--pl-ink); }
+.pulpit.dark .pl-text th, .pulpit.dark .pl-text td { border-color: var(--pl-rule); }
+.pulpit.dark .pl-text pre, .pulpit.dark .pl-text :not(pre) > code { background: rgba(240, 225, 200, 0.07); }
+.pulpit.dark .pl-text a { color: var(--pl-accent); }

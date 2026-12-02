@@ -131,8 +131,8 @@
   },
   {
     "name": "모바일 반응형 도구 모음 (320px)",
-    "ok": false,
-    "detail": "page.tap: Timeout 30000ms exceeded."
+    "ok": true,
+    "detail": "가로 넘침 0 · 도구 모음 2줄(69px) · 버튼 높이 28px · 더보기 메뉴 화면 안"
   },
   {
     "name": "다크 모드 가독성 (본문·서식 글자색·도구 모음 대비 4.5:1 이상)",
