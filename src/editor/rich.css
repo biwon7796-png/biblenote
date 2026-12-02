@@ -146,11 +146,14 @@
   .rt-select.size { width: 4.4em; }
   .rt-select.block { width: 4.9em; }
   .rt-sep { margin: 0 2px; }
+  .rt-sep.img-sep { display: none; }
   .rt-btn.narrow { width: 13px; }
 }
 /* 아주 좁은 화면(≤340px): 서식 복사·밑줄 색 단추가 더해져도 두 줄 유지 (단추 너비 26px — 누르기 최소 24px 이상) */
+/* 사진 단추가 더해져도 두 줄 유지: 구분선을 숨기고 단추 25px (누르기 최소 24px 이상) */
 @media (max-width: 340px) {
-  .rt-btn { width: 26px; }
+  .rt-btn { width: 25px; }
+  .rt-row > .rt-sep { display: none; }
   .rt-btn.narrow { width: 13px; }
   .rt-select.font { width: 6.1em; }
   .rt-select.size { width: 4.2em; }

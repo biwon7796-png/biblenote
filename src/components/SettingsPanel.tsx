@@ -4,6 +4,8 @@ import { downloadBackup, restoreBackup } from '../data/backup';
 import { getAll } from '../data/db';
 import { imageStats } from '../editor/images';
 import { IconClose } from './Icons';
+import { SyncSection } from './SyncSection';
+import type { SyncApi } from '../sync/useSync';
 
 interface Props {
   /** 좁은 화면(머리 막대에 ? 단추가 없을 때): 사용 안내 메뉴 열기 */
@@ -15,9 +17,10 @@ interface Props {
   onClose: () => void;
   onRestored: () => void;
   toast: (msg: string) => void;
+  sync?: SyncApi;
 }
 
-export function SettingsPanel({ settings, update, index, persisted, onClose, onRestored, toast, onHelp }: Props) {
+export function SettingsPanel({ settings, update, index, persisted, onClose, onRestored, toast, onHelp, sync }: Props) {
   const [withFiles, setWithFiles] = useState(false);
   const [withImages, setWithImages] = useState(true);
   const file = useRef<HTMLInputElement>(null);
@@ -90,6 +93,8 @@ export function SettingsPanel({ settings, update, index, persisted, onClose, onR
           </label>
           <p className="sheet-note sheet-muted">화면에서만 숨깁니다. 밑줄·필기·연구 노트는 그대로 저장되어 있습니다.</p>
         </section>
+
+        {sync?.configured && <SyncSection sync={sync} toast={toast} />}
 
         <section className="sheet-sec">
           <h3>백업과 복원</h3>
@@ -175,7 +180,7 @@ export function SettingsPanel({ settings, update, index, persisted, onClose, onR
             <br />
             읽을수록 완성되는 나만의 성경책
             <br />
-            서버 없이 이 기기에서만 동작합니다.
+            {sync?.session ? '이 기기에 먼저 저장하고, 로그인한 계정의 개인 클라우드와 맞춥니다.' : '서버 없이 이 기기에서만 동작합니다.'}
             <br />
             글꼴: Noto Serif KR (SIL Open Font License 1.1)
           </p>

@@ -728,8 +728,8 @@ const selectFig = async (p, sel, i = 0) => {
   });
 
   // ── 모바일 · 태블릿 ──
-  for (const [name, dev] of [['iPhone 13', devices['iPhone 13']], ['iPad (gen 7)', devices['iPad (gen 7)']]]) {
-    await check(`${name} — 사진 선택으로 넣기 · 그림이 화면 너비 안 · 가로 넘침 0 · 그림 도구 화면 안`, async () => {
+  for (const [name, dev] of [['iPhone 13', devices['iPhone 13']], ['iPhone SE', devices['iPhone SE']], ['iPad (gen 7)', devices['iPad (gen 7)']]]) {
+    await check(`${name} — 도구 모음 사진 아이콘으로 넣기 · 그림이 화면 너비 안 · 가로 넘침 0 · 그림 도구 화면 안`, async () => {
       const mc = await browser.newContext({ ...dev });
       const mp = await mc.newPage();
       await mp.goto(URL);
@@ -742,9 +742,12 @@ const selectFig = async (p, sel, i = 0) => {
       await mp.tap(A);
       await mp.evaluate((sel) => document.querySelector(sel).editor.commands.focus('end'), A);
       const photo = Buffer.from(await mkImg(mp, { w: 3024, h: 4032, type: 'image/jpeg', text: '폰 사진' }), 'base64');
-      await mp.locator('.rt-toolbar button[aria-label^="더보기"]').tap();
+      // 도구 모음의 사진 아이콘 (두 줄 안 · 화면 안)
+      const ib = await mp.locator('.rt-toolbar button[aria-label="사진 · 이미지 넣기"]').boundingBox();
+      const rows = await mp.$$eval('.rt-toolbar .rt-row', (r) => r.length);
+      assert(ib && ib.x + ib.width <= mp.viewportSize().width && rows === 2, JSON.stringify({ ib, rows }));
       const chooser = mp.waitForEvent('filechooser');
-      await mp.locator('.rt-insert button:has-text("이미지")').tap();
+      await mp.locator('.rt-toolbar button[aria-label="사진 · 이미지 넣기"]').tap();
       const fc = await chooser;
       await fc.setFiles({ name: 'IMG_0001.jpg', mimeType: 'image/jpeg', buffer: withExif(photo.toString('base64')) && Buffer.from(withExif(photo.toString('base64')), 'base64') });
       await settle(mp);
@@ -752,7 +755,7 @@ const selectFig = async (p, sel, i = 0) => {
       await mp.waitForSelector('.bn-imgbar');
       const r = await mp.evaluate((sel) => { const f = document.querySelector(`${sel} figure`).getBoundingClientRect(); const b = document.querySelector('.bn-imgbar').getBoundingClientRect(); return { fr: f.right, fw: f.width, vw: innerWidth, sw: document.documentElement.scrollWidth, br: b.right, bl: b.left }; }, A);
       const rec = (await images(mp))[0];
-      await mp.screenshot({ path: path.join(OUT, `mobile-${name.split(' ')[0]}.png`) });
+      await mp.screenshot({ path: path.join(OUT, `mobile-${name.replace(/\W+/g, "-")}.png`) });
       await mc.close();
       assert(r.fr <= r.vw + 1 && r.sw <= r.vw && r.br <= r.vw + 1 && r.bl >= -1, JSON.stringify(r));
       assert(rec.h === 2400 && rec.w === 1800 && !rec.exif, JSON.stringify(rec));

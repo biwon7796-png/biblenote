@@ -25,6 +25,7 @@
     "test:editor-format": "node tests/editor-format.cjs",
     "test:tts": "node tests/tts.cjs",
     "test:research-paste": "node tests/research-paste.cjs",
+    "test:sync": "node tests/sync.cjs",
     "test:orig-fonts": "node tests/orig-fonts.cjs",
     "test:images": "node tests/images.cjs"
   },

@@ -9,6 +9,7 @@ import { cancelSave, flushSaves, saveLater } from './lib/util';
 import type { VerseSpan } from './lib/selection';
 import { Chapter } from './components/Chapter';
 import { TopBar } from './components/TopBar';
+import { useSync } from './sync/useSync';
 import { SelectionToolbar, type DeleteKind } from './components/SelectionToolbar';
 import { kindOf, mergeChanges, type Changes, type MarkKind } from './lib/marks';
 import { StudyPanel } from './components/StudyPanel';
@@ -242,6 +243,18 @@ export default function App() {
     setToastMsg(m);
     window.setTimeout(() => setToastMsg((cur) => (cur === m ? null : cur)), undo ? 7000 : 3200);
   }, []);
+
+  // ── 개인 클라우드 동기화 (로그인한 경우에만 · 이 기기 저장이 언제나 먼저) ──
+  const sync = useSync({
+    flush: flushSaves,
+    onApplied: () => {
+      notes.reload();
+      study.reload();
+      sermons.reload();
+      setEditorRev((x) => x + 1);
+    },
+    toast,
+  });
 
   // ── 필기 동작 ──────────────────────────────────────────────────────
   const s = settings ?? DEFAULT_SETTINGS;
@@ -1124,6 +1137,7 @@ export default function App() {
         onSearch={(q) => (setExplore(null), setSearchQ(q))}
         onHelp={(el) => setHelpEl(helpEl ? null : el)}
         helpOpen={!!helpEl}
+        syncStatus={sync.status}
       />
       <div
         className={`layout ${mode === 'read' && !pure && wide && studyVisible ? 'with-panel' : ''} ${research && wide ? 'research' : ''} ${sermonMode && wide ? `research sermon sm-${sermonView}` : ''} ${pure ? 'pure' : ''}`}
@@ -1824,6 +1838,7 @@ export default function App() {
             lib.reload();
           }}
           toast={toast}
+          sync={sync}
         />
       )}
 

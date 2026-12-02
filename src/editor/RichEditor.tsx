@@ -314,6 +314,7 @@ const I = {
   redo: <svg {...ico}><path d="M15 7h4V3" /><path d="M18.5 7A8 8 0 1 0 20 13" /></svg>,
   ul: <svg {...ico}><path d="M9 6h11M9 12h11M9 18h11" /><circle cx="4.5" cy="6" r="1" fill="currentColor" /><circle cx="4.5" cy="12" r="1" fill="currentColor" /><circle cx="4.5" cy="18" r="1" fill="currentColor" /></svg>,
   ol: <svg {...ico}><path d="M10 6h10M10 12h10M10 18h10" /><path d="M4 4.5l1.5-1V9M3.5 15a1.6 1.6 0 1 1 2.6 1.3L3.5 19.5h3" strokeWidth={1.3} /></svg>,
+  image: <svg {...ico}><rect x="3" y="5" width="18" height="14" rx="2" /><circle cx="8.5" cy="10" r="1.6" /><path d="M21 16l-5-5-8 8" /></svg>,
   more: <svg {...ico}><circle cx="5" cy="12" r="1.3" fill="currentColor" /><circle cx="12" cy="12" r="1.3" fill="currentColor" /><circle cx="19" cy="12" r="1.3" fill="currentColor" /></svg>,
   left: <svg {...ico}><path d="M4 6h16M4 10h10M4 14h16M4 18h10" /></svg>,
   center: <svg {...ico}><path d="M4 6h16M7 10h10M4 14h16M7 18h10" /></svg>,
@@ -600,6 +601,10 @@ export function RichToolbar({ editor }: { editor: Editor | null }) {
         </Btn>
         <Btn label="번호 목록" disabled={off} on={st?.ol} onClick={() => chain().toggleOrderedList().run()}>
           {I.ol}
+        </Btn>
+        <span className="rt-sep img-sep" />
+        <Btn label="사진 · 이미지 넣기" shortcut="PNG · JPG · WebP · GIF · SVG, 여러 장 · 휴대폰은 사진/카메라 — 붙여넣기 · 끌어 놓기도 됩니다" disabled={off} onClick={() => (setPop(null), imgInput.current?.click())}>
+          {I.image}
         </Btn>
         <span className="rt-spacer" />
         <Btn label="더보기: 위·아래첨자, 들여쓰기, 정렬, 서식 지우기" menu expanded={pop?.kind === 'more'} disabled={off} onClick={() => toggle('more')} btnRef={(el) => (btns.current.more = el)}>
