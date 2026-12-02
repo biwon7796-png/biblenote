@@ -171,7 +171,7 @@ async function relogin(p, user = 'user-a') {
     ctx.setDefaultTimeout(20000);
     ctx.on('request', (r) => {
       const u = new globalThis.URL(r.url());
-      if (!['localhost', '127.0.0.1', new globalThis.URL(FAKE).hostname].includes(u.hostname) && !/^(data|blob):/.test(r.url())) external.push(r.url());
+      if (!['localhost', '127.0.0.1', new globalThis.URL(FAKE).hostname, new globalThis.URL(URL).hostname].includes(u.hostname) && !/^(data|blob):/.test(r.url())) external.push(r.url());
     });
     const p = await ctx.newPage();
     p.on('pageerror', (e) => errors.push(`${name}: ${e.message}`));
@@ -583,7 +583,8 @@ async function relogin(p, user = 'user-a') {
     const x = (await all(desk, 'studyNotes')).find((y) => y.id === 'sy-p1');
     await put(desk, 'studyNotes', [{ ...x, title: '[합성] 삭제 뒤 고침' }, study('sy-new', '[합성] 삭제 뒤 새 노트')]);
     await openSettings(desk);
-    await desk.click('.sync-sec button:has-text("지금 동기화")');
+    // 앱의 자동 동기화(주기 · 다시 보일 때)가 먼저 삭제 표시를 보고 멈췄을 수도 있다 (실제 네트워크에서는 흔함) — 그렇지 않으면 직접 동기화
+    if (!(await desk.locator('[data-testid="sync-wiped"]').count())) await desk.click('.sync-sec button:has-text("지금 동기화")').catch(() => {});
     await desk.waitForSelector('[data-testid="sync-wiped"]');
     await desk.locator('.sync-sec').screenshot({ path: path.join(OUT, 'desktop-wiped.png') });
     await closeSettings(desk);
