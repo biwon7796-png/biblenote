@@ -27,6 +27,7 @@ import { colorOf as studyColor, formatRefs, isEmptyStudy, numText, versesIn, ver
 import type { StudyMarks, VerseStudy } from './components/Chapter';
 import type { StudyNote, StudySource, ViewMode } from './types';
 import { useLibrary } from './library/useLibrary';
+import { applyRange, rangeOpFor, toggleOne, type RangeOp } from './lib/verseSelect';
 import { citation, rangeHitsChapter, rangeVersesIn, typeOf, type Excerpt, type Resource, type ScriptureRange } from './library/model';
 import type { ExcerptTarget } from './library/LibraryParts';
 import { getSection } from './library/store';
@@ -47,7 +48,7 @@ const LibraryPanel = lazy(() => import('./library/LibraryPanel').then((m) => ({ 
 const ResearchLibraryTab = lazy(() => libParts().then((m) => ({ default: m.ResearchLibraryTab })));
 const LibraryAnnotCard = lazy(() => libParts().then((m) => ({ default: m.LibraryAnnotCard })));
 const ResearchEditor = lazy(() => import('./components/research/ResearchEditor').then((m) => ({ default: m.ResearchEditor })));
-import { AnnotationCard, CurveOverlay, Resizer, SelectionBar } from './components/research/Links';
+import { AnnotationCard, CurveOverlay, RangeToggle, Resizer, SelectionBar } from './components/research/Links';
 
 function useMedia(q: string) {
   const [m, setM] = useState(() => window.matchMedia(q).matches);
@@ -312,7 +313,7 @@ export default function App() {
   const activeNote = activeId ? study.byId.get(activeId) ?? null : null;
   const [selected, setSelected] = useState<Set<number>>(() => new Set());
   const anchor = useRef<number | null>(null);
-  const drag = useRef<{ from: number; base: Set<number> } | null>(null);
+  const drag = useRef<{ from: number; base: Set<number>; op: RangeOp } | null>(null);
   const [rangeEdit, setRangeEdit] = useState<string | null>(null);
   const [focusTitle, setFocusTitle] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
@@ -420,17 +421,20 @@ export default function App() {
     else if (selected.has(verse)) createStudy([...selected]);
     else setPlusPop({ verse, el });
   };
+  /** 모바일 등 Shift 가 없을 때: ‘범위’ 를 켜면 다음 누름이 Shift+클릭과 같다 */
+  const selectedRef = useRef(selected);
+  selectedRef.current = selected;
+  const [rangeMode, setRangeMode] = useState(false);
+  useEffect(() => {
+    if (!selected.size && !rangeEdit) setRangeMode(false);
+  }, [selected.size, rangeEdit]);
   const toggleVerse = (verse: number, shift: boolean) => {
-    setSelected((cur) => {
-      const next = new Set(cur);
-      if (shift && anchor.current !== null) {
-        const [a, b] = [Math.min(anchor.current, verse), Math.max(anchor.current, verse)];
-        for (let v = a; v <= b; v++) next.add(v);
-      } else if (next.has(verse)) next.delete(verse);
-      else next.add(verse);
-      return next;
-    });
-    if (!shift) anchor.current = verse;
+    const from = anchor.current; // 상태 갱신은 나중에 돌므로 기준 절을 지금 잡아 둔다
+    const asRange = (shift || rangeMode) && from !== null;
+    setSelected((cur) => (asRange ? applyRange(cur, from, verse, rangeOpFor(cur, verse)) : toggleOne(cur, verse)));
+    if (rangeMode) setRangeMode(false);
+    // 범위 조작 뒤에도 기준 절은 그 대상 절로 (이어서 범위를 늘리거나 줄일 수 있게)
+    anchor.current = verse;
   };
   const onVnum = (verse: number, el: HTMLElement, how: { shift: boolean; long: boolean }) => {
     if (pure) return;
@@ -447,7 +451,9 @@ export default function App() {
   const onVnumDrag = (verse: number, phase: 'start' | 'over') => {
     if (!selectMode && !rangeEdit) return;
     if (phase === 'start') {
-      drag.current = { from: verse, base: new Set(selected) };
+      // 절 줄은 다시 그려지지 않을 수 있어(메모) 이 함수가 예전 선택을 볼 수 있다 → 늘 최신 선택을 참조
+      const cur = selectedRef.current;
+      drag.current = { from: verse, base: new Set(cur), op: rangeOpFor(cur, verse) };
       const up = () => {
         drag.current = null;
         window.removeEventListener('pointerup', up);
@@ -458,9 +464,7 @@ export default function App() {
     const d = drag.current;
     if (!d || d.from === verse) return;
     window.getSelection()?.removeAllRanges();
-    const next = new Set(d.base);
-    for (let v = Math.min(d.from, verse); v <= Math.max(d.from, verse); v++) next.add(v);
-    setSelected(next);
+    setSelected(applyRange(d.base, d.from, verse, d.op));
     anchor.current = verse;
   };
   const onBadges = (ids: string[], el: HTMLElement) => {
@@ -1230,6 +1234,7 @@ export default function App() {
               + 이 본문으로 새 설교
             </button>
           )}
+          <RangeToggle on={rangeMode} toggle={() => setRangeMode(!rangeMode)} />
           <button type="button" className="btn" onClick={() => (setSelected(new Set()), (anchor.current = null))}>
             선택 해제
           </button>
@@ -1298,6 +1303,7 @@ export default function App() {
           editing={rangeNote ? { num: numMap.get(rangeNote.id) ?? null, title: rangeNote.title } : null}
           onCreate={() => createStudy([...selected])}
           onDone={finishRangeEdit}
+          range={{ on: rangeMode, toggle: () => setRangeMode(!rangeMode) }}
           onClear={() => {
             setSelected(new Set());
             anchor.current = null;

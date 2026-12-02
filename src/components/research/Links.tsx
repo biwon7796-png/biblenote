@@ -90,8 +90,10 @@ export function SelectionBar(p: {
   label: string;
   editing: { num: number | null; title: string } | null;
   onCreate: () => void;
-  onDone: () => void;
+ onDone: () => void;
   onClear: () => void;
+  /** 범위 조작(Shift 대신): 켜면 다음에 누른 절까지 일괄 선택·해제 */
+  range?: { on: boolean; toggle: () => void };
 }) {
   return (
     <div className="sel-bar" role="region" aria-label={p.editing ? '연결 범위 수정' : '선택한 절'}>
@@ -115,10 +117,20 @@ export function SelectionBar(p: {
           + 연구 노트
         </button>
       )}
+      {p.range && <RangeToggle {...p.range} />}
       <button type="button" className="btn" onClick={p.onClear}>
         {p.editing ? '취소' : '선택 해제'}
       </button>
     </div>
+  );
+}
+
+/** ‘범위’ 단추: Shift 가 없는 터치 화면에서 범위 선택·해제 (다음에 누른 절이 선택돼 있으면 해제, 아니면 선택) */
+export function RangeToggle(p: { on: boolean; toggle: () => void }) {
+  return (
+    <button type="button" className={`btn sel-range ${p.on ? 'on' : ''}`} aria-pressed={p.on} onClick={p.toggle} title="켜고 다음 절을 누르면 기준 절부터 그 절까지 일괄 선택(선택된 절이면 일괄 해제) — Shift+클릭과 같음">
+      {p.on ? '범위: 끝 절을 누르세요' : '범위'}
+    </button>
   );
 }
 

@@ -353,6 +353,11 @@ const CAFE = fx('library.json', JSON.stringify({ libraryName: '[합성] 북카�
       getSelection().addRange(rg);
       document.querySelector('.pdfv-scroll').dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
     });
+    // 도구막대 고정: 상세를 아래로 스크롤해도 PDF 도구막대가 보인다
+    await page.locator('.lib-scroll').evaluate((e) => (e.scrollTop = e.scrollHeight));
+    await settle(page, 200);
+    const bar = await page.evaluate(() => { const b = document.querySelector('.pdfv-bar').getBoundingClientRect(); const sc = document.querySelector('.lib-scroll').getBoundingClientRect(); return { top: b.top, scTop: sc.top, h: b.height }; });
+    assert(Math.abs(bar.top - bar.scTop) < 2 && bar.h > 20, `도구막대가 따라오지 않음 ${JSON.stringify(bar)}`);
     await page.locator('.pdfv').evaluate((e) => e.scrollIntoView({ block: 'start' }));
     await shot(page, 'library-04-pdf-viewer.png');
     await page.click('.pdfv-foot button:has-text("선택한 글 발췌")');

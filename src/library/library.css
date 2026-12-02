@@ -119,7 +119,9 @@ p.lib-status { display: inline-block; white-space: normal; font-size: 12px; marg
 .lib-type-list input { flex: 1; border: 1px solid var(--rule); border-radius: 6px; padding: 4px 6px; font: inherit; background: #fffdf8; }
 
 /* PDF 열람기 */
-.pdfv { border: 1px solid var(--rule); border-radius: 10px; background: #fffdf8; overflow: hidden; margin-top: 8px; }
+.pdfv { border: 1px solid var(--rule); border-radius: 10px; background: #fffdf8; overflow: clip; margin-top: 8px; }
+/* 상세를 아래로 읽어도 쪽 이동·확대·찾기 도구가 위에 남는다 (overflow: clip 은 스크롤 틀을 만들지 않아 sticky 가 동작) */
+.pdfv-bar { position: sticky; top: 0; z-index: 3; }
 .pdfv-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 10px; border-bottom: 1px solid var(--rule); font-size: 13px; background: var(--paper-2); }
 .pdfv-page input { width: 4em; margin: 0 4px; border: 1px solid var(--rule); border-radius: 5px; padding: 2px 4px; font: inherit; }
 .pdfv-printed { color: var(--brand); font-size: 12.5px; }

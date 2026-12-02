@@ -261,3 +261,8 @@ body.rx-sheet-open { overflow: hidden; }
 .lib-sheet .lib-tab { flex: 1; min-height: 0; }
 .lib-sheet-close { position: absolute; right: 8px; top: 6px; z-index: 2; }
 .rt blockquote { border-left: 3px solid color-mix(in srgb, var(--brand) 35%, var(--rule-strong)); margin: 0.6em 0; padding: 0.1em 0 0.1em 0.9em; color: var(--ink-2); }
+/* ‘범위’ 단추는 Shift 가 없는 터치·좁은 화면에서만 (데스크톱은 Shift·끌기 — 선택 막대를 넓혀 본문 + 단추를 가리지 않게) */
+.sel-range { display: none; }
+@media (pointer: coarse), (max-width: 999px) { .sel-range { display: inline-flex; } }
+.sel-bar .btn.sel-range.on { background: color-mix(in srgb, var(--brand) 12%, #fffdf8); border-color: var(--brand); color: var(--brand); }
+@media (max-width: 420px) { .sel-bar .btn.sel-range:not(.on) { padding: 7px 8px; } }
