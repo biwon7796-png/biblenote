@@ -16,7 +16,11 @@ export const SP_FONTS: Record<SermonFont, { label: string; stack: string; lazy?:
   sans: { label: '본고딕 (Noto Sans KR)', stack: "'Noto Sans KR Variable', 'Noto Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif", lazy: 'noto-sans' },
   pretendard: { label: '프리텐다드', stack: "'Pretendard Variable', Pretendard, 'Apple SD Gothic Neo', sans-serif", lazy: 'pretendard' },
 };
-/** 히브리어·헬라어는 전용 글꼴로 (본문 글꼴에 글자가 없을 때 이어서 쓰임) */
+/**
+ * 히브리어 · 헬라어 · 학술 음역은 전용 글꼴로 — 화면(rich.css 의 --orig)과 같은 순서로 맨 앞에 둔다.
+ * 각 글꼴은 unicode-range 로 그 글자에만 쓰이므로(orig-fonts.css) 한글 · 기본 라틴은 고른 인쇄 글꼴 그대로.
+ * (예전에는 본문 글꼴 뒤에 두어, 본문 글꼴에 일부 헬라 글자가 있으면 한 낱말 안에서 글꼴이 섞였다)
+ */
 export const LANG_FALLBACK = "'Noto Serif Hebrew', 'Gentium Book Plus'";
 
 export interface SermonPrintPrefs {
@@ -104,7 +108,7 @@ export function sermonPageCss(p: SermonPrintPrefs) {
 /** 문서에 쓰는 CSS 변수 */
 export function docVars(p: SermonPrintPrefs): Record<string, string> {
   return {
-    '--sp-font': `${SP_FONTS[p.font].stack.replace(/, (serif|sans-serif)$/, '')}, ${LANG_FALLBACK}, ${p.font === 'sans' || p.font === 'pretendard' ? 'sans-serif' : 'serif'}`,
+    '--sp-font': `${LANG_FALLBACK}, ${SP_FONTS[p.font].stack}`,
     '--sp-size': `${p.size}pt`,
     '--sp-lh': String(p.lh / 100),
     '--sp-para': `${p.para}em`,

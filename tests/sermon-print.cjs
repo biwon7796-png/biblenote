@@ -146,11 +146,15 @@ const near = (a, b, tol = 1) => Math.abs(a - b) <= tol;
   await check('프리셋: B5 강단용 (B5 JIS · 16pt · 180%) · 큰 글씨 (A4 · 20pt · 180% · 흑백)', async () => {
     const b5 = await printPdf(p, 'preset-pulpit-b5', () => p.click('.sp-preset[data-preset="pulpit-b5"]'));
     const lg = await printPdf(p, 'preset-large', () => p.click('.sp-preset[data-preset="large"]'));
+    // ‘큰 글씨’ 는 고딕(sans) 프리셋 — 같은 글꼴의 12pt 기준과 비교한다 (낱말 상자 높이는 글꼴마다 위아래 여유가 달라
+    // 글꼴이 다른 두 PDF 를 견주면 글자 크기가 아니라 글꼴 차이를 재게 된다. 예전에는 원고가 인쇄 글꼴을 따르지 않아 늘 명조였다)
+    const a4sans = await printPdf(p, 'A4-sans-12pt', async () => { await p.click('.sp-preset[data-preset="normal"]'); await p.selectOption('select[aria-label="글꼴"]', 'sans'); });
     // 글자 높이로 크기 비교 (본문 낱말 상자 높이 중앙값)
     const med = (r) => { const hs = r.words.filter((w) => /하나님이/.test(w.t)).map((w) => w.y1 - w.y0).sort((a, b) => a - b); return hs[hs.length >> 1]; };
-    const a4 = med(pdfs.A4), mb = med(b5), ml = med(lg);
+    const a4 = med(pdfs.A4), mb = med(b5), ml = med(lg), a4s = med(a4sans);
     assert(near(b5.wmm, 182) && near(b5.hmm, 257) && near(lg.wmm, 210) && near(lg.hmm, 297), '용지');
-    assert(near(mb / a4, 16 / 12, 0.08) && near(ml / a4, 20 / 12, 0.1), `글자 크기 비 ${(mb / a4).toFixed(2)} · ${(ml / a4).toFixed(2)}`);
+    assert(/NotoSansKR/.test(lg.fonts) && /NotoSansKR/.test(a4sans.fonts) && !/NotoSansKR/.test(pdfs.A4.fonts), `원고가 고른 인쇄 글꼴을 따름 ${lg.fonts.split('\n').length}`);
+    assert(near(mb / a4, 16 / 12, 0.08) && near(ml / a4s, 20 / 12, 0.1), `글자 크기 비 ${(mb / a4).toFixed(2)} · ${(ml / a4s).toFixed(2)}`);
     assert(lg.pages > pdfs.A4.pages && b5.pages > pdfs.A4.pages, `${pdfs.A4.pages} · ${b5.pages} · ${lg.pages}`);
     run('pdftoppm', ['-png', '-r', '60', '-f', '1', '-l', '1', b5.file, path.join(OUT, 'preset-pulpit-b5')]);
     run('pdftoppm', ['-png', '-r', '60', '-f', '1', '-l', '1', lg.file, path.join(OUT, 'preset-large')]);
@@ -159,7 +163,7 @@ const near = (a, b, tol = 1) => Math.abs(a - b) <= tol;
     run('pdftoppm', ['-png', '-r', '40', '-f', '1', '-l', '1', lg.file, png]);
     const sat = run('python3', ['-c', `import sys;from PIL import Image;im=Image.open(sys.argv[1]).convert('RGB');print(max(max(p)-min(p) for p in im.get_flattened_data()))`, fs.readdirSync(TMP).filter((f) => f.startsWith('bw') && f.endsWith('.png')).map((f) => path.join(TMP, f))[0]]).trim();
     assert(Number(sat) <= 12, `흑백 채도 ${sat}`);
-    return `A4 ${pdfs.A4.pages}쪽 · B5 강단 ${b5.pages}쪽 · 큰 글씨 ${lg.pages}쪽 · 크기 비 ${(mb / a4).toFixed(2)}/${(ml / a4).toFixed(2)} · 흑백 채도 ${sat}`;
+    return `A4 ${pdfs.A4.pages}쪽 · B5 강단 ${b5.pages}쪽 · 큰 글씨 ${lg.pages}쪽 · 크기 비 ${(mb / a4).toFixed(2)}/${(ml / a4s).toFixed(2)} (큰 글씨는 같은 고딕 12pt 대비) · 흑백 채도 ${sat}`;
   });
   await check('가로 방향 · 여백 직접 지정 · 쪽 번호 끄기 · 제목/날짜 끄기 · 글꼴 바꾸기', async () => {
     const r = await printPdf(p, 'landscape-custom', async () => {
