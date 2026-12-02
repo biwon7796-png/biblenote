@@ -2,6 +2,7 @@
  * 사용: npm run build && npm run preview  (다른 창)  →  npm run test:e2e
  */
 const { chromium, devices } = require('playwright');
+require('./_noguide.cjs');
 const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');

@@ -26,6 +26,9 @@ interface Props {
   libraryOpen: boolean;
   /** 성구 검색 열기 (장 선택 창의 검색칸) */
   onSearch: (q: string) => void;
+  /** 사용 안내 · 도움말 메뉴 */
+  onHelp: (el: HTMLElement) => void;
+  helpOpen: boolean;
 }
 
 const MODES: { id: ViewMode; label: string; short: string; icon: React.ReactNode }[] = [
@@ -170,6 +173,9 @@ export function TopBar(p: Props) {
           </button>
           <button type="button" className="icon-btn" aria-label="출력" title="출력 · PDF" onClick={p.onPrint}>
             <IconPrint />
+          </button>
+          <button type="button" className={`icon-btn help-btn ${p.helpOpen ? 'active' : ''}`} aria-label="사용 안내" aria-expanded={p.helpOpen} aria-haspopup="menu" title="사용 안내 · 도움말" onClick={(e) => p.onHelp(e.currentTarget)}>
+            ?
           </button>
           <button type="button" className="icon-btn" aria-label="설정" title="설정" onClick={p.onSettings}>
             <IconSettings />

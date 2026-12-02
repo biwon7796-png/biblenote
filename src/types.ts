@@ -145,6 +145,8 @@ export interface Settings {
   annotFilter: string;
   /** 연구 모드 오른쪽 패널 탭 */
   rightTab: 'mine' | 'library';
+  /** 사용 안내: 처음 여는 화면에서 자동으로 보기 · 이미 본 안내 */
+  guide: { auto: boolean; seen: string[] };
 }
 
 export const PENS = [
@@ -181,6 +183,7 @@ export const DEFAULT_SETTINGS: Settings = {
   sermonPanels: { list: 0, work: 0, listOpen: true },
   annotFilter: 'all',
   rightTab: 'mine',
+  guide: { auto: true, seen: [] },
 };
 
 /** 연구 식별 색 — 차분한 파스텔. 번호 글자는 같은 색의 짙은 톤(CSS)으로 대비를 확보한다 */
