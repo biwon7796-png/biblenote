@@ -149,6 +149,8 @@ export interface Settings {
   guide: { auto: boolean; seen: string[] };
   /** 마지막으로 쓴 설교 인쇄 설정 (용지·글꼴·크기·간격·여백·방향·색·표시) — 없으면 ‘일반 설교 원고’ 프리셋 */
   sermonPrint?: Record<string, unknown>;
+  /** 말씀 듣기 설정 (음성·속도·절 번호·연속·반복·마지막 위치) — 없으면 기본값 */
+  tts?: Record<string, unknown>;
 }
 
 export const PENS = [

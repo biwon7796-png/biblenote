@@ -1,0 +1,152 @@
+/**
+ * 말씀 듣기 — 브라우저 표준 Web Speech API(SpeechSynthesis)만 쓴다. 외부 서버·유료 API·비공식 TTS 접속 없음.
+ *
+ * 음성은 기기·브라우저가 실제로 알려 주는 목록(getVoices)만 쓴다. 브라우저 이름으로 ‘자연 음성이 있다’ 고 단정하지 않는다.
+ *  - localService = true  → 기기 내장 음성 (오프라인에서도 낭독 가능)
+ *  - localService = false → 온라인 음성 (인터넷 필요, 읽을 본문이 음성 서비스 제공자에게 전송될 수 있음)
+ * 성별은 API 가 알려 주지 않는다 → 널리 알려진 음성 이름일 때만 표시하고, 그 밖에는 ‘알 수 없음’.
+ */
+export interface VoiceInfo {
+  id: string;
+  name: string;
+  lang: string;
+  local: boolean;
+  gender: '여성' | '남성' | null;
+  /** 추천 점수 (높을수록 먼저) */
+  score: number;
+  voice: SpeechSynthesisVoice;
+}
+
+/** 널리 알려진 한국어 음성 이름 → 성별 (목록에 없으면 표시하지 않음) */
+const KNOWN_GENDER: [RegExp, '여성' | '남성'][] = [
+  [/sun-?hi|선희/i, '여성'],
+  [/in-?joon|인준/i, '남성'],
+  [/hyunsu|현수/i, '남성'],
+  [/ji-?min|지민/i, '여성'],
+  [/seo-?hyeon|서현/i, '여성'],
+  [/bong-?jin|봉진/i, '남성'],
+  [/gook-?min|국민/i, '남성'],
+  [/yu-?jin|유진/i, '여성'],
+  [/heami|해미/i, '여성'],
+  [/yuna|유나/i, '여성'],
+  [/sora|소라/i, '여성'],
+  [/minsu|민수/i, '남성'],
+];
+
+export const ttsSupported = () => typeof window !== 'undefined' && 'speechSynthesis' in window && typeof SpeechSynthesisUtterance !== 'undefined';
+
+/** 한국어 음성 목록 (기기가 늦게 알려 주는 경우 voiceschanged 를 최대 3초 기다림) */
+export function loadVoices(): Promise<VoiceInfo[]> {
+  if (!ttsSupported()) return Promise.resolve([]);
+  const synth = window.speechSynthesis;
+  const read = () => toInfo(synth.getVoices());
+  const now = read();
+  if (synth.getVoices().length) return Promise.resolve(now);
+  return new Promise((res) => {
+    const done = () => (synth.removeEventListener('voiceschanged', done), res(read()));
+    synth.addEventListener('voiceschanged', done);
+    window.setTimeout(done, 3000);
+  });
+}
+
+function toInfo(all: SpeechSynthesisVoice[]): VoiceInfo[] {
+  return all
+    .filter((v) => /^ko(\b|[-_])/i.test(v.lang))
+    .map((v) => {
+      const name = v.name;
+      // 추천: 이름에 ‘Natural·Neural·Premium·Enhanced·Online’ 처럼 품질을 밝힌 음성 → 기기 기본(default) → 기기 내장
+      // (점수는 고르는 순서일 뿐, 실제 품질은 듣고 판단한다)
+      let score = 0;
+      if (/natural|neural|premium|enhanced|wavenet/i.test(name)) score += 30;
+      if (/online/i.test(name)) score += 10;
+      if (v.default) score += 5;
+      if (v.localService) score += 3;
+      if (/compact|espeak/i.test(name)) score -= 20;
+      return { id: v.voiceURI || name, name, lang: v.lang, local: v.localService, gender: KNOWN_GENDER.find(([re]) => re.test(name))?.[1] ?? null, score, voice: v };
+    })
+    .sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
+}
+
+/** 저장된 음성 → 지금 쓸 음성 (없거나 오프라인이면 기기 내장 한국어 음성으로 폴백) */
+export function pickVoice(list: VoiceInfo[], wanted: string | undefined, online: boolean): VoiceInfo | null {
+  const usable = online ? list : list.filter((v) => v.local);
+  return usable.find((v) => v.id === wanted) ?? usable[0] ?? null;
+}
+
+/**
+ * 낭독용 글자: 화면의 본문은 그대로 두고, 읽을 때만 기호를 정리한다.
+ *  - 괄호·따옴표 등 소리 내지 않는 기호 제거, 여러 칸 공백 정리
+ *  - 절 번호 낭독을 켜면 앞에 ‘N절.’
+ */
+export function speakText(t: string): string {
+  return t
+    .replace(/[「」『』《》〈〉【】\[\]{}<>]/g, ' ')
+    .replace(/[()]/g, ', ')
+    .replace(/\s*,\s*,/g, ',')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/**
+ * 긴 절을 자연스러운 단위로 나눈다 — 문장(. ? ! 다 니라 …) 끝에서 먼저, 그래도 길면 쉼표·‘~하고/~하여’ 뒤에서.
+ * 브라우저 음성 엔진은 아주 긴 발화를 도중에 멈추는 일이 있어 한 덩어리를 대략 160자 안쪽으로 둔다.
+ */
+export function chunks(text: string, max = 160): string[] {
+  const out: string[] = [];
+  const sentences = text.split(/(?<=[.?!。]|니라|니이다|도다|리라|노라|하라)\s+/u).filter(Boolean);
+  for (const s of sentences) {
+    if (s.length <= max) {
+      out.push(s);
+      continue;
+    }
+    let rest = s;
+    while (rest.length > max) {
+      const head = rest.slice(0, max);
+      const cut = Math.max(head.lastIndexOf(', '), head.lastIndexOf(' 하고 '), head.lastIndexOf('며 '), head.lastIndexOf('고 '), head.lastIndexOf(' '));
+      const at = cut > max * 0.4 ? cut + 1 : max;
+      out.push(rest.slice(0, at).trim());
+      rest = rest.slice(at).trim();
+    }
+    if (rest) out.push(rest);
+  }
+  return out;
+}
+
+/**
+ * 발화 하나를 재생하고 끝나기를 기다린다. 오류·엔진 멈춤을 구분해 돌려준다.
+ *  - 'end'      정상 종료
+ *  - 'cancel'   사용자가 멈춤·건너뜀 (cancel())
+ *  - 'error'    엔진 오류 (network·synthesis-failed 등)
+ *  - 'stall'    시작하거나 끝나지 않고 멈춤 (긴 낭독 중 일부 브라우저에서) → 호출한 쪽이 다시 시도
+ */
+export function speakOnce(text: string, voice: SpeechSynthesisVoice | null, rate: number, onBoundary?: (charIndex: number) => void): { done: Promise<{ kind: 'end' | 'cancel' | 'error' | 'stall'; detail?: string }> } {
+  const synth = window.speechSynthesis;
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = voice?.lang ?? 'ko-KR';
+  if (voice) u.voice = voice;
+  u.rate = rate;
+  u.pitch = 1;
+  let settled = false;
+  const done = new Promise<{ kind: 'end' | 'cancel' | 'error' | 'stall'; detail?: string }>((res) => {
+    const finish = (r: { kind: 'end' | 'cancel' | 'error' | 'stall'; detail?: string }) => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(startT);
+      window.clearTimeout(endT);
+      res(r);
+    };
+    // 예상 낭독 시간의 3배 + 여유를 넘겨도 끝나지 않으면 멈춘 것으로 본다
+    const expect = (text.length * 180) / Math.max(0.5, rate) + 4000;
+    let endT = 0;
+    const startT = window.setTimeout(() => finish({ kind: 'stall', detail: 'no-start' }), 8000);
+    u.onstart = () => {
+      window.clearTimeout(startT);
+      endT = window.setTimeout(() => finish({ kind: 'stall', detail: 'no-end' }), expect * 3);
+    };
+    u.onend = () => finish({ kind: 'end' });
+    u.onerror = (e) => finish({ kind: e.error === 'canceled' || e.error === 'interrupted' ? 'cancel' : 'error', detail: e.error });
+    u.onboundary = (e) => onBoundary?.(e.charIndex);
+  });
+  synth.speak(u);
+  return { done };
+}

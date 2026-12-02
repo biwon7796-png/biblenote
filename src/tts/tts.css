@@ -1,0 +1,60 @@
+/* 말씀 듣기 — 컴팩트 재생기 (화면 아래) · 낭독 중인 절 강조 (저장하지 않는 화면 표시) */
+.verse.tts-cur {
+  background: color-mix(in srgb, var(--brand) 6%, transparent);
+  box-shadow: inset 3px 0 0 color-mix(in srgb, var(--brand) 55%, transparent);
+  border-radius: 4px;
+  transition: background-color 0.25s;
+}
+body.tts-open .app { padding-bottom: 76px; }
+
+.tts {
+  position: fixed; z-index: 47; left: 50%; bottom: calc(12px + env(safe-area-inset-bottom)); transform: translateX(-50%);
+  width: min(720px, calc(100vw - 16px)); box-sizing: border-box;
+  background: #fffdf8; color: var(--ink); border-radius: 14px;
+  box-shadow: 0 8px 30px rgba(40, 30, 20, 0.18), 0 0 0 1px rgba(60, 45, 30, 0.08);
+  font-family: var(--serif); font-size: 13.5px;
+}
+.tts-main { display: flex; align-items: center; gap: 4px; padding: 6px 8px; }
+.tts-btn {
+  flex: none; width: 34px; height: 34px; display: inline-grid; place-items: center;
+  border: 0; background: none; border-radius: 8px; color: var(--ink-2); font-size: 15px; cursor: pointer;
+}
+.tts-btn.on { background: rgba(70, 52, 30, 0.1); color: var(--ink); }
+.tts-play {
+  flex: none; width: 40px; height: 40px; border-radius: 50%; border: 0; cursor: pointer;
+  background: var(--brand); color: #fffdf8; font-size: 15px; display: inline-grid; place-items: center;
+}
+.tts-play:disabled { opacity: 0.5; cursor: default; }
+.tts-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; padding: 0 6px; }
+.tts-where { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border: 0; background: none; padding: 0; font: inherit; color: inherit; text-align: left; }
+.tts-state { font-weight: 400; color: var(--muted); }
+.tts-progress { display: block; height: 3px; border-radius: 2px; background: var(--rule); overflow: hidden; }
+.tts-progress > span { display: block; height: 100%; background: var(--brand); transition: width 0.3s; }
+.tts-rate { flex: none; border: 1px solid var(--rule-strong); border-radius: 7px; background: #fffdf8; color: var(--ink); font: inherit; font-size: 12.5px; padding: 4px 2px; }
+.tts-panel { border-top: 1px solid var(--rule); padding: 8px 12px 10px; max-height: min(46vh, 360px); overflow: auto; }
+.tts-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-bottom: 8px; }
+.tts-check { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; color: var(--ink-2); }
+.tts-check select { font: inherit; font-size: 12.5px; border: 1px solid var(--rule-strong); border-radius: 6px; background: #fffdf8; padding: 2px 4px; }
+.tts-voices { display: flex; flex-direction: column; gap: 2px; }
+.tts-voice { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 5px 6px; border-radius: 8px; }
+.tts-voice.on { background: color-mix(in srgb, var(--brand) 7%, transparent); }
+.tts-voice label { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; cursor: pointer; }
+.tts-vname { font-weight: 600; }
+.tts-tag { font-size: 11.5px; color: var(--muted); border: 1px solid var(--rule); border-radius: 999px; padding: 0 7px; }
+.tts-tag.local { color: #2f6b45; border-color: color-mix(in srgb, #2f6b45 35%, transparent); }
+.tts-tag.online { color: #a8520e; border-color: color-mix(in srgb, #a8520e 35%, transparent); }
+.tts-note { margin: 8px 0 0; font-size: 12px; line-height: 1.6; color: var(--muted); word-break: keep-all; }
+.tts-none { display: flex; align-items: center; gap: 10px; padding: 10px 12px; }
+.tts-none p { margin: 0; font-size: 13px; line-height: 1.6; word-break: keep-all; }
+.tts-mini { width: auto; display: flex; align-items: center; gap: 8px; padding: 5px 14px 5px 5px; left: auto; right: 12px; transform: none; border-radius: 999px; }
+.tts-mini .tts-play { width: 34px; height: 34px; }
+.tts-mini .tts-where { cursor: pointer; max-width: 50vw; }
+@media (max-width: 420px) {
+  .tts { bottom: calc(6px + env(safe-area-inset-bottom)); }
+  .tts-main { gap: 2px; padding: 5px 6px; }
+  .tts-btn { width: 30px; }
+  .tts-info { padding: 0 3px; }
+  .tts-rate { font-size: 12px; }
+  body.tts-open .app { padding-bottom: 64px; }
+}
+@media print { .tts, .ch-listen { display: none !important; } .verse.tts-cur { background: none; box-shadow: none; } }
