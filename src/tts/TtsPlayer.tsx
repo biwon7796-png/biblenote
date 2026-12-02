@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ChapterText } from '../types';
-import { chunks, loadVoices, pickVoice, speakOnce, speakText, ttsSupported, type VoiceInfo } from './engine';
+import { chunks, loadVoices, pickVoice, recommended, speakOnce, speakText, ttsSupported, type VoiceInfo } from './engine';
 import './tts.css';
 
 /** 저장되는 말씀 듣기 설정 (settings.tts) — 성경 본문·연구 기록과 별개 */
@@ -39,7 +39,8 @@ const wait = (ms: number) => new Promise((r) => window.setTimeout(r, ms));
  */
 export function TtsPlayer(p: {
   chapterKey: string;
-  text: ChapterText;
+  /** 이 장 본문 (불러오는 중이면 null) */
+  text: ChapterText | null;
   /** 책·장 이름 (예: 창세기 1장) */
   chapterLabel: string;
   /** 절 표기 (예: 창 1:3) */
@@ -63,9 +64,24 @@ export function TtsPlayer(p: {
   const [sleepAt, setSleepAt] = useState<number | null>(null);
   const [offView, setOffView] = useState(false);
   const run = useRef(0);
+  /** 이미 처리한 재생 요청 */
+  const handled = useRef(0);
   const st = useRef({ cur: null as number | null, range: null as typeof range, advancing: false, key: p.chapterKey, errors: 0 });
-  const props = useRef(p);
-  props.current = p;
+  // 다음 장을 불러오는 동안에는 직전 장 본문으로 화면을 그린다
+  const lastText = useRef<ChapterText | null>(p.text);
+  if (p.text) lastText.current = p.text;
+  const text = (p.text ?? lastText.current) as ChapterText;
+  const props = useRef({ ...p, text });
+  props.current = { ...p, text };
+  // 설정은 바꾸는 즉시 재생에 반영 (저장된 설정이 다시 그려지기 전에도)
+  const prefsRef = useRef(p.prefs);
+  useEffect(() => {
+    prefsRef.current = { ...prefsRef.current, ...p.prefs };
+  }, [p.prefs]);
+  const savePrefs = useCallback((patch: Partial<TtsPrefs>) => {
+    prefsRef.current = { ...prefsRef.current, ...patch };
+    props.current.save(patch);
+  }, []);
   const userScrollAt = useRef(0);
   const voice = voices ? pickVoice(voices, p.prefs.voice, online) : null;
   const voiceRef = useRef(voice);
@@ -148,16 +164,16 @@ export function TtsPlayer(p: {
       let v = from;
       // 장 처음부터면 책·장 이름을 먼저
       if (from === verses[0]?.v && rg.kind === 'chapter') {
-        const r = speakOnce(props.current.chapterLabel, voiceRef.current?.voice ?? null, props.current.prefs.rate);
+        const r = speakOnce(props.current.chapterLabel, voiceRef.current?.voice ?? null, prefsRef.current.rate);
         await r.done;
         if (id !== run.current) return;
-        await wait(300 / props.current.prefs.rate);
+        await wait(300 / prefsRef.current.rate);
       }
       while (id === run.current) {
         const verse = verses.find((x) => x.v === v);
         if (!verse || v > rg.to) {
           // 범위 끝
-          const pr = props.current.prefs;
+          const pr = prefsRef.current;
           if (sleep === 'chapter') return stop('취침 타이머 — 이 장 끝에서 멈췄습니다');
           if (pr.repeat) {
             v = rg.from;
@@ -176,12 +192,12 @@ export function TtsPlayer(p: {
         show(v);
         props.current.save({ last: { key: props.current.chapterKey, verse: v } });
         const body = speakText(verse.t);
-        const text = props.current.prefs.numbers ? `${v}절. ${body}` : body;
+        const text = prefsRef.current.numbers ? `${v}절. ${body}` : body;
         let ok = true;
         for (const part of chunks(text)) {
           let tries = 0;
           for (;;) {
-            const r = await speakOnce(part, voiceRef.current?.voice ?? null, props.current.prefs.rate).done;
+            const r = await speakOnce(part, voiceRef.current?.voice ?? null, prefsRef.current.rate).done;
             if (id !== run.current) return;
             if (r.kind === 'end') {
               st.current.errors = 0;
@@ -210,7 +226,7 @@ export function TtsPlayer(p: {
           if (!ok) break;
         }
         if (!ok) props.current.toast(`${props.current.verseLabel(v)} 을(를) 읽지 못해 건너뜁니다`);
-        await wait(380 / props.current.prefs.rate);
+        await wait(380 / prefsRef.current.rate);
         v++;
       }
     },
@@ -221,19 +237,20 @@ export function TtsPlayer(p: {
 
   // 새 요청 (장 듣기 · 이 절부터 · 고른 절)
   useEffect(() => {
-    if (!p.request || !voices) return;
+    if (!p.request || !voices || !p.text || handled.current === p.request.seq) return;
     if (!voices.length) return;
+    handled.current = p.request.seq;
     const last = p.text.verses[p.text.verses.length - 1]?.v ?? 1;
     const rg = { from: p.request.from, to: Math.min(p.request.to ?? last, last), kind: p.request.kind };
     st.current.range = rg;
     setRange(rg);
     setMini(false);
     void playRef.current(rg.from);
-  }, [p.request?.seq, voices]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [p.request?.seq, voices, !!p.text]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // 장이 바뀜: 연속 재생이면 새 장 처음부터, 사용자가 옮긴 것이면 멈춤
   useEffect(() => {
-    if (st.current.key === p.chapterKey) return;
+    if (!p.text || st.current.key === p.chapterKey) return;
     st.current.key = p.chapterKey;
     if (st.current.advancing) {
       st.current.advancing = false;
@@ -284,7 +301,7 @@ export function TtsPlayer(p: {
   };
   const resume = () => void play(st.current.cur ?? range?.from ?? 1);
   const step = (d: number) => {
-    const vs = p.text.verses.map((x) => x.v);
+    const vs = text.verses.map((x) => x.v);
     const at = vs.indexOf(st.current.cur ?? range?.from ?? vs[0]);
     const next = vs[Math.max(0, Math.min(vs.length - 1, at + d))];
     if (range && (next < range.from || next > range.to)) setRange((r) => (r ? { ...r, from: Math.min(r.from, next), to: Math.max(r.to, next) } : r));
@@ -294,7 +311,7 @@ export function TtsPlayer(p: {
     if (status === 'playing') void play(next);
     else show(next, true);
   };
-  const restart = () => void play(range?.from ?? p.text.verses[0]?.v ?? 1);
+  const restart = () => void play(range?.from ?? text.verses[0]?.v ?? 1);
   const preview = (v: VoiceInfo) => {
     if (status === 'playing') pause();
     window.speechSynthesis.cancel();
@@ -302,7 +319,8 @@ export function TtsPlayer(p: {
   };
   const choose = (v: VoiceInfo) => {
     if (!v.local) props.current.toast('온라인 음성: 인터넷이 필요하고, 읽는 성경 본문이 음성 서비스 제공자에게 전송될 수 있습니다');
-    p.save({ voice: v.id });
+    savePrefs({ voice: v.id });
+    voiceRef.current = v;
     if (status === 'playing') void play(st.current.cur ?? 1);
   };
 
@@ -360,7 +378,7 @@ export function TtsPlayer(p: {
             ◎
           </button>
         )}
-        <select className="tts-rate" aria-label="재생 속도" title="재생 속도" value={p.prefs.rate} onChange={(e) => (p.save({ rate: Number(e.target.value) }), status === 'playing' && void play(st.current.cur ?? 1))}>
+        <select className="tts-rate" aria-label="재생 속도" title="재생 속도" value={p.prefs.rate} onChange={(e) => (savePrefs({ rate: Number(e.target.value) }), status === 'playing' && void play(st.current.cur ?? 1))}>
           {RATES.map((r) => (
             <option key={r} value={r}>
               {r}×
@@ -384,13 +402,13 @@ export function TtsPlayer(p: {
               ↺ 다시 시작
             </button>
             <label className="tts-check">
-              <input type="checkbox" checked={p.prefs.repeat} onChange={(e) => p.save({ repeat: e.target.checked })} /> {range?.kind === 'range' ? '고른 절 반복' : '이 장 반복'}
+              <input type="checkbox" checked={p.prefs.repeat} onChange={(e) => savePrefs({ repeat: e.target.checked })} /> {range?.kind === 'range' ? '고른 절 반복' : '이 장 반복'}
             </label>
             <label className="tts-check">
-              <input type="checkbox" checked={p.prefs.continuous} onChange={(e) => p.save({ continuous: e.target.checked })} /> 다음 장 이어서
+              <input type="checkbox" checked={p.prefs.continuous} onChange={(e) => savePrefs({ continuous: e.target.checked })} /> 다음 장 이어서
             </label>
             <label className="tts-check">
-              <input type="checkbox" checked={p.prefs.numbers} onChange={(e) => p.save({ numbers: e.target.checked })} /> 절 번호 읽기
+              <input type="checkbox" checked={p.prefs.numbers} onChange={(e) => savePrefs({ numbers: e.target.checked })} /> 절 번호 읽기
             </label>
             <label className="tts-check">
               취침 타이머
@@ -411,6 +429,7 @@ export function TtsPlayer(p: {
                   <span className="tts-vname">{v.name}</span>
                   <span className={`tts-tag ${v.local ? 'local' : 'online'}`}>{v.local ? '기기 내장 · 오프라인 가능' : '온라인 · 인터넷 필요'}</span>
                   {v.gender && <span className="tts-tag">{v.gender}</span>}
+                  {recommended(voices ?? []) === v && <span className="tts-tag rec">추천</span>}
                 </label>
                 <button type="button" className="link-btn" onClick={() => preview(v)} disabled={!v.local && !online} aria-label={`${v.name} 미리 듣기`}>
                   미리 듣기

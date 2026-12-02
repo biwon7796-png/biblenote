@@ -21,7 +21,8 @@
     "test:sw-update": "node tests/sw-update.cjs",
     "test:explore": "node tests/explore.cjs",
     "test:guide": "node tests/guide.cjs",
-    "test:sermon-print": "node tests/sermon-print.cjs"
+    "test:sermon-print": "node tests/sermon-print.cjs",
+    "test:tts": "node tests/tts.cjs"
   },
   "dependencies": {
     "@fontsource-variable/noto-sans-kr": "5.3.1",

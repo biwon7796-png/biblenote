@@ -70,8 +70,11 @@ function toInfo(all: SpeechSynthesisVoice[]): VoiceInfo[] {
 /** 저장된 음성 → 지금 쓸 음성 (없거나 오프라인이면 기기 내장 한국어 음성으로 폴백) */
 export function pickVoice(list: VoiceInfo[], wanted: string | undefined, online: boolean): VoiceInfo | null {
   const usable = online ? list : list.filter((v) => v.local);
-  return usable.find((v) => v.id === wanted) ?? usable[0] ?? null;
+  // 사용자가 고르기 전에는 기기 내장 음성부터 (본문을 밖으로 보내지 않고 오프라인에서도 되는 쪽)
+  return usable.find((v) => v.id === wanted) ?? usable.find((v) => v.local) ?? usable[0] ?? null;
 }
+/** 추천 표시: 이름이 품질을 밝힌 음성 중 가장 위 (실제 품질은 미리 듣고 판단) */
+export const recommended = (list: VoiceInfo[]) => list.find((v) => v.score >= 30) ?? null;
 
 /**
  * 낭독용 글자: 화면의 본문은 그대로 두고, 읽을 때만 기호를 정리한다.

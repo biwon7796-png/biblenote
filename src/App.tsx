@@ -1506,15 +1506,17 @@ export default function App() {
           />
         </Suspense>
       )}
-      {ttsOpen && text && ref && (
+      {ttsOpen && ref && (
         <Suspense fallback={null}>
           <TtsPlayer
             chapterKey={key}
-            text={text}
+            // 다음 장을 불러오는 동안에도 재생기를 유지한다 (이 장 본문이 오기 전에는 null)
+            text={text && text.book === ref.book && text.chapter === ref.chapter ? text : null}
             chapterLabel={label}
             verseLabel={(v) => formatRefs(selRefs([v]), index)}
             prefs={ttsPrefs}
-            save={(patch) => update({ tts: { ...ttsPrefs, ...patch } as unknown as Record<string, unknown> })}
+            // 같은 순간 여러 번 저장해도(속도 바꾼 직후 위치 저장 등) 앞의 변경이 지워지지 않게 최신 설정에 합친다
+            save={(patch) => update({ tts: { ...ttsPrefs, ...(settingsRef.current?.tts as Partial<TtsPrefs> | undefined), ...patch } as unknown as Record<string, unknown> })}
             request={ttsReq}
             onAdvance={() => {
               if (pos < 0 || pos >= chapters.length - 1) return false;
