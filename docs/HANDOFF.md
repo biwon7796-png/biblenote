@@ -2,13 +2,15 @@
 
 다음 작업자(사람 또는 AI)가 이 파일만 읽고 이어서 할 수 있도록 남긴다. 운영 배포는 Captain 승인 후에만 한다.
 
+> **현재 상태 (2026-12-02): PR #8~#11 병합·운영 배포 완료 — 정상 운영 단계.** 운영 main `c6bb3e0`(소스 트리 = 시험한 `2a7d67f`), 운영 번들 `index-HUHe44h4.js` (로컬 최종 빌드와 같은 해시). 아래 ‘운영 배포 결과’ 절 참조.
+
 ## 1. 기준점
 
 | 항목 | 값 |
 |---|---|
 | 운영 `main` | `31f29f2` (PR #7 통합 연구 서재 배포, 운영 221/221) |
 | 운영 주소 | https://biwon7796-png.github.io/biblenote/ |
-| 이번 작업 | PR A → B → C → D 를 차례로 쌓은 4개 초안 PR (운영 배포 전) |
+| 이번 작업 | PR A → B → C → D (#8 → #9 → #10 → #11) 순서대로 병합·운영 배포 완료 |
 
 ### Codex 작업 확인 결과
 
@@ -21,9 +23,9 @@
 | [#8](https://github.com/biwon7796-png/biblenote/pull/8) A | `claude/selection-ux` | `main` | 여러 절 선택·해제 공통화, 범위 단추, 강단 빈 막대, PDF 도구막대 고정, 서비스 워커 검증 스크립트 |
 | [#9](https://github.com/biwon7796-png/biblenote/pull/9) B | `claude/bible-explore` | `claude/selection-ux` | 오프라인 성구 검색, 탐구 메뉴, 대한성서공회 ‘다른 번역본’ |
 | [#10](https://github.com/biwon7796-png/biblenote/pull/10) C | `claude/help-guide` | `claude/bible-explore` | 사용 안내 (처음 안내 · 화면별 말풍선 · 도움말) |
-| D | `claude/sermon-print` | `claude/help-guide` | 설교 인쇄 개선 · 최종 통합 QA · 이 문서 |
+| [#11](https://github.com/biwon7796-png/biblenote/pull/11) D | `claude/sermon-print` | `claude/help-guide` | 설교 인쇄 개선 · 최종 통합 QA · 이 문서 |
 
-병합 순서: A → B → C → D (각 PR 을 병합한 뒤 다음 PR 의 base 를 main 으로 바꾼다). 모두 원격에 푸시되어 있다. force push 없음.
+병합: #8 `03351d4` → #9 `859d394` → #10 `93bbe96` → #11 `c6bb3e0` (각 병합 전 다음 PR 의 base 를 main 으로 바꿈, merge commit, force push 없음). 원격 브랜치는 지우지 않았다.
 
 ## 3. 기능 상태
 
@@ -110,8 +112,21 @@ for t in e2e editor marks research sermon library selection explore guide sermon
 
 보안·저작권 정적 점검(최종 빌드): API 키·토큰 없음 · 자동 외부 요청 없음(사용자가 누르는 링크만: Google·STEP·Bible Hub·말씀의 숲·AI 사이트·대한성서공회) · 성경 본문은 개역한글판(저작재산권 만료)만 포함.
 
-## 5. 다음 할 일
+## 5. 운영 배포 결과 (2026-12-02)
 
-1. Captain 검토 → PR #8 → #9 → #10 → D 순서로 병합 (각 병합 뒤 다음 PR base 를 main 으로).
-2. 운영 배포는 Captain 승인 후. 배포 뒤 운영 주소에 대해 전체 시험 + `sw-update` (운영 이전 버전 → 새 버전) 을 다시 돌린다.
-3. 대한성서공회 직접 연결: 사이트 접속이 허용된 환경에서 URL 규칙·66권 식별자를 확인한 뒤에만 추가 (지금은 공식 첫 화면 + 주소 복사).
+- 배포: GitHub Actions `Deploy to GitHub Pages` — #8 실행 성공, #9·#10 실행은 배포 정책(concurrency)에 따라 자동 취소, 최종 `c6bb3e0` 실행 성공. 운영 진입 번들 `index-HUHe44h4.js`.
+- 같은 빌드의 로컬 결과 재사용: 327/327 (11개 시험).
+- 운영 주소에서 다시 확인: e2e 32/32 (PWA 오프라인·A5 PDF) · selection 14/14 · explore 23/23 (오프라인 검색·대한성서공회·외부 요청 0) · guide 14/14 · sermon-print 11/11 (A4·B5 ISO·B5 JIS·A5 실제 PDF, B5 강단용 프리셋) · visual-qa 44/44 (320·390·태블릿·데스크톱).
+- 이전 운영 버전에서의 업그레이드 (PR #7 시험 때 만든 격리 프로필, 합성 자료: 밑줄 3 · 필기 1 · 연구 5 · 설교 1): 운영 사이트에서 서비스 워커가 `index-DrJoOd-D` → `index-HUHe44h4` 로 교체, 밑줄·필기·연구·설교 기록 완전 일치, 오프라인 실행 정상. 설정에는 기존 값이 모두 그대로이고 새 항목 `guide`(기존 사용자 → 자동 안내 없음) 하나만 더해짐 (의도한 동작, 시험 스크립트는 완전 일치를 요구해 이 항목을 차이로 표시).
+- 운영에서 시험 코드 결함 1건 수정: `tests/explore.cjs` 가 앱 자신의 주소(github.io)를 외부 요청으로 셌음 → 앱 주소를 내부로 처리 (앱 코드 변경 없음).
+
+## 6. 남은 HOLD · 미검증
+
+- 대한성서공회 장 단위 직접 이동 URL · 66권 식별자 (사이트 접속 불가로 미검증 → 공식 첫 화면 + 주소 복사로 대체 운영)
+- 이용 권한 미확인 관주·원어 대응 데이터 · 실제 WORBS 원본 반입 · 실제 OCR 파이프라인 · 의미 기반 검색 · 별도 AI API
+- Codex 작업: 이 환경에서 접근 불가 — 발견되면 현재 main 과 파일별로 비교해 유효한 순증가분만 반영
+- 말씀의 숲(art-bible·성경문학지도) 링크의 실제 접속 확인 (프록시 차단, 주소 규칙만 확인)
+
+## 7. 다음 할 일
+
+정상 운영 단계. 새 작업은 최신 main 에서 새 브랜치로 시작하고, 운영 배포 전 이 문서 4절의 시험을 같은 빌드에서 돌린다.
