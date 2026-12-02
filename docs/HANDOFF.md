@@ -131,13 +131,14 @@ for t in e2e editor marks research sermon library selection explore guide sermon
 
 설계 · 원인 분석 · 보안 · 검증: [docs/IMAGES.md](IMAGES.md). Supabase 동기화(PR #16)와 별개의 PR — 그림은 `img:` 키라 동기화 대상이 아니며 이 기기에만 저장(클라우드 그림 동기화는 HOLD, 별도 승인).
 
-같은 빌드(`BASE_PATH=/biblenote/`, 진입 번들 `index-ombxnBcb.js`)에서:
+main(동기화 #16 · #18) 병합 · 도구 모음 사진 아이콘 추가 뒤 최종 빌드에서:
 
 | 시험 | 결과 |
 |---|---|
 | e2e · editor · marks · research · sermon · library · selection · explore · guide · sermon-print · editor-format · tts · research-paste · orig-fonts · visual-qa | 32 · 29 · 27 · 42 · 55 · 36 · 14 · 23 · 14 · 11 · 19 · 21 · 23 · 11 · 44 = **401/401** |
-| sw-update (main `index-C-6l32nC` → 이 빌드, 합성 연구 노트 1 · 설교 1) | 11/11 — IndexedDB 완전 일치 · 오프라인 |
-| images (새 시험) | **34/34** |
+| images (iPhone 13 · iPhone SE · iPad 사진 아이콘 포함) | **35/35** |
+| sync (가짜 Supabase · 3기기) | **21/21** |
+| sw-update: 운영과 같은 빌드(`index-Doqzm6vK`, 합성 밑줄 1 · 필기 1 · 연구 1 · 설교 1) → 이 빌드(`index-ChTBz1lZ`, 운영 Supabase 공개값으로 빌드) | **11/11** — IndexedDB 완전 일치 · 오프라인 |
 
 미검증: ChatGPT 화면의 실제 클립보드(이 환경에서 접속 불가 — 실제 Mermaid SVG + 모의 글자로 검증), 실기기 Safari HEIC.
 
