@@ -22,12 +22,14 @@ export function PulpitView(p: { sermon: Sermon; refLabel: (r: VerseRef[]) => str
   const scroller = useRef<HTMLDivElement>(null);
   const lock = useRef<{ release: () => Promise<void> } | null>(null);
   const html = useMemo(() => richForPrint(s.manuscript.rich) ?? plainToHtml(s.manuscript.body), [s.manuscript]);
-  const blocks = () => [...(scroller.current?.querySelectorAll<HTMLElement>('.pl-text > :not(aside)') ?? [])];
+  // 단락 = 연구 카드(aside)와 빈 문단을 뺀 블록 (빈 문단이 ‘현재 단락’ 막대로 잡히지 않게)
+  const isBlock = (el: Element) => el.tagName !== 'ASIDE' && (!!el.textContent?.trim() || !!el.querySelector('img,hr'));
+  const blocks = () => [...(scroller.current?.querySelectorAll<HTMLElement>('.pl-text > *') ?? [])].filter(isBlock);
   const headings = useMemo(() => {
     const d = new DOMParser().parseFromString(`<body>${html}</body>`, 'text/html');
     // 단락 번호는 연구 카드(aside)를 뺀 순서 — 화면의 단락 이동과 같은 기준
     return [...d.body.children]
-      .filter((el) => el.tagName !== 'ASIDE')
+      .filter(isBlock)
       .map((el, i) => ({ i, tag: el.tagName, text: el.textContent ?? '' }))
       .filter((x) => /^H[1-3]$/.test(x.tag));
   }, [html]);

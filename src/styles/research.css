@@ -261,3 +261,5 @@ body.rx-sheet-open { overflow: hidden; }
 .lib-sheet .lib-tab { flex: 1; min-height: 0; }
 .lib-sheet-close { position: absolute; right: 8px; top: 6px; z-index: 2; }
 .rt blockquote { border-left: 3px solid color-mix(in srgb, var(--brand) 35%, var(--rule-strong)); margin: 0.6em 0; padding: 0.1em 0 0.1em 0.9em; color: var(--ink-2); }
+.sel-bar .btn.sel-range.on { background: color-mix(in srgb, var(--brand) 12%, #fffdf8); border-color: var(--brand); color: var(--brand); }
+@media (max-width: 420px) { .sel-bar .btn.sel-range:not(.on) { padding: 7px 8px; } }

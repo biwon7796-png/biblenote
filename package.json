@@ -16,6 +16,7 @@
     "test:research": "node tests/research.cjs",
     "test:sermon": "node tests/sermon.cjs",
     "test:library": "node tests/library.cjs",
+    "test:selection": "node tests/selection.cjs",
     "import-bible": "node scripts/import-bible.mjs"
   },
   "dependencies": {
