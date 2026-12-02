@@ -138,6 +138,10 @@
 .pd-study .rt p { white-space: pre-wrap; }
 
 /* 좁은 휴대폰(≤380px): 버튼·선택 상자를 조금 줄여 두 줄을 지킨다 */
+/* 휴대폰(≤400px): 사진 단추 앞 구분선을 숨겨 둘째 줄이 한 줄로 들어가게 */
+@media (max-width: 400px) {
+  .rt-sep.img-sep { display: none; }
+}
 @media (max-width: 380px) {
   :root { --rt-tb-h: 28px; }
   .rt-toolbar { margin-left: -6px; margin-right: -6px; padding: 4px; }
@@ -146,7 +150,6 @@
   .rt-select.size { width: 4.4em; }
   .rt-select.block { width: 4.9em; }
   .rt-sep { margin: 0 2px; }
-  .rt-sep.img-sep { display: none; }
   .rt-btn.narrow { width: 13px; }
 }
 /* 아주 좁은 화면(≤340px): 서식 복사·밑줄 색 단추가 더해져도 두 줄 유지 (단추 너비 26px — 누르기 최소 24px 이상) */
