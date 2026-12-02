@@ -95,6 +95,8 @@ export function SelectionBar(p: {
   /** 범위 조작(Shift 대신): 켜면 다음에 누른 절까지 일괄 선택·해제 */
   range?: { on: boolean; toggle: () => void };
   onExplore?: () => void;
+  /** 고른 절 듣기 (음성 낭독) */
+  onListen?: () => void;
   /** 넓은 화면: 본문 단 안쪽에 두어 오른쪽 + 단추 줄을 가리지 않게 */
   style?: React.CSSProperties;
 }) {
@@ -123,6 +125,14 @@ export function SelectionBar(p: {
       {p.onExplore && !p.editing && (
         <button type="button" className="btn" onClick={p.onExplore} title="성경 탐구 — 성구 검색·원어·구글·AI 질문·예술·역사">
           탐구
+        </button>
+      )}
+      {p.onListen && !p.editing && (
+        <button type="button" className="btn sel-listen-btn" onClick={p.onListen} aria-label="고른 절 듣기" title="고른 절 듣기 (음성 낭독)">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" />
+            <path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" />
+          </svg>
         </button>
       )}
       {p.range && <RangeToggle {...p.range} />}

@@ -358,6 +358,27 @@ const idb = (p) => p.evaluate(() => new Promise((res) => { const r = indexedDB.o
       assert(mini.width < vw * 0.7 && panel.y >= vh * 0.35, JSON.stringify({ mini, panel }));
       return `재생기 높이 ${Math.round(bar.height)}px (화면의 ${Math.round((bar.height / vh) * 100)}%) · 작게 ${Math.round(mini.width)}px`;
     });
+    if (name === 'iPhone 13')
+      await check(`${name}: 기존 여러 절 선택(범위 단추 + 떨어진 절)으로 고른 절만 듣기`, async () => {
+        await mp.tap('.tts button[aria-label="말씀 듣기 닫기"]').catch(() => {});
+        await mp.tap('.mode-btn[data-mode="study"]');
+        await mp.waitForTimeout(500);
+        if (await mp.locator('.rx-list.overlay').count()) await mp.keyboard.press('Escape');
+        const tapV = async (v) => { await mp.locator(`#v${v} .vnum`).scrollIntoViewIfNeeded(); await mp.tap(`#v${v} .vnum`); await mp.waitForTimeout(120); };
+        await tapV(2);
+        await mp.tap('.sel-bar .sel-range');
+        await tapV(4);
+        await tapV(7);
+        const chosen = await mp.locator('.verse.selected').evaluateAll((xs) => xs.map((x) => Number(x.id.slice(1))));
+        const bar = await mp.locator('.sel-bar').evaluate((e) => e.scrollWidth - e.clientWidth);
+        await mp.evaluate(() => (window.__tts.log = []));
+        await mp.tap('.sel-bar button[aria-label="고른 절 듣기"]');
+        await mp.waitForFunction(() => window.__tts.log.filter((x) => x.text.trim()).length >= 4 && !document.querySelector('.verse.tts-cur'), null, { timeout: 20000 });
+        const heard = (await mp.evaluate(() => window.__tts.log.filter((x) => x.text.trim()).map((x) => x.text))).join(' ');
+        const want = (await Promise.all([2, 3, 4, 7].map((v) => mp.locator(`#v${v} .vt`).innerText()))).join(' ');
+        assert(JSON.stringify(chosen) === '[2,3,4,7]' && bar <= 0 && heard === want, JSON.stringify({ chosen, bar, heard: heard.slice(0, 60) }));
+        return '2–4(범위) + 7 → 2·3·4·7절만 읽고 멈춤 · 선택 막대 넘침 0';
+      });
     await mc.close();
   }
   global.cur = p;

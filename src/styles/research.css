@@ -266,3 +266,10 @@ body.rx-sheet-open { overflow: hidden; }
 @media (pointer: coarse), (max-width: 999px) { .sel-range { display: inline-flex; } }
 .sel-bar .btn.sel-range.on { background: color-mix(in srgb, var(--brand) 12%, #fffdf8); border-color: var(--brand); color: var(--brand); }
 @media (max-width: 420px) { .sel-bar .btn.sel-range:not(.on) { padding: 7px 8px; } }
+.sel-bar .btn.sel-listen-btn { padding: 7px 9px; display: inline-grid; place-items: center; }
+/* 아주 좁은 화면(≤340px): ‘고른 절 듣기’ 가 더해져도 선택 막대가 한 줄 안에 */
+@media (max-width: 340px) {
+  .sel-bar { gap: 4px; padding: 6px 6px 6px 10px; }
+  .sel-bar .btn { padding: 6px 7px; font-size: 12.5px; }
+  .sel-bar .btn.sel-listen-btn { padding: 6px 6px; }
+}

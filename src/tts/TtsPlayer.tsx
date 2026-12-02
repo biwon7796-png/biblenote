@@ -20,6 +20,8 @@ export interface TtsRequest {
   to?: number;
   /** range: 고른 절만 (반복은 이 범위) · chapter: 장 끝까지 (연속 재생이면 다음 장) */
   kind: 'chapter' | 'range';
+  /** 떨어진 절을 고른 경우 그 절들만 (예: 2·3·7절) */
+  only?: number[];
 }
 
 const RATES = [0.7, 0.8, 0.9, 1, 1.1, 1.25, 1.5];
@@ -57,7 +59,7 @@ export function TtsPlayer(p: {
   const [online, setOnline] = useState(() => navigator.onLine);
   const [status, setStatus] = useState<'idle' | 'playing' | 'paused'>('idle');
   const [cur, setCur] = useState<number | null>(null);
-  const [range, setRange] = useState<{ from: number; to: number; kind: 'chapter' | 'range' } | null>(null);
+  const [range, setRange] = useState<{ from: number; to: number; kind: 'chapter' | 'range'; only?: number[] } | null>(null);
   const [panel, setPanel] = useState(false);
   const [mini, setMini] = useState(false);
   const [sleep, setSleep] = useState<string>('');
@@ -187,6 +189,11 @@ export function TtsPlayer(p: {
           return stop();
         }
         if (sleepAt && Date.now() >= sleepAt) return stop('취침 타이머 — 낭독을 멈췄습니다');
+        // 떨어진 절을 고른 경우: 고르지 않은 절은 건너뜀
+        if (rg.only && !rg.only.includes(v)) {
+          v++;
+          continue;
+        }
         st.current.cur = v;
         setCur(v);
         show(v);
@@ -241,7 +248,7 @@ export function TtsPlayer(p: {
     if (!voices.length) return;
     handled.current = p.request.seq;
     const last = p.text.verses[p.text.verses.length - 1]?.v ?? 1;
-    const rg = { from: p.request.from, to: Math.min(p.request.to ?? last, last), kind: p.request.kind };
+    const rg = { from: p.request.from, to: Math.min(p.request.to ?? last, last), kind: p.request.kind, only: p.request.only && p.request.only.length > 1 ? p.request.only : undefined };
     st.current.range = rg;
     setRange(rg);
     setMini(false);
@@ -324,8 +331,8 @@ export function TtsPlayer(p: {
     if (status === 'playing') void play(st.current.cur ?? 1);
   };
 
-  const total = range ? range.to - range.from + 1 : 0;
-  const done = range && cur != null ? cur - range.from + (status === 'idle' ? 1 : 0) : 0;
+  const total = range ? range.only?.length ?? range.to - range.from + 1 : 0;
+  const done = range && cur != null ? (range.only ? range.only.filter((x) => x < cur).length : cur - range.from) + (status === 'idle' ? 1 : 0) : 0;
   const where = cur != null ? p.verseLabel(cur) : range ? p.verseLabel(range.from) : p.chapterLabel;
 
   if (voices && !voices.length) {

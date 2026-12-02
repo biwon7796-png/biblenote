@@ -869,7 +869,7 @@ export default function App() {
    */
   // ── 말씀 듣기 ──
   const ttsPrefs: TtsPrefs = { rate: 1, numbers: false, continuous: true, repeat: false, ...(s.tts as Partial<TtsPrefs> | undefined) };
-  const listen = (from: number, to?: number, kind: TtsRequest['kind'] = 'chapter') => {
+  const listen = (from: number, to?: number, kind: TtsRequest['kind'] = 'chapter', only?: number[]) => {
     // iOS Safari 등은 사용자가 누른 그 순간에 시작한 음성만 허락한다 → 누를 때 소리 없는 빈 발화로 음성 엔진을 깨워 둔다
     if ('speechSynthesis' in window && typeof SpeechSynthesisUtterance !== 'undefined') {
       const u = new SpeechSynthesisUtterance(' ');
@@ -877,7 +877,7 @@ export default function App() {
       window.speechSynthesis.speak(u);
     }
     setTtsOpen(true);
-    setTtsReq((r) => ({ seq: (r?.seq ?? 0) + 1, from, to, kind }));
+    setTtsReq((r) => ({ seq: (r?.seq ?? 0) + 1, from, to, kind, only }));
   };
   const listenChapter = () => {
     if (!text) return;
@@ -1575,6 +1575,10 @@ export default function App() {
           onDone={finishRangeEdit}
           range={{ on: rangeMode, toggle: () => setRangeMode(!rangeMode) }}
           onExplore={exploreSelected}
+          onListen={() => {
+            const vs = [...selected].sort((a, b) => a - b);
+            if (vs.length) listen(vs[0], vs[vs.length - 1], 'range', vs);
+          }}
           onClear={() => {
             setSelected(new Set());
             anchor.current = null;
