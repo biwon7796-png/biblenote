@@ -1,4 +1,6 @@
-import { DATA_SCHEMA_VERSION, getAll, mergeAll } from './db';
+import { DATA_SCHEMA_VERSION, getAll, mergeAll, type LibraryBackup } from './db';
+import { getAllLibraryRows } from '../library/store';
+import { normalizeResource, type Resource } from '../library/model';
 import type { StudyNote, Underline, VerseNote } from '../types';
 import { sanitizeRich } from '../editor/format';
 import { normalizeRefs } from '../lib/refs';
@@ -13,9 +15,9 @@ export interface BackupFile {
   schemaVersion: number;
   appVersion: string;
   exportedAt: string;
-  counts: { underlines: number; notes: number; studyNotes: number; sermons?: number };
-  /** sermons: 설교 프로젝트(자료·개요·원고·연결) — 예전 백업에는 없다 */
-  data: { underlines: Underline[]; notes: VerseNote[]; studyNotes: StudyNote[]; sermons?: Sermon[] };
+  counts: { underlines: number; notes: number; studyNotes: number; sermons?: number; library?: number; libraryFiles?: number };
+  /** sermons: 설교 프로젝트 · library: 연구 서재(자료 정보·본문 조각·선택한 원본 파일) — 예전 백업에는 없다 */
+  data: { underlines: Underline[]; notes: VerseNote[]; studyNotes: StudyNote[]; sermons?: Sermon[]; library?: LibraryBackup };
 }
 
 /** 백업 파일 형식 마이그레이션: n → n+1. 새 스키마가 생기면 단계를 덧붙인다. */
@@ -23,20 +25,30 @@ const BACKUP_MIGRATIONS: Record<number, (b: BackupFile) => BackupFile> = {
   // 1: (b) => ({ ...b, schemaVersion: 2, data: { ... } }),
 };
 
-export async function createBackup(): Promise<BackupFile> {
+const toBase64 = (b: Blob) =>
+  new Promise<string>((res, rej) => {
+    const r = new FileReader();
+    r.onload = () => res(String(r.result).split(',')[1] ?? '');
+    r.onerror = () => rej(r.error);
+    r.readAsDataURL(b);
+  });
+/** includeFiles: 이 기기에 보관한 원본 파일(PDF 등)까지 넣는다 — 기본은 색인·연결 정보만 */
+export async function createBackup(includeFiles = false): Promise<BackupFile> {
   const data = await getAll();
+  const lib = await getAllLibraryRows(includeFiles);
+  const files = includeFiles ? await Promise.all(lib.files.map(async (f) => ({ id: f.id, name: f.value.name, type: f.value.type, size: f.value.size, hash: f.value.hash, data: await toBase64(f.value.blob) }))) : undefined;
   return {
     format: BACKUP_FORMAT,
     schemaVersion: DATA_SCHEMA_VERSION,
     appVersion: __APP_VERSION__,
     exportedAt: new Date().toISOString(),
-    counts: { underlines: data.underlines.length, notes: data.notes.length, studyNotes: data.studyNotes.length, sermons: data.sermons.length },
-    data,
+    counts: { underlines: data.underlines.length, notes: data.notes.length, studyNotes: data.studyNotes.length, sermons: data.sermons.length, library: lib.resources.length, libraryFiles: files?.length ?? 0 },
+    data: { ...data, library: { resources: lib.resources, sections: lib.sections, files, types: lib.types } },
   };
 }
 
-export async function downloadBackup() {
-  const backup = await createBackup();
+export async function downloadBackup(includeFiles = false) {
+  const backup = await createBackup(includeFiles);
   const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
   const a = document.createElement('a');
   const d = new Date();
@@ -101,10 +113,43 @@ export function parseBackup(text: string): BackupFile {
         return n;
       });
   } else delete b.data.sermons;
+  // 발췌 출처(선택): 글자만
+  for (const n of b.data.studyNotes) {
+    if (Array.isArray(n.sources)) {
+      const str = (v: unknown, m: number) => (typeof v === 'string' ? v.slice(0, m) : undefined);
+      n.sources = n.sources
+        .filter((x) => x && typeof x.resourceId === 'string' && typeof x.text === 'string')
+        .slice(0, 500)
+        .map((x) => ({ resourceId: x.resourceId.slice(0, 64), title: str(x.title, 300) ?? '', author: str(x.author, 200), edition: str(x.edition, 60), publisher: str(x.publisher, 200), year: str(x.year, 20), page: Number.isInteger(x.page) ? x.page : undefined, printed: str(x.printed, 20), locator: str(x.locator, 200), text: x.text.slice(0, 20000), at: str(x.at, 40) ?? '' }));
+    } else delete n.sources;
+  }
+  // 연구 서재(선택): 자료 정보는 형식대로 다시 만들고, 본문 조각은 글자만 남긴다 (HTML 을 그리지 않으므로 글자로 충분)
+  const L = b.data.library;
+  if (L && Array.isArray(L.resources)) {
+    const ok = (id: unknown): id is string => typeof id === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(id);
+    const resources = (L.resources as unknown as Resource[]).filter((r) => r && ok(r.id)).map((r) => normalizeResource(r));
+    const ids = new Set(resources.map((r) => r.id));
+    const str = (v: unknown, m: number) => (typeof v === 'string' ? v.slice(0, m) : undefined);
+    b.data.library = {
+      resources,
+      sections: (Array.isArray(L.sections) ? L.sections : [])
+        .filter((x) => x && typeof x.key === 'string' && /^[A-Za-z0-9_-]{1,64}:\d{6}$/.test(x.key) && ids.has(x.key.slice(0, x.key.lastIndexOf(':'))))
+        .map((x) => {
+          const v = (x.value ?? {}) as Record<string, unknown>;
+          return { key: x.key, value: { text: str(v.text, 500000) ?? '', title: str(v.title, 300), page: Number.isInteger(v.page) ? v.page : undefined, printed: str(v.printed, 20), kind: str(v.kind, 20) } };
+        }),
+      files: Array.isArray(L.files) ? L.files.filter((f) => f && ids.has(f.id) && typeof f.data === 'string' && /^[A-Za-z0-9+/=]*$/.test(f.data)).map((f) => ({ id: f.id, name: str(f.name, 300) ?? '', type: str(f.type, 100) ?? '', size: Number(f.size) || 0, hash: str(f.hash, 80) ?? '', data: f.data })) : undefined,
+      types: Array.isArray(L.types) ? (L.types as { key?: unknown; label?: unknown; group?: unknown; custom?: unknown }[]).filter((t) => t && typeof t.key === 'string' && typeof t.label === 'string').map((t) => ({ key: String(t.key).slice(0, 60), label: String(t.label).slice(0, 60), group: typeof t.group === 'string' ? t.group : 'other', custom: t.custom === true })) : null,
+    };
+  } else delete b.data.library;
   return b;
 }
 
 export async function restoreBackup(file: File) {
   const b = parseBackup(await file.text());
-  return mergeAll(b.data);
+  const r = await mergeAll(b.data);
+  // 원본 파일이 백업에 없던 자료: 이 기기에 사본이 없으면 다시 연결해야 열람할 수 있다
+  const withFiles = new Set((b.data.library?.files ?? []).map((f) => f.id));
+  const needRelink = (b.data.library?.resources ?? []).filter((x) => (x as Resource).file?.fileHash && !withFiles.has(x.id)).length;
+  return { ...r, needRelink };
 }

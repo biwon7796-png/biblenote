@@ -4,7 +4,7 @@ import { deleteRecord, getAllStudyNotes, putRecord } from './db';
 import { cancelSave, now, saveLater, uid } from '../lib/util';
 import { buildChapterIndex, chapterOrder, normalizeRefs, pickColor } from '../lib/refs';
 
-export type StudyPatch = Partial<Pick<StudyNote, 'title' | 'body' | 'rich' | 'tags' | 'color' | 'refs'>>;
+export type StudyPatch = Partial<Pick<StudyNote, 'title' | 'body' | 'rich' | 'tags' | 'color' | 'refs' | 'sources'>>;
 
 /**
  * 연구 노트 저장소 — 세 보기 모드가 함께 쓰는 단 하나의 연구 데이터.

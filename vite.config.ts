@@ -33,7 +33,8 @@ export default defineConfig({
       },
       workbox: {
         // 앱 셸, 성경 본문 JSON, 한글 폰트(woff2)까지 모두 미리 캐시 → 완전 오프라인 동작
-        globPatterns: ['**/*.{js,css,html,svg,png,json,woff2}'],
+        // mjs: PDF 열람기 작업자(pdf.js worker) — 이 기기에 보관한 PDF 를 오프라인에서도 열기 위해
+        globPatterns: ['**/*.{js,mjs,css,html,svg,png,json,woff2}'],
         // 연구 노트용 한글 글꼴(프리텐다드·본고딕·나눔명조·나눔손글씨)은 수 MB 라 미리 받지 않고,
         // 처음 쓸 때 받은 글자 묶음만 아래 runtimeCaching 으로 오프라인 저장한다.
         // (히브리어·헬라어 글꼴은 수십 KB 라 위 globPatterns 로 미리 저장)

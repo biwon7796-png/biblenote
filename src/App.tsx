@@ -25,7 +25,11 @@ import { now as nowIso, uid as newId } from './lib/util';
 import { useStudyNotes, type StudyPatch } from './data/useStudyNotes';
 import { colorOf as studyColor, formatRefs, isEmptyStudy, numText, versesIn, verseRuns } from './lib/refs';
 import type { StudyMarks, VerseStudy } from './components/Chapter';
-import type { StudyNote, ViewMode } from './types';
+import type { StudyNote, StudySource, ViewMode } from './types';
+import { useLibrary } from './library/useLibrary';
+import { citation, rangeHitsChapter, rangeVersesIn, typeOf, type Excerpt, type Resource, type ScriptureRange } from './library/model';
+import type { ExcerptTarget } from './library/LibraryParts';
+import { getSection } from './library/store';
 // 연구 모드 전용 화면은 연구 모드에 들어갈 때 불러온다 (첫 화면 용량 유지)
 const ResearchList = lazy(() => import('./components/research/ResearchList').then((m) => ({ default: m.ResearchList })));
 // 설교 준비 모드는 그 모드에 들어갈 때 불러온다
@@ -37,6 +41,11 @@ const pulpitMod = () => import('./sermon/Pulpit');
 const PulpitView = lazy(() => pulpitMod().then((m) => ({ default: m.PulpitView })));
 const SermonPrintDialog = lazy(() => pulpitMod().then((m) => ({ default: m.SermonPrintDialog })));
 const SermonPrintDocument = lazy(() => pulpitMod().then((m) => ({ default: m.SermonPrintDocument })));
+// 연구 서재는 열 때 불러온다
+const libParts = () => import('./library/LibraryParts');
+const LibraryPanel = lazy(() => import('./library/LibraryPanel').then((m) => ({ default: m.LibraryPanel })));
+const ResearchLibraryTab = lazy(() => libParts().then((m) => ({ default: m.ResearchLibraryTab })));
+const LibraryAnnotCard = lazy(() => libParts().then((m) => ({ default: m.LibraryAnnotCard })));
 const ResearchEditor = lazy(() => import('./components/research/ResearchEditor').then((m) => ({ default: m.ResearchEditor })));
 import { AnnotationCard, CurveOverlay, Resizer, SelectionBar } from './components/research/Links';
 
@@ -61,6 +70,12 @@ export default function App() {
   const notes = useChapterNotes(ref);
   const study = useStudyNotes();
   const sermons = useSermons();
+  const lib = useLibrary();
+  const [libOpen, setLibOpen] = useState(false);
+  const [libFocus, setLibFocus] = useState<string | null>(null);
+  const [libSheet, setLibSheet] = useState(false);
+  const [editorRev, setEditorRev] = useState(0);
+  const openLibrary = (id?: string) => (setLibFocus(id ?? null), setLibOpen(true), setLibSheet(false));
   const wide = useMedia('(min-width: 1000px)');
   const [studyOverlay, setStudyOverlay] = useState(false);
   const [focusNoteId, setFocusNoteId] = useState<string | null>(null);
@@ -510,10 +525,27 @@ export default function App() {
   const commitPanels = (p: Partial<Settings['panels']>) => update({ panels: { ...s.panels, ...p } }, true);
 
   // 주석 모드: 연결된 마지막 절 아래 한 번, 장 단위 연구는 장 머리 아래
+  const af = s.annotFilter ?? 'all';
+  const showPersonal = af === 'all' || af === 'personal';
+  const libChapter = useMemo(() => (ref && mode === 'annotate' ? lib.forChapter(ref.book, ref.chapter).linked : []), [lib, ref, mode]);
+  const annotLib = useMemo(() => {
+    const after = new Map<number, Resource[]>();
+    const top: Resource[] = [];
+    if (!ref) return { after, top };
+    const show = (r: Resource) => af === 'all' || af === 'library' || af === `type:${r.type}` || af === `res:${r.id}`;
+    for (const r of libChapter.filter(show)) {
+      // 연결 범위가 이 장에서 끝나는 절 아래 (장·책 전체 연결은 장 머리)
+      const rs = [...r.refs, ...r.sections.flatMap((x) => x.refs ?? [])].filter((x) => rangeHitsChapter(x, ref.book, ref.chapter));
+      const end = Math.max(...rs.map((x) => rangeVersesIn(x, ref.chapter)[1]));
+      if (!Number.isFinite(end)) top.push(r);
+      else (after.get(end) ?? after.set(end, []).get(end)!).push(r);
+    }
+    return { after, top };
+  }, [libChapter, ref, af]);
   const annot = useMemo(() => {
     const after = new Map<number, StudyNote[]>();
     const top: StudyNote[] = [];
-    if (!ref) return { after, top };
+    if (!ref || !showPersonal) return { after, top };
     for (const n of chapterStudies) {
       const vs = versesIn(n, ref);
       if (!vs.length) top.push(n);
@@ -523,7 +555,21 @@ export default function App() {
       }
     }
     return { after, top };
-  }, [chapterStudies, ref]);
+  }, [chapterStudies, ref, showPersonal]);
+  const libCard = (r: Resource) => (
+    <Suspense key={`lib:${r.id}`} fallback={null}>
+      <LibraryAnnotCard
+        r={r}
+        types={lib.types}
+        books={index?.books ?? []}
+        book={ref!.book}
+        chapter={ref!.chapter}
+        open={expanded.has(`lib:${r.id}`)}
+        onToggle={() => setExpanded((cur) => { const x = new Set(cur); const k = `lib:${r.id}`; if (x.has(k)) x.delete(k); else x.add(k); return x; })}
+        onOpen={() => openLibrary(r.id)}
+      />
+    </Suspense>
+  );
   const card = (n: StudyNote) => (
     <AnnotationCard
       key={n.id}
@@ -548,8 +594,11 @@ export default function App() {
     onVnumDrag,
     onPlus,
     onBadges,
-    afterVerse: mode === 'annotate' && !pure ? (v) => (annot.after.get(v)?.length ? <div className="annots">{annot.after.get(v)!.map(card)}</div> : null) : undefined,
-    beforeVerses: mode === 'annotate' && !pure && annot.top.length ? <div className="annots annots-top">{annot.top.map(card)}</div> : undefined,
+    afterVerse:
+      mode === 'annotate' && !pure
+        ? (v) => (annot.after.get(v)?.length || annotLib.after.get(v)?.length ? <div className="annots">{(annot.after.get(v) ?? []).map(card)}{(annotLib.after.get(v) ?? []).map(libCard)}</div> : null)
+        : undefined,
+    beforeVerses: mode === 'annotate' && !pure && (annot.top.length || annotLib.top.length) ? <div className="annots annots-top">{annot.top.map(card)}{annotLib.top.map(libCard)}</div> : undefined,
   };
   const shownUnderlines = useMemo(
     () => (notes.data?.underlines ?? []).filter((u) => (kindOf(u) === 'highlight' ? disp.highlight : disp.underline)),
@@ -645,6 +694,87 @@ export default function App() {
     });
     setSelected(new Set());
   };
+  // ── 연구 서재 발췌 → 개인 연구 · 설교 자료 · 클립보드 (원문 인용과 출처를 함께, 원본은 그대로) ──
+  const escH = (t: string) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+  const quoteHtml = (ex: Excerpt) => `<blockquote dir="auto">${ex.text.split(/\n{2,}/).map((x) => `<p dir="auto">${escH(x)}</p>`).join('')}</blockquote><p dir="auto">— ${escH(citation(ex.resource, ex))}</p>`;
+  const sourceOf = (ex: Excerpt): StudySource => ({ resourceId: ex.resource.id, title: ex.resource.title, author: ex.resource.author, edition: ex.resource.biblio?.edition, publisher: ex.resource.biblio?.publisher, year: ex.resource.biblio?.year, page: ex.page, printed: ex.printed, locator: ex.locator, text: ex.text.slice(0, 20000), at: nowIso() });
+  /** 발췌의 성경 범위 중 지금 장의 절들 (장·책 전체 연결이면 장 단위 연구로) */
+  const versesFor = (rs: ScriptureRange[]) => {
+    if (!ref || !text) return [];
+    const maxV = text.verses[text.verses.length - 1]?.v ?? 0;
+    const out = new Set<number>();
+    for (const r of rs) {
+      if (!rangeHitsChapter(r, ref.book, ref.chapter) || r.c1 == null) continue;
+      const [a, b] = rangeVersesIn(r, ref.chapter);
+      if (a === 1 && b === Infinity) continue;
+      for (let v = a; v <= Math.min(b, maxV); v++) out.add(v);
+    }
+    return [...out].sort((a, b) => a - b);
+  };
+  const materialTypeFor = (r: Resource): Material['type'] => {
+    const g = typeOf(lib.types, r.type).group;
+    return g === 'lang' ? 'original' : g === 'history' ? 'history' : g === 'theology' || g === 'paper' ? 'theology' : g === 'sermon' ? 'sermon' : r.type === 'illustration' ? 'illustration' : g === 'worbs' || g === 'commentary' ? 'text' : 'memo';
+  };
+  const onExcerpt = async (target: ExcerptTarget, ex: Excerpt) => {
+    const cite = citation(ex.resource, ex);
+    if (target === 'copy') {
+      try {
+        await navigator.clipboard.writeText(`“${ex.text}”\n— ${cite}`);
+        toast('출처와 함께 복사했습니다');
+      } catch {
+        toast('복사할 수 없습니다 — 브라우저가 클립보드를 막았습니다');
+      }
+      return;
+    }
+    if (target === 'sermon') {
+      if (!activeSermon) return toast('설교 준비 모드에서 설교를 먼저 여세요');
+      const where = [ex.locator, ex.page ? (ex.printed ? `${ex.printed}쪽` : `PDF ${ex.page}쪽`) : ''].filter(Boolean).join(' · ');
+      addMaterial({ type: materialTypeFor(ex.resource), title: `${ex.resource.title}${where ? ` · ${where}` : ''}`, excerpt: ex.text, note: `출처: ${cite}`, source: { kind: 'library', resourceId: ex.resource.id, title: ex.resource.title, locator: where || undefined, at: nowIso() } });
+      return;
+    }
+    if (target === 'study-append') {
+      const n = activeNote;
+      if (!n) return toast('연구 모드에서 연구 노트를 먼저 여세요');
+      flushSaves();
+      const base = n.rich ?? n.body.split('\n').map((l) => `<p dir="auto">${escH(l)}</p>`).join('');
+      study.update(n.id, { rich: base + quoteHtml(ex), body: [n.body, `“${ex.text}”`, `— ${cite}`].filter(Boolean).join('\n'), sources: [...(n.sources ?? []), sourceOf(ex)] }, { immediate: true });
+      setEditorRev((x) => x + 1);
+      return toast('열린 연구 노트에 원문 인용으로 더했습니다');
+    }
+    if (!ref) return;
+    const vs = versesFor(ex.refs);
+    const n = study.add(ref, { refs: vs.map((v) => ({ book: ref.book, chapter: ref.chapter, verse: v })), title: `${ex.resource.title} — 발췌`, chapterNotes: chapterStudies });
+    study.update(n.id, { rich: `${quoteHtml(ex)}<p dir="auto"></p>`, body: `“${ex.text}”\n— ${cite}`, sources: [sourceOf(ex)] }, { immediate: true });
+    setLibOpen(false);
+    setLibSheet(false);
+    activate(n.id, { scroll: true });
+    toast('발췌로 새 연구 노트를 만들었습니다 — 인용 아래에 개인 해설을 이어 쓰세요');
+  };
+  const libUsage = (id: string) => ({
+    studies: (study.all ?? []).filter((n) => n.sources?.some((x) => x.resourceId === id)).length,
+    sermons: (sermons.all ?? []).filter((x) => x.materials.some((m) => m.source?.kind === 'library' && m.source.resourceId === id)).length,
+  });
+  const selRanges: ScriptureRange[] = ref ? verseRuns([...selected].sort((a, b) => a - b)).map(([a, b]) => ({ book: ref.book, c1: ref.chapter, v1: a, ...(b !== a ? { v2: b } : {}) })) : [];
+  const exCtx = { hasSermon: !!activeSermon, hasActiveStudy: mode === 'study' && !!activeNote, onExcerpt: (t: ExcerptTarget, ex: Excerpt) => void onExcerpt(t, ex) };
+  // 설교 주본문의 장들에 연결된 서재 자료
+  const libForSermon = useMemo(() => {
+    if (!activeSermon?.mainRefs.length) return [];
+    const chs = [...new Set(activeSermon.mainRefs.map((r) => `${r.book}:${r.chapter}`))];
+    const seen = new Map<string, Resource>();
+    for (const c of chs) {
+      const [b, n] = c.split(':');
+      for (const r of lib.forChapter(b, Number(n)).linked) seen.set(r.id, r);
+    }
+    return [...seen.values()].map((r) => ({ id: r.id, title: r.title, label: `${typeOf(lib.types, r.type).label} · ${r.author ?? '저자 미확인'}`, added: activeSermon.materials.some((m) => m.source?.kind === 'library' && m.source.resourceId === r.id) }));
+  }, [activeSermon, lib]);
+  const addLibraryToSermon = async (id: string) => {
+    const r = lib.byId.get(id);
+    if (!r || !activeSermon) return;
+    const first = activeSermon.mainRefs[0];
+    const i = Math.max(0, r.sections.findIndex((x) => x.refs?.some((y) => first && rangeHitsChapter(y, first.book, first.chapter))));
+    const sec = r.sections.length ? await getSection(r.id, i) : undefined;
+    await onExcerpt('sermon', { resource: r, text: (sec?.text ?? r.title).slice(0, 4000), page: sec?.page, printed: sec?.printed, locator: sec?.title, refs: r.refs });
+  };
   const has = (src: MaterialSource) => !!activeSermon && !!findDuplicate(activeSermon, src);
   const deleteSermonAt = (id: string) => {
     const removed = sermons.remove(id);
@@ -702,6 +832,8 @@ export default function App() {
         onExport={exportAt}
         onClose={overlay ? () => (flushSaves(), setSermonSheet(false)) : undefined}
         toast={toast}
+        onOpenResource={openLibrary}
+        resourceLive={(id) => lib.byId.has(id)}
       />
     ) : (
       <div className="sm-work sm-empty">
@@ -733,6 +865,9 @@ export default function App() {
       }
       onPeekStudy={setPeek}
       onClose={onClose}
+      library={libForSermon}
+      onAddLibrary={(id) => void addLibraryToSermon(id)}
+      onOpenLibrary={openLibrary}
     />
   );
 
@@ -744,12 +879,28 @@ export default function App() {
       </button>
     ) : mode === 'annotate' ? (
       <span className="mode-extra-group">
-        <button type="button" className="mode-extra" onClick={() => setExpanded(new Set(chapterStudies.map((n) => n.id)))}>
+        <button type="button" className="mode-extra" onClick={() => setExpanded(new Set([...chapterStudies.map((n) => n.id), ...libChapter.map((r) => `lib:${r.id}`)]))}>
           모두 펼치기
         </button>
         <button type="button" className="mode-extra" onClick={() => setExpanded(new Set())}>
           모두 접기
         </button>
+        <select className="mode-extra annot-filter" aria-label="주석 표시" value={af} onChange={(e) => update({ annotFilter: e.target.value }, true)}>
+          <option value="all">모두 표시</option>
+          <option value="personal">개인 연구만</option>
+          <option value="library">전문·서재 자료만</option>
+          {[...new Set(libChapter.map((r) => r.type))].map((t) => (
+            <option key={t} value={`type:${t}`}>
+              유형: {typeOf(lib.types, t).label}
+            </option>
+          ))}
+          {libChapter.map((r) => (
+            <option key={r.id} value={`res:${r.id}`}>
+              자료: {r.title.slice(0, 24)}
+            </option>
+          ))}
+          <option value="none">모두 숨기기</option>
+        </select>
       </span>
     ) : mode === 'sermon' ? (
       !wide ? (
@@ -763,9 +914,14 @@ export default function App() {
         </span>
       ) : null
     ) : !wide ? (
-      <button type="button" className="mode-extra" onClick={() => setListDrawer(true)}>
-        연구 목록 ({chapterStudies.length})
-      </button>
+      <span className="mode-extra-group">
+        <button type="button" className="mode-extra" onClick={() => setListDrawer(true)}>
+          연구 목록 ({chapterStudies.length})
+        </button>
+        <button type="button" className="mode-extra" aria-label="이 장의 연구 자료" onClick={() => setLibSheet(true)}>
+          자료
+        </button>
+      </span>
     ) : null;
 
   const hasAny = !!notes.data && (notes.data.notes.length > 0 || notes.data.underlines.length > 0);
@@ -791,6 +947,8 @@ export default function App() {
         onMode={setMode}
         modeExtras={modeExtras}
         pure={pure}
+        onLibrary={() => (libOpen ? setLibOpen(false) : openLibrary())}
+        libraryOpen={libOpen}
       />
       <div
         className={`layout ${mode === 'read' && !pure && wide && studyVisible ? 'with-panel' : ''} ${research && wide ? 'research' : ''} ${sermonMode && wide ? `research sermon sm-${sermonView}` : ''} ${pure ? 'pure' : ''}`}
@@ -897,12 +1055,23 @@ export default function App() {
           )}
         </main>
         {research && wide && (
-          <div className={`rx-editor-wrap ${s.panels.editorOpen ? '' : 'folded'}`}>
+          <div className={`rx-editor-wrap tabbed ${s.panels.editorOpen ? '' : 'folded'}`}>
             {s.panels.editorOpen ? (
               <Suspense fallback={null}>
                 <Resizer side="right" width={editorW} min={320} max={Math.max(420, Math.round(window.innerWidth * 0.55))} onChange={(w) => setPanelW((x) => ({ ...x, editor: w }))} onCommit={(w) => commitPanels({ editor: w })} />
-                {activeNote ? (
+                <div className="rx-tabs" role="tablist" aria-label="오른쪽 패널">
+                  <button type="button" role="tab" className={`rx-tab ${s.rightTab !== 'library' ? 'on' : ''}`} aria-selected={s.rightTab !== 'library'} data-tab="mine" onClick={() => update({ rightTab: 'mine' }, true)}>
+                    내 연구
+                  </button>
+                  <button type="button" role="tab" className={`rx-tab ${s.rightTab === 'library' ? 'on' : ''}`} aria-selected={s.rightTab === 'library'} data-tab="library" onClick={() => update({ rightTab: 'library' }, true)}>
+                    연구 자료 {ref ? `(${lib.forChapter(ref.book, ref.chapter).linked.length})` : ''}
+                  </button>
+                </div>
+                {s.rightTab === 'library' && ref ? (
+                  <ResearchLibraryTab {...exCtx} lib={lib} books={index?.books ?? []} book={ref.book} chapter={ref.chapter} chapterLabel={label} onOpenLibrary={openLibrary} />
+                ) : activeNote ? (
                   <ResearchEditor
+                    key={`${activeNote.id}:${editorRev}`}
                     note={activeNote}
                     num={numMap.get(activeNote.id) ?? null}
                     color={studyColor(activeNote)}
@@ -921,6 +1090,9 @@ export default function App() {
                     onCollapse={() => commitPanels({ editorOpen: false })}
                     usedIn={usedIn(activeNote.id)}
                     onOpenSermon={openSermon}
+                    sources={activeNote.sources}
+                    resourceLive={(id) => lib.byId.has(id)}
+                    onOpenResource={openLibrary}
                   />
                 ) : (
                   <div className="rx-editor rx-editor-empty">
@@ -1013,6 +1185,10 @@ export default function App() {
           onUnlink={() => unlinkStudy(activeNote)}
           onDelete={() => deleteStudy(activeNote)}
           onFullscreen={() => {}}
+          key={`${activeNote.id}:${editorRev}`}
+          sources={activeNote.sources}
+          resourceLive={(id) => lib.byId.has(id)}
+          onOpenResource={openLibrary}
           usedIn={usedIn(activeNote.id)}
           onOpenSermon={(id) => (setEditorSheet(false), openSermon(id))}
           onClose={() => {
@@ -1098,6 +1274,21 @@ export default function App() {
             onClose={() => setSermonPrintOpen(false)}
           />
         </Suspense>
+      )}
+      {libOpen && (
+        <Suspense fallback={<div className="lib" aria-busy="true" />}>
+          <LibraryPanel {...exCtx} lib={lib} books={index?.books ?? []} selection={selRanges} focusId={libFocus} usage={libUsage} onClose={() => setLibOpen(false)} toast={toast} />
+        </Suspense>
+      )}
+      {research && !wide && libSheet && ref && (
+        <div className="lib-sheet" role="dialog" aria-label="이 장의 연구 자료">
+          <button type="button" className="icon-btn lib-sheet-close" aria-label="연구 자료 닫기" onClick={() => setLibSheet(false)}>
+            ✕
+          </button>
+          <Suspense fallback={null}>
+            <ResearchLibraryTab {...exCtx} lib={lib} books={index?.books ?? []} book={ref.book} chapter={ref.chapter} chapterLabel={label} onOpenLibrary={openLibrary} />
+          </Suspense>
+        </div>
       )}
       {research && wide && !pure && <CurveOverlay activeId={activeNote && !fullscreen && s.panels.editorOpen ? activeId : null} version={`${byVerse.size}:${listW}:${editorW}:${s.panels.listOpen}:${s.panels.editorOpen}:${s.fontSize}:${chapterStudies.length}:${text?.chapter}`} />}
       {((research && selected.size > 0) || rangeNote) && (
@@ -1320,6 +1511,7 @@ export default function App() {
             notes.reload();
             study.reload();
             sermons.reload();
+            lib.reload();
           }}
           toast={toast}
         />

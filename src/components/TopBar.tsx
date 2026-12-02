@@ -21,6 +21,9 @@ interface Props {
   /** 모드별 보조 단추 (순수 읽기, 목록, 모두 펼치기 …) */
   modeExtras?: React.ReactNode;
   pure: boolean;
+  /** 연구 서재 열기 (모든 보기 모드에서) */
+  onLibrary: () => void;
+  libraryOpen: boolean;
 }
 
 const MODES: { id: ViewMode; label: string; short: string; icon: React.ReactNode }[] = [
@@ -156,6 +159,13 @@ export function TopBar(p: Props) {
             <IconStudy />
           </button>
           )}
+          <button type="button" className={`icon-btn ${p.libraryOpen ? 'active' : ''}`} aria-label="연구 서재" aria-pressed={p.libraryOpen} title="연구 서재" onClick={p.onLibrary}>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true">
+              <path d="M4 4.5h3.2v15H4zM8.6 4.5h3.2v15H8.6z" />
+              <path d="M13.4 5.6l3-1 4.4 13.9-3 1z" />
+              <path d="M4 8h3.2M8.6 8h3.2M4 16h3.2M8.6 16h3.2" />
+            </svg>
+          </button>
           <button type="button" className="icon-btn" aria-label="출력" title="출력 · PDF" onClick={p.onPrint}>
             <IconPrint />
           </button>
