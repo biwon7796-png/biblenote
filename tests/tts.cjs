@@ -385,7 +385,10 @@ const idb = (p) => p.evaluate(() => new Promise((res) => { const r = indexedDB.o
   await check('데스크톱 화면 기록', async () => {
     if (await p.locator('.tts').count()) await p.click('.tts button[aria-label="말씀 듣기 닫기"]');
     await goChapter(p, '요한복음', 3);
+    // 장 이동 뒤 앱이 글꼴 로딩 후 스크롤 위치를 한 번 더 맞춘다 → 그 뒤에 절로 이동해야 누를 곳이 움직이지 않는다
+    await p.evaluate(() => document.fonts.ready.then(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))));
     await p.locator('#v16').evaluate((e) => e.scrollIntoView({ block: 'center' }));
+    await p.waitForTimeout(200);
     await p.click('#v16 .vnum');
     await p.click('.verse-pop button:has-text("여기부터 듣기")');
     await p.waitForFunction(() => document.querySelector('.verse.tts-cur'));
