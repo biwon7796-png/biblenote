@@ -1,0 +1,98 @@
+# BibleNote 작업 인수인계 기록
+
+다음 작업자(사람 또는 AI)가 이 파일만 읽고 이어서 할 수 있도록 남긴다. 운영 배포는 Captain 승인 후에만 한다.
+
+## 1. 기준점
+
+| 항목 | 값 |
+|---|---|
+| 운영 `main` | `31f29f2` (PR #7 통합 연구 서재 배포, 운영 221/221) |
+| 운영 주소 | https://biwon7796-png.github.io/biblenote/ |
+| 이번 작업 | PR A → B → C → D 를 차례로 쌓은 4개 초안 PR (운영 배포 전) |
+
+### Codex 작업 확인 결과
+
+`git fetch --all` · `git branch -avv` · `git worktree list` · `git log --all` · `git reflog --all` 로 확인한 범위 안에는 Codex 가 만든 브랜치·worktree·커밋·미푸시 변경이 **없었다**. 원격에는 main · claude/library · claude/sermon-prep · claude/wonderful-mccarthy-fqgsnp 만 있었다. 인수인계 문서에 적힌 “PR A 222/222” 기준점은 이 저장소의 `claude/selection-ux`(PR A) 작업과 일치한다. Codex 실행 환경에 별도 커밋이 남아 있다면 그 브랜치를 푸시하거나 patch/diff 를 받아야 대조할 수 있다. **접근하지 못한 Codex 작업은 복구하지 않았고, 복구했다고 보지 않는다.**
+
+## 2. 브랜치 · PR · 쌓은 순서
+
+| PR | 브랜치 | 기준(base) | 내용 |
+|---|---|---|---|
+| [#8](https://github.com/biwon7796-png/biblenote/pull/8) A | `claude/selection-ux` | `main` | 여러 절 선택·해제 공통화, 범위 단추, 강단 빈 막대, PDF 도구막대 고정, 서비스 워커 검증 스크립트 |
+| [#9](https://github.com/biwon7796-png/biblenote/pull/9) B | `claude/bible-explore` | `claude/selection-ux` | 오프라인 성구 검색, 탐구 메뉴, 대한성서공회 ‘다른 번역본’ |
+| [#10](https://github.com/biwon7796-png/biblenote/pull/10) C | `claude/help-guide` | `claude/bible-explore` | 사용 안내 (처음 안내 · 화면별 말풍선 · 도움말) |
+| D | `claude/sermon-print` | `claude/help-guide` | 설교 인쇄 개선 · 최종 통합 QA · 이 문서 |
+
+병합 순서: A → B → C → D (각 PR 을 병합한 뒤 다음 PR 의 base 를 main 으로 바꾼다). 모두 원격에 푸시되어 있다. force push 없음.
+
+## 3. 기능 상태
+
+COMPLETE = 구현 + 자동 시험 + 실제 브라우저 확인. HOLD = 의도적으로 하지 않음(사유 기재).
+
+### PR A
+| 기능 | 상태 |
+|---|---|
+| Shift 다중 선택 · 해제 · 역방향 · 끌기 | COMPLETE (`tests/selection.cjs`) |
+| 기존 연구 범위 변경(취소 시 원래대로) | COMPLETE |
+| PDF 뷰어 도구막대 고정 | COMPLETE (`tests/library.cjs`) |
+| 강단 보기 빈 강조 막대 | COMPLETE |
+| 서비스 워커 검증 스크립트 개선 | COMPLETE (`tests/sw-update.cjs`, main→각 빌드 11/11) |
+
+### PR B
+| 기능 | 상태 |
+|---|---|
+| 개역한글 전체 오프라인 검색 · 낱말/문장/여러 낱말 · 주소/약칭 · 구약/신약/책 · 이동 · 연구/설교 연결 | COMPLETE (`tests/explore.cjs`) |
+| 개인 주제 성구사전 (서재 ‘주제 성구’) | COMPLETE |
+| 탐구 메뉴 · 구글 · AI 질문(복사만) · 서재 조회 · 예술/역사 링크 | COMPLETE |
+| 대한성서공회 ‘다른 번역본’: 공식 페이지 열기 + 성경 주소 복사 | COMPLETE |
+| 대한성서공회 장 단위 직접 연결 · 66권 식별자 검증 | **HOLD** — 이 개발 환경에서 bible.bskorea.or.kr / www.bskorea.or.kr 접속 불가(프록시 차단·DNS 실패)로 URL 규칙을 확인하지 못함. 확인 전에는 추측 주소를 넣지 않는다 |
+| 관주·원어 대응 데이터 | HOLD — 이용 허락 확인된 자료 없음 |
+
+### PR C
+| 기능 | 상태 |
+|---|---|
+| 처음 안내 · 화면별 말풍선 · 툴팁 · 도움말 메뉴 · 다시 보기 · 자동 켜기/끄기 · 기록 초기화 · 모바일 · 오프라인 · 기존 사용자 보존 | COMPLETE (`tests/guide.cjs`) |
+
+### PR D
+| 기능 | 상태 |
+|---|---|
+| A4 · B5 ISO · B5 JIS · A5 · 방향 · 여백 | COMPLETE (실제 PDF 용지·여백 측정) |
+| 글꼴 · 크기 · 줄 간격 · 문단 간격 · 컬러/흑백 · 제목/본문/날짜 · 쪽 번호 | COMPLETE |
+| 프리셋 3종(일반 A4 12pt 160% · B5 강단 B5 JIS 16pt 180% · 큰 글씨 A4 20pt 180%) · 수정 가능 | COMPLETE |
+| 실제 크기 미리보기 · 쪽 나눔 안내선 · 예상 쪽 수 | COMPLETE (PDF 쪽 수와 ±1) |
+| 마지막 설정 기억 | COMPLETE |
+| 조판: 쪽 끝 소제목 없음 · 빈 쪽 없음 · 편집 단추/카드 제외 · 히브리어/헬라어 글꼴 포함 · 원본 설교 불변 | COMPLETE (`tests/sermon-print.cjs`, PDF 는 `.test-output/print/`, 쪽 이미지는 `docs/screenshots/print/`) |
+
+### 계속 HOLD (이번에 확장하지 않음)
+실제 WORBS 원본 반입 · 실제 OCR 파이프라인 · 권한 미확인 성구사전/원어 자료 · 저작권 서적 공개 배포 · 별도 AI API/자체 AI · 의미 기반 검색.
+
+## 4. 시험
+
+```bash
+npm ci
+BASE_PATH=/biblenote/ npx vite build
+BASE_PATH=/biblenote/ npx vite preview --port 4173 --strictPort
+```
+
+다른 창에서 (각 줄 따로):
+
+```bash
+for t in e2e editor marks research sermon library selection explore guide sermon-print visual-qa; do APP_URL=http://localhost:4173/biblenote/ node tests/$t.cjs | tail -1; done
+```
+
+- 서비스 워커 업그레이드: 이전 빌드를 띄우고 `node tests/sw-update.cjs before <폴더>` → 같은 주소에 새 빌드 → `node tests/sw-update.cjs after <폴더>`.
+- `sermon-print` 는 poppler(pdfinfo·pdftotext·pdffonts·pdftoppm)와 Python PIL 이 필요하다.
+- 기존 시험은 `tests/_noguide.cjs` 로 자동 안내를 끈다(앱 저장 설정은 그대로).
+- 무거운 시험을 동시에 여러 개 돌리면 시간에 민감한 확인(예: 설교 자동 저장 직후 새로고침)이 가끔 실패한다 → 하나씩 다시 돌려 확인.
+
+### 결과 (같은 빌드에서)
+- PR A 빌드: 235/235
+- PR B 빌드: 258/258
+- PR C 빌드: 272/272
+- 최종(D) 빌드: 이 문서의 ‘최종 통합 QA’ 절 참조
+
+## 5. 다음 할 일
+
+1. Captain 검토 → PR #8 → #9 → #10 → D 순서로 병합 (각 병합 뒤 다음 PR base 를 main 으로).
+2. 운영 배포는 Captain 승인 후. 배포 뒤 운영 주소에 대해 전체 시험 + `sw-update` (운영 이전 버전 → 새 버전) 을 다시 돌린다.
+3. 대한성서공회 직접 연결: 사이트 접속이 허용된 환경에서 URL 규칙·66권 식별자를 확인한 뒤에만 추가 (지금은 공식 첫 화면 + 주소 복사).
