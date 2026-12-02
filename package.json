@@ -24,7 +24,8 @@
     "test:sermon-print": "node tests/sermon-print.cjs",
     "test:editor-format": "node tests/editor-format.cjs",
     "test:tts": "node tests/tts.cjs",
-    "test:research-paste": "node tests/research-paste.cjs"
+    "test:research-paste": "node tests/research-paste.cjs",
+    "test:orig-fonts": "node tests/orig-fonts.cjs"
   },
   "dependencies": {
     "@fontsource-variable/noto-sans-kr": "5.3.1",

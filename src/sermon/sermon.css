@@ -260,7 +260,7 @@ aside.ref-card::before { content: none; }
 .sp-margins input { width: 100%; box-sizing: border-box; }
 
 /* 인쇄용 설교 문서 — 글꼴·크기·줄/문단 간격은 인쇄 설정(CSS 변수)에서 */
-.sp { font-family: var(--sp-font, var(--serif)); color: #1f1a16; font-size: var(--sp-size, 11.5pt); line-height: var(--sp-lh, 1.85); }
+.sp { font-family: var(--sp-font, var(--orig), var(--serif)); color: #1f1a16; font-size: var(--sp-size, 11.5pt); line-height: var(--sp-lh, 1.85); }
 .sp-head { text-align: center; margin-bottom: 1.4em; padding-bottom: 0.9em; border-bottom: 1px solid #d9d0c2; break-inside: avoid; }
 .sp-head h1 { margin: 0 0 0.3em; font-size: 1.6em; line-height: 1.3; font-weight: 700; }
 .sp-head p { margin: 0; font-size: 0.85em; color: #6b6156; }
@@ -270,6 +270,8 @@ aside.ref-card::before { content: none; }
 .sp-outline ol { margin: 0 0 1.2em; padding-left: 1.4em; }
 .sp-outline li { margin: 0.3em 0; break-inside: avoid; }
 .sp-outline li p { margin: 0.1em 0 0; white-space: pre-wrap; color: #3c352d; }
+/* 원고는 .rt(화면 글꼴)이기도 하다 → 인쇄 설정에서 고른 글꼴을 따르게 (data-font 로 고른 글꼴은 그대로) */
+.sp .rt { font-family: inherit; }
 .sp-ms p, .sp-ms li, .sp-ms blockquote { margin: 0 0 var(--sp-para, 0.75em); orphans: 2; widows: 2; }
 .sp-ms ul, .sp-ms ol { margin: 0 0 var(--sp-para, 0.75em); }
 .sp-ms li > p { margin: 0; }

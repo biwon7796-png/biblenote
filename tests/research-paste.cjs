@@ -353,6 +353,13 @@ const norm = (t) => t.replace(/\s+/g, ' ').trim();
 
   // ── 오프라인 · 휴대전화 ──
   await check('오프라인에서 Markdown 붙여넣기 (변환은 기기 안에서)', async () => {
+    // e2e.cjs ‘오프라인 작동’ 과 같은 준비: 서비스 워커가 설치(사전 캐시)를 마치고 이 페이지를 제어할 때까지 기다린 뒤 끊는다
+    // (실제 네트워크에서는 첫 방문 사전 캐시가 수십 초 걸려, 기다리지 않으면 앱이 아니라 시험 순서 때문에 실패했다)
+    await p.evaluate(async () => { await navigator.serviceWorker.ready; });
+    if (!(await p.evaluate(() => !!navigator.serviceWorker.controller))) {
+      await p.reload();
+      await p.waitForSelector(A);
+    }
     await ctx.setOffline(true);
     await p.click('.mode-btn[data-mode="read"]');
     await p.reload();

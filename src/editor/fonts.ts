@@ -1,17 +1,11 @@
 /**
  * 연구 노트용 글꼴 (모두 SIL Open Font License 1.1, 자체 호스팅 — 외부 CDN 없음).
- *  - 히브리어·헬라어: 수십 KB 라 편집기와 함께 바로 불러오고, 서비스 워커가 처음부터 오프라인 저장한다.
+ *  - 히브리어·헬라어·학술 음역: 수십 KB 라 편집기와 함께 바로 불러오고, 서비스 워커가 처음부터 오프라인 저장한다.
  *  - 한글 글꼴(프리텐다드·본고딕·나눔명조·나눔손글씨): 노트에서 그 글꼴을 실제로 쓸 때만 @font-face 를 불러온다.
  *    글꼴 파일도 화면에 나타난 글자의 묶음(서브셋)만 받으며, 받은 묶음은 오프라인용으로 저장된다(vite.config.ts).
  */
-import '@fontsource/noto-serif-hebrew/hebrew-400.css';
-import '@fontsource/noto-serif-hebrew/hebrew-700.css';
-import '@fontsource/gentium-book-plus/greek-400.css';
-import '@fontsource/gentium-book-plus/greek-ext-400.css';
-import '@fontsource/gentium-book-plus/greek-700.css';
-import '@fontsource/gentium-book-plus/greek-ext-700.css';
-import '@fontsource/gentium-book-plus/greek-400-italic.css';
-import '@fontsource/gentium-book-plus/greek-ext-400-italic.css';
+// 히브리어(Noto Serif Hebrew) · 헬라어 · 학술 음역(Gentium Book Plus) — 글자 종류별 적용 범위를 정해 직접 선언 (orig-fonts.css 설명 참고)
+import './orig-fonts.css';
 
 const LAZY: Record<string, () => Promise<unknown>> = {
   pretendard: () => import('pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css'),
