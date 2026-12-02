@@ -423,3 +423,6 @@ button { font: inherit; color: inherit; }
   .btn:hover { background: rgba(70, 52, 30, 0.05); }
   .btn.primary:hover { background: #000; }
 }
+/* 장 선택 창의 성구 검색칸 */
+.picker-search { display: flex; gap: 6px; align-items: center; margin: 0 0 10px; }
+.picker-search input { flex: 1; min-width: 0; border: 1px solid var(--rule-strong); border-radius: 8px; padding: 7px 10px; font: inherit; font-size: 14px; background: #fffdf8; color: var(--ink); }

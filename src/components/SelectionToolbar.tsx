@@ -15,6 +15,8 @@ interface Props {
   onPaint: (kind: MarkKind, spans: VerseSpan[], color?: string) => void;
   onUnderlineAndNote: (spans: VerseSpan[]) => void;
   onNote: (spans: VerseSpan[]) => void;
+  /** 선택한 낱말로 성경 탐구 (성구 검색·구글·AI 질문 …) */
+  onExplore?: (spans: VerseSpan[]) => void;
   onDelete: (what: DeleteKind, spans: VerseSpan[]) => void;
 }
 
@@ -138,6 +140,14 @@ export function SelectionToolbar(p: Props) {
         <button type="button" className="sel-icon" aria-label="색 고르기" title="밑줄·형광펜 색 고르기" aria-expanded={sub === 'color'} onClick={() => toggle('color')}>
           <span className="swatch-pair" style={{ ['--a' as string]: p.underlineColor, ['--b' as string]: p.highlightColor }} />
         </button>
+        {p.onExplore && (
+          <button type="button" className="sel-icon" aria-label="탐구" title="성경 탐구 — 성구 검색·원어·구글·AI 질문" onClick={act(() => p.onExplore!(sel.spans))}>
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true">
+              <circle cx="10.5" cy="10.5" r="6" />
+              <path d="M15 15l5 5" />
+            </svg>
+          </button>
+        )}
         {(st.underline.any || st.highlight.any || verseHasAny) && (
           <button type="button" className="sel-icon" aria-label="지우기" title="지우기" aria-expanded={sub === 'delete'} onClick={() => toggle('delete')}>
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
