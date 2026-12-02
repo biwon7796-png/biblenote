@@ -282,6 +282,23 @@ export function docToPlain(doc: PmNode): string {
       return;
     }
     const name = n.type.name;
+    if (name === 'table') {
+      // 표: 한 줄에 한 행, 칸은 ' | ' 로 (일반 텍스트·검색·설교 자료 발췌에서도 표의 짜임이 읽히게)
+      n.forEach((row) => {
+        const cells: string[] = [];
+        row.forEach((cell) => {
+          const parts: string[] = [];
+          cell.forEach((c) => parts.push(c.isTextblock ? inline(c) : ''));
+          cells.push(parts.filter(Boolean).join(' '));
+        });
+        lines.push(prefix + cells.join(' | '));
+      });
+      return;
+    }
+    if (name === 'horizontalRule') {
+      lines.push(prefix + '———');
+      return;
+    }
     if (name === 'bulletList' || name === 'orderedList') {
       const start = Number(n.attrs.start ?? 1) || 1;
       n.forEach((li, _o, i) => {

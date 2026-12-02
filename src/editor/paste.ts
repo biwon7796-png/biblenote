@@ -46,7 +46,37 @@ export function pickSource(html: string, text: string): { html: string; kind: Pa
 }
 /** Markdown → HTML (GFM 표·목록·인용·코드·구분선). 결과는 아래 정리와 편집기 스키마·저장 정제를 거친다 */
 export function mdToHtml(md: string): string {
-  return marked.parse(md.replace(/\r\n?/g, '\n'), { async: false, gfm: true, breaks: false }) as string;
+  const html = marked.parse(md.replace(/\r\n?/g, '\n'), { async: false, gfm: true, breaks: false }) as string;
+  return fixCjkEmphasis(html);
+}
+/**
+ * CommonMark 규칙상 ‘**로고스(λόγος)**의’ 처럼 문장부호로 끝난 굵게 바로 뒤에 한글 조사가 붙으면 굵게로 읽히지 않고 ** 가 남는다.
+ * AI 답변에 흔한 모양이라, 변환 뒤에도 남은 ‘**…**’ 짝을 (코드 밖에서만) 굵게로 바꾼다. 글자는 그대로.
+ */
+function fixCjkEmphasis(html: string): string {
+  if (!html.includes('**')) return html;
+  const doc = new DOMParser().parseFromString(`<body>${html}</body>`, 'text/html');
+  const walker = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT);
+  const texts: Text[] = [];
+  while (walker.nextNode()) {
+    const t = walker.currentNode as Text;
+    if (t.data.includes('**') && !t.parentElement?.closest('code, pre')) texts.push(t);
+  }
+  for (const t of texts) {
+    const parts = t.data.split(/\*\*([^*\n]+?)\*\*/);
+    if (parts.length < 3) continue;
+    const frag = doc.createDocumentFragment();
+    parts.forEach((p, i) => {
+      if (!p) return;
+      if (i % 2) {
+        const b = doc.createElement('strong');
+        b.textContent = p;
+        frag.appendChild(b);
+      } else frag.appendChild(doc.createTextNode(p));
+    });
+    t.replaceWith(frag);
+  }
+  return doc.body.innerHTML;
 }
 
 const DROP = /^(SCRIPT|STYLE|IFRAME|OBJECT|EMBED|TEMPLATE|NOSCRIPT|SVG|MATH|IMG|PICTURE|VIDEO|AUDIO|CANVAS|LINK|META|TITLE|HEAD|INPUT|TEXTAREA|SELECT|BUTTON|FORM)$/;

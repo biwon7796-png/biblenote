@@ -136,7 +136,7 @@ export const RichEditor = forwardRef<RichEditorHandle, EditorProps>(function Ric
     const to = view.state.selection.to;
     const at = view.coordsAtPos(to);
     const box = wrapRef.current?.getBoundingClientRect();
-    setPasted({ from, to, html, text, mode, kind, doc: view.state.doc, x: box ? Math.max(0, Math.min(at.left - box.left, box.width - 260)) : 0, y: box ? at.bottom - box.top + 6 : 0 });
+    setPasted({ from, to, html, text, mode, kind, doc: view.state.doc, x: box ? Math.max(0, Math.min(at.left - box.left, box.width - 430)) : 0, y: box ? at.bottom - box.top + 6 : 0 });
   }
   // 붙여넣은 뒤 다른 편집이 생기면 방식 단추를 걷는다
   useEffect(() => {

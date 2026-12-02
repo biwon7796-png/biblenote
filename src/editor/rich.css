@@ -105,7 +105,7 @@
 .rt-sw.line.on { box-shadow: 0 0 0 2px #fffdf8, 0 0 0 3.5px var(--ink-2); }
 /* 붙여넣기 방식 */
 .rt-paste {
-  position: absolute; z-index: 6; display: flex; align-items: center; gap: 2px; padding: 3px;
+  position: absolute; z-index: 6; display: flex; flex-wrap: wrap; align-items: center; gap: 2px; padding: 3px; box-sizing: border-box;
   background: #fffdf8; border: 1px solid var(--rule-strong); border-radius: 9px; box-shadow: 0 4px 16px rgba(40, 30, 20, 0.14);
   font-family: var(--serif); font-size: 12.5px; max-width: calc(100% - 4px);
 }
@@ -176,9 +176,10 @@
 /* ── 표 ── */
 .rt table { border-collapse: collapse; margin: 0.6em 0; font-size: 0.94em; line-height: 1.55; }
 .rt th, .rt td {
-  position: relative; vertical-align: top; text-align: start; min-width: 3em;
+  position: relative; vertical-align: top; text-align: start; min-width: 4.5em;
   border: 1px solid var(--rule-strong); padding: 0.35em 0.6em;
-  white-space: pre-wrap; word-break: keep-all; overflow-wrap: anywhere;
+  /* 낱말(히브리어·헬라어·음역 포함)을 가운데서 끊지 않는다 — 자리가 모자라면 표 영역이 가로로 스크롤 */
+  white-space: pre-wrap; word-break: keep-all; overflow-wrap: normal;
 }
 .rt th { background: color-mix(in srgb, var(--paper-2) 70%, var(--rule)); font-weight: 600; color: var(--ink); }
 .rt th p, .rt td p { margin: 0; }
@@ -225,7 +226,8 @@
   .rt table, .rt:not(.ProseMirror) table { display: table; width: 100%; max-width: 100%; table-layout: auto; overflow: visible; }
   .rt thead { display: table-header-group; }
   .rt tr { break-inside: avoid; page-break-inside: avoid; }
-  .rt th, .rt td { overflow-wrap: anywhere; word-break: break-word; }
+  /* 인쇄는 스크롤이 없으므로 아주 긴 낱말만 마지막 수단으로 나눔 */
+  .rt th, .rt td { overflow-wrap: break-word; min-width: 0; }
   .rt table.pt-wide1 { font-size: 0.82em; }
   .rt table.pt-wide2 { font-size: 0.68em; }
   .rt table.pt-wide2 th, .rt table.pt-wide2 td { padding: 0.2em 0.3em; }
