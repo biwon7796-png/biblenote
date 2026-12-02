@@ -89,6 +89,7 @@ export const DEFAULT_TYPES: ResourceType[] = [
   { key: 'illustration', label: '예화', group: 'personal' },
   { key: 'reading-note', label: '독서 노트', group: 'personal' },
   { key: 'personal', label: '개인 연구', group: 'personal' },
+  { key: 'topic-verses', label: '주제 성구', group: 'personal' },
   { key: 'visual', label: '시각 자료', group: 'visual' },
   { key: 'external', label: '외부 참고 자료', group: 'other' },
 ];

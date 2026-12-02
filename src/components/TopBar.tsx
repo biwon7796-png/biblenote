@@ -24,6 +24,8 @@ interface Props {
   /** 연구 서재 열기 (모든 보기 모드에서) */
   onLibrary: () => void;
   libraryOpen: boolean;
+  /** 성구 검색 열기 (장 선택 창의 검색칸) */
+  onSearch: (q: string) => void;
 }
 
 const MODES: { id: ViewMode; label: string; short: string; icon: React.ReactNode }[] = [
@@ -177,6 +179,20 @@ export function TopBar(p: Props) {
 
       {picker && p.index && (
         <Popover anchor={picker} onClose={() => setPicker(null)} align="start" closeOnScroll={false} className="picker">
+          <form
+            className="picker-search"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const q = String(new FormData(e.currentTarget).get('q') ?? '').trim();
+              setPicker(null);
+              p.onSearch(q);
+            }}
+          >
+            <input name="q" type="search" placeholder="성구 검색 — 낱말·문장·주소(요 3:16)" aria-label="성구 검색" />
+            <button type="submit" className="link-btn">
+              찾기
+            </button>
+          </form>
           {view === 'books' || !selBook ? (
             <div className="picker-books">
               {(['OT', 'NT'] as const).map((t) => {

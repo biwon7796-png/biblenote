@@ -45,13 +45,15 @@ export function LibraryPanel(
     books: BookName[];
     selection: ScriptureRange[];
     focusId: string | null;
+    /** 탐구 메뉴 ‘내 연구 자료 찾기’ 에서 넘긴 검색어 */
+    initialQuery?: string;
     usage: (id: string) => { studies: number; sermons: number };
     onClose: () => void;
     toast: (m: string) => void;
   },
 ) {
   const L = p.lib;
-  const [q, setQ] = useState('');
+  const [q, setQ] = useState(p.initialQuery ?? '');
   const [type, setType] = useState('');
   const [book, setBook] = useState('');
   const [author, setAuthor] = useState('');
@@ -63,6 +65,7 @@ export function LibraryPanel(
   const [usageInfo, setUsageInfo] = useState<{ usage: number; quota: number } | null>(null);
   const [jump, setJump] = useState<{ id: string; index: number } | null>(null);
   useEffect(() => setSel(p.focusId), [p.focusId]);
+  useEffect(() => void (p.initialQuery != null && setQ(p.initialQuery)), [p.initialQuery]);
   useEffect(() => void storageEstimate().then(setUsageInfo), [L.all]);
   useEffect(() => {
     const k = (e: KeyboardEvent) => e.key === 'Escape' && !document.querySelector('.popover, .lib-import, .lib-types') && p.onClose();
