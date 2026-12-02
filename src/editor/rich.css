@@ -2,7 +2,7 @@
    연구 노트 서식 — 편집기·읽기·인쇄 공용
    ───────────────────────────────────────────────────────────── */
 :root {
-  /* 원어 글꼴을 앞에 두되 unicode-range 로 히브리어·헬라어 글자에만 쓰인다 */
+  /* 원어 · 음역 글꼴을 앞에 두되 unicode-range 로 그 글자에만 쓰인다 (orig-fonts.css) — 나머지는 고른 본문 글꼴 */
   --orig: 'Noto Serif Hebrew', 'Gentium Book Plus';
   --rt-tb-h: 30px;
 }
@@ -13,8 +13,8 @@
 .rt [data-font='noto-serif'] { font-family: var(--orig), 'Noto Serif KR', serif; }
 .rt [data-font='nanum-myeongjo'] { font-family: var(--orig), 'Nanum Myeongjo', 'Noto Serif KR', serif; }
 .rt [data-font='nanum-pen'] { font-family: var(--orig), 'Nanum Pen Script', cursive; font-size-adjust: 0.48; }
-.rt [data-font='hebrew'] { font-family: 'Noto Serif Hebrew', 'SBL Hebrew', 'Ezra SIL', var(--serif); }
-.rt [data-font='greek'] { font-family: 'Gentium Book Plus', 'SBL Greek', 'Gentium Plus', var(--serif); }
+.rt [data-font='hebrew'] { font-family: 'Noto Serif Hebrew', 'SBL Hebrew', 'Ezra SIL', 'Gentium Book Plus', var(--serif); }
+.rt [data-font='greek'] { font-family: 'Gentium Book Plus', 'SBL Greek', 'Gentium Plus', 'Noto Serif Hebrew', var(--serif); }
 
 .rt p, .rt h1, .rt h2, .rt h3, .rt blockquote, .rt ul, .rt ol { margin: 0; }
 .rt p { min-height: 1em; }

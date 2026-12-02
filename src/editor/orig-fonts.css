@@ -1,0 +1,132 @@
+/* ─────────────────────────────────────────────────────────────
+   원어 · 학술 음역 글꼴 — 글자 종류별로 적용 범위(unicode-range)를 정한다
+   (이미 쓰던 Fontsource 파일 그대로 · SIL Open Font License 1.1 · 자체 호스팅)
+
+   왜 직접 선언하나: Fontsource 의 부분 묶음 CSS(hebrew-400.css, greek-400.css …)에는 unicode-range 가 없다.
+   그래서 글꼴 목록 맨 앞의 히브리어 글꼴이 공백 · 라틴 · 음역 글자까지 맡으려 들었고, 그 결과
+   ē 같은 음역 글자의 장음 기호가 글자 옆으로 밀려 보였다(화면 · PDF 모두).
+
+   · Noto Serif Hebrew — 히브리어 블록만 (자음 · 모음 부호 · 칸틸레이션 · 표현형)
+   · Gentium Book Plus — 헬라어 · 확장 헬라어(다조 부호) · 학술 음역용 라틴 확장 글자만
+                         (ā ē ī ō ū · ḥ ṭ ṣ š ś · ḏ ḵ · ĕ · ə …)
+   기본 라틴(a–z) · 공백 · 문장 부호는 사용자가 고른 본문 글꼴이 그대로 맡는다.
+   ʾ ʿ ᵉ 와 결합 부호(NFD) 는 묶음 파일에 없어 기기 글꼴이 맡는다(저장된 글자는 바꾸지 않음).
+   ───────────────────────────────────────────────────────────── */
+
+/* 히브리어 */
+@font-face {
+  font-family: 'Noto Serif Hebrew';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('../../node_modules/@fontsource/noto-serif-hebrew/files/noto-serif-hebrew-hebrew-400-normal.woff2') format('woff2');
+  unicode-range: U+0590-05FF, U+FB1D-FB4F;
+}
+@font-face {
+  font-family: 'Noto Serif Hebrew';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('../../node_modules/@fontsource/noto-serif-hebrew/files/noto-serif-hebrew-hebrew-700-normal.woff2') format('woff2');
+  unicode-range: U+0590-05FF, U+FB1D-FB4F;
+}
+
+/* 헬라어 (기본 + 확장) */
+@font-face {
+  font-family: 'Gentium Book Plus';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('../../node_modules/@fontsource/gentium-book-plus/files/gentium-book-plus-greek-400-normal.woff2') format('woff2');
+  unicode-range: U+0370-03FF;
+}
+@font-face {
+  font-family: 'Gentium Book Plus';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('../../node_modules/@fontsource/gentium-book-plus/files/gentium-book-plus-greek-700-normal.woff2') format('woff2');
+  unicode-range: U+0370-03FF;
+}
+@font-face {
+  font-family: 'Gentium Book Plus';
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url('../../node_modules/@fontsource/gentium-book-plus/files/gentium-book-plus-greek-400-italic.woff2') format('woff2');
+  unicode-range: U+0370-03FF;
+}
+@font-face {
+  font-family: 'Gentium Book Plus';
+  font-style: italic;
+  font-weight: 700;
+  font-display: swap;
+  src: url('../../node_modules/@fontsource/gentium-book-plus/files/gentium-book-plus-greek-700-italic.woff2') format('woff2');
+  unicode-range: U+0370-03FF;
+}
+@font-face {
+  font-family: 'Gentium Book Plus';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('../../node_modules/@fontsource/gentium-book-plus/files/gentium-book-plus-greek-ext-400-normal.woff2') format('woff2');
+  unicode-range: U+1F00-1FFF;
+}
+@font-face {
+  font-family: 'Gentium Book Plus';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('../../node_modules/@fontsource/gentium-book-plus/files/gentium-book-plus-greek-ext-700-normal.woff2') format('woff2');
+  unicode-range: U+1F00-1FFF;
+}
+@font-face {
+  font-family: 'Gentium Book Plus';
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url('../../node_modules/@fontsource/gentium-book-plus/files/gentium-book-plus-greek-ext-400-italic.woff2') format('woff2');
+  unicode-range: U+1F00-1FFF;
+}
+@font-face {
+  font-family: 'Gentium Book Plus';
+  font-style: italic;
+  font-weight: 700;
+  font-display: swap;
+  src: url('../../node_modules/@fontsource/gentium-book-plus/files/gentium-book-plus-greek-ext-700-italic.woff2') format('woff2');
+  unicode-range: U+1F00-1FFF;
+}
+
+/* 학술 음역 (라틴 확장 글자만 — 같은 Gentium Book Plus 가족) */
+@font-face {
+  font-family: 'Gentium Book Plus';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('../../node_modules/@fontsource/gentium-book-plus/files/gentium-book-plus-latin-ext-400-normal.woff2') format('woff2');
+  unicode-range: U+0100-024F, U+0259, U+1E00-1EFF;
+}
+@font-face {
+  font-family: 'Gentium Book Plus';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('../../node_modules/@fontsource/gentium-book-plus/files/gentium-book-plus-latin-ext-700-normal.woff2') format('woff2');
+  unicode-range: U+0100-024F, U+0259, U+1E00-1EFF;
+}
+@font-face {
+  font-family: 'Gentium Book Plus';
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url('../../node_modules/@fontsource/gentium-book-plus/files/gentium-book-plus-latin-ext-400-italic.woff2') format('woff2');
+  unicode-range: U+0100-024F, U+0259, U+1E00-1EFF;
+}
+@font-face {
+  font-family: 'Gentium Book Plus';
+  font-style: italic;
+  font-weight: 700;
+  font-display: swap;
+  src: url('../../node_modules/@fontsource/gentium-book-plus/files/gentium-book-plus-latin-ext-700-italic.woff2') format('woff2');
+  unicode-range: U+0100-024F, U+0259, U+1E00-1EFF;
+}

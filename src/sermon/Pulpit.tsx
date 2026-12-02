@@ -433,7 +433,7 @@ export function SermonPrintDialog(p: {
                 <input type="number" min={0} max={3} step={0.1} aria-label="문단 간격 (줄 배수)" value={o.para} onChange={(e) => num('para', e.target.value)} />
               </label>
             </div>
-            <p className="sheet-muted">히브리어·헬라어는 전용 글꼴(Noto Serif Hebrew · Gentium Book Plus)로 인쇄됩니다.</p>
+            <p className="sheet-muted">히브리어·헬라어·학술 음역은 전용 글꼴(Noto Serif Hebrew · Gentium Book Plus)로 인쇄됩니다.</p>
           </fieldset>
           <fieldset>
             <legend>출력</legend>
