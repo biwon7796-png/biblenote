@@ -127,7 +127,9 @@ const studies = (p) => p.evaluate(() => new Promise((res) => { const r = indexed
     assert(eq(await sel(page), [3, 7, 10]), '끌어 해제 ' + JSON.stringify(await sel(page)));
     return '[3–7] → [3,7,10]';
   });
-  await check('‘범위’ 단추 (Shift 없는 화면): 다음 누름이 범위 선택·해제', async () => {
+  await check('‘범위’ 단추 (Shift 없는 화면): 데스크톱에서는 숨김(막대가 본문을 가리지 않게) · 좁은 화면에서 다음 누름이 범위 선택·해제', async () => {
+    assert(!(await page.locator('.sel-bar .sel-range').isVisible()), '데스크톱에서 보임');
+    await page.setViewportSize({ width: 900, height: 900 });
     await page.click('.sel-bar button:has-text("선택 해제")');
     await vnum(page, 2);
     await page.click('.sel-bar .sel-range');
@@ -139,7 +141,9 @@ const studies = (p) => p.evaluate(() => new Promise((res) => { const r = indexed
     await page.click('.sel-bar .sel-range');
     await vnum(page, 5); // 5 선택됨 → 3–5 해제
     assert(eq(await sel(page), [2, 6]), JSON.stringify(await sel(page)));
-    return '[2–6] → [2,6]';
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await settle(page, 300);
+    return '데스크톱 숨김 · 900px [2–6] → [2,6]';
   });
 
   let noteId = '';
@@ -216,8 +220,7 @@ const studies = (p) => p.evaluate(() => new Promise((res) => { const r = indexed
     const main = await page.locator('.sm-ref.main').innerText();
     assert(main.includes('렘 18:1–2'), main);
     await vnum(page, 5);
-    await page.click('.sm-sel-bar .sel-range');
-    await vnum(page, 8);
+    await shift(page, 8);
     await page.click('.sm-sel-bar button:has-text("관련 본문 +")');
     await settle(page);
     const rel = await page.locator('.sm-meta .sm-ref:not(.main)').allInnerTexts();
