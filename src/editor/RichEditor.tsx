@@ -100,7 +100,11 @@ export const RichEditor = forwardRef<RichEditorHandle, EditorProps>(function Ric
     },
     shouldRerenderOnTransaction: false,
     onUpdate: ({ editor: ed }) => cb.current.onChange({ rich: sanitizeRich(ed.getHTML()), body: docToPlain(ed.state.doc) }),
-    onFocus: ({ editor: ed }) => cb.current.onActivate(ed),
+    onFocus: ({ editor: ed }) => {
+      cb.current.onActivate(ed);
+      // 도구 모음의 상태 구독은 다음 변경 때 새로 읽으므로, 문서를 바꾸지 않는 빈 변경 하나로 곧바로 켜지게 한다 (되돌리기·저장 없음)
+      window.setTimeout(() => !ed.isDestroyed && ed.view.dispatch(ed.state.tr.setMeta('addToHistory', false).setMeta('bnActivate', true)), 0);
+    },
   });
   useEffect(() => () => editor && cb.current.onRelease(editor), [editor]);
   /** 붙여넣은 범위와 붙여넣기 방식 단추 위치를 기억한다 */
@@ -351,6 +355,17 @@ export function RichToolbar({ editor }: { editor: Editor | null }) {
           <option value="quote">인용문</option>
         </select>
         <span className="rt-spacer" />
+        <Btn
+          label={paint ? (paint.sticky ? '서식 복사 계속 적용 중 — 누르거나 Esc 로 끝내기' : '서식 복사 중 — 적용할 글자를 고르세요 (Esc 로 취소)') : '서식 복사'}
+          shortcut={paint ? undefined : '한 번: 한 번 적용 · 두 번: 계속 적용 · 문단 전체를 고르면 정렬·들여쓰기도'}
+          disabled={off}
+          on={!!paint}
+          onClick={(e) => onPaint(e.detail)}
+          paint
+        >
+          {I.brush}
+          {paint?.sticky && <span className="rt-paint-dot" aria-hidden="true" />}
+        </Btn>
         <Btn label="실행 취소" shortcut={`${mod}Z`} disabled={off || !st.undo} onClick={() => chain().undo().run()}>
           {I.undo}
         </Btn>
@@ -384,18 +399,6 @@ export function RichToolbar({ editor }: { editor: Editor | null }) {
           <span className="rt-glyph" style={{ background: st?.hl || 'linear-gradient(transparent 55%, #FBE38E 55%)', padding: '0 2px', borderRadius: 2 }}>
             가
           </span>
-        </Btn>
-        <span className="rt-sep" />
-        <Btn
-          label={paint ? (paint.sticky ? '서식 복사 계속 적용 중 — 누르거나 Esc 로 끝내기' : '서식 복사 중 — 적용할 글자를 고르세요 (Esc 로 취소)') : '서식 복사'}
-          shortcut={paint ? undefined : '한 번: 한 번 적용 · 두 번: 계속 적용 · 문단 전체를 고르면 정렬·들여쓰기도'}
-          disabled={off}
-          on={!!paint}
-          onClick={(e) => onPaint(e.detail)}
-          paint
-        >
-          {I.brush}
-          {paint?.sticky && <span className="rt-paint-dot" aria-hidden="true" />}
         </Btn>
         <span className="rt-sep" />
         <Btn label="글머리 기호 목록" disabled={off} on={st?.ul} onClick={() => chain().toggleBulletList().run()}>
