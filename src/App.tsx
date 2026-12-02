@@ -868,7 +868,7 @@ export default function App() {
       () => toast(`대한성서공회 성경 플랫폼을 열었습니다 — ‘${where}’ 를 찾아 읽으세요`),
     );
   };
-  /** 넓은 연구 화면: 선택 막대를 본문 단 왼쪽에 맞추고, 절 끝의 + 단추 줄(오른쪽 64px)을 비워 둔다 */
+  /** 넓은 연구 화면: 선택 막대를 (화면이 아닌) 본문 단 가운데에 두어 왼쪽 절 번호 줄과 오른쪽 + 단추 줄을 가리지 않는다 */
   const [selBarBox, setSelBarBox] = useState<React.CSSProperties | null>(null);
   const barShown = (research && selected.size > 0) || !!rangeNote;
   useLayoutEffect(() => {
@@ -876,7 +876,7 @@ export default function App() {
     const place = () => {
       const r = rootRef.current?.getBoundingClientRect();
       if (!r || r.width < 360) return setSelBarBox(null);
-      setSelBarBox({ left: Math.round(r.left + 12), transform: 'none', maxWidth: Math.round(r.width - 12 - 64) });
+      setSelBarBox({ left: Math.round(r.left + r.width / 2), maxWidth: Math.round(r.width - 2 * 72) });
     };
     place();
     addEventListener('resize', place);
