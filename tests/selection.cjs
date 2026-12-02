@@ -3,6 +3,7 @@
  * 시험 자료는 이 파일이 만드는 합성 연구 노트뿐이다.
  */
 const { chromium, devices } = require('playwright');
+require('./_noguide.cjs');
 const fs = require('fs');
 const path = require('path');
 

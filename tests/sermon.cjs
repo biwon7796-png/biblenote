@@ -3,6 +3,7 @@
  * 모든 연구·설교 데이터는 이 테스트가 만든 격리된 브라우저 프로필 속 가짜 자료다 (실제 사용자 자료 아님).
  */
 const { chromium, devices } = require('playwright');
+require('./_noguide.cjs');
 const fs = require('fs');
 const path = require('path');
 

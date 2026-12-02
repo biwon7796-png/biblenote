@@ -5,6 +5,8 @@ import { getAll } from '../data/db';
 import { IconClose } from './Icons';
 
 interface Props {
+  /** 좁은 화면(머리 막대에 ? 단추가 없을 때): 사용 안내 메뉴 열기 */
+  onHelp?: () => void;
   settings: Settings;
   update: (p: Partial<Settings>) => void;
   index: TranslationIndex | null;
@@ -14,7 +16,7 @@ interface Props {
   toast: (msg: string) => void;
 }
 
-export function SettingsPanel({ settings, update, index, persisted, onClose, onRestored, toast }: Props) {
+export function SettingsPanel({ settings, update, index, persisted, onClose, onRestored, toast, onHelp }: Props) {
   const [withFiles, setWithFiles] = useState(false);
   const file = useRef<HTMLInputElement>(null);
   const [counts, setCounts] = useState<{ u: number; n: number; s: number } | null>(null);
@@ -37,6 +39,13 @@ export function SettingsPanel({ settings, update, index, persisted, onClose, onR
           </button>
         </div>
 
+        {onHelp && (
+          <section className="sheet-sec set-help">
+            <button type="button" className="btn" onClick={onHelp}>
+              ? 사용 안내 · 도움말
+            </button>
+          </section>
+        )}
         <section className="sheet-sec">
           <h3>읽기</h3>
           <label className="slider">

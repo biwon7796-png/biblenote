@@ -31,6 +31,7 @@ import { applyRange, rangeOpFor, toggleOne, type RangeOp } from './lib/verseSele
 import { citation, rangeHitsChapter, rangeVersesIn, typeOf, type Excerpt, type Resource, type ScriptureRange } from './library/model';
 import type { ExcerptTarget } from './library/LibraryParts';
 import type { ExploreCtx } from './explore/ExplorePanel';
+import { tourForMode, type TourId } from './guide/tours';
 import type { VerseHit } from './explore/search';
 import type { VerseRef } from './types';
 import { getSection } from './library/store';
@@ -53,6 +54,9 @@ const LibraryAnnotCard = lazy(() => libParts().then((m) => ({ default: m.Library
 const exploreMod = () => import('./explore/ExplorePanel');
 const SearchPanel = lazy(() => exploreMod().then((m) => ({ default: m.SearchPanel })));
 const ExploreMenu = lazy(() => exploreMod().then((m) => ({ default: m.ExploreMenu })));
+const guideMod = () => import('./guide/Guide');
+const Coach = lazy(() => guideMod().then((m) => ({ default: m.Coach })));
+const HelpMenu = lazy(() => guideMod().then((m) => ({ default: m.HelpMenu })));
 const ResearchEditor = lazy(() => import('./components/research/ResearchEditor').then((m) => ({ default: m.ResearchEditor })));
 import { AnnotationCard, CurveOverlay, RangeToggle, Resizer, SelectionBar } from './components/research/Links';
 
@@ -84,6 +88,8 @@ export default function App() {
   const [editorRev, setEditorRev] = useState(0);
   const openLibrary = (id?: string, query?: string) => (setLibFocus(id ?? null), setLibQuery(query), setLibOpen(true), setLibSheet(false));
   const wide = useMedia('(min-width: 1000px)');
+  /** 아주 좁은 화면: 머리 막대의 ? 단추 대신 설정 안에서 사용 안내 */
+  const narrow = useMedia('(max-width: 400px)');
   const [studyOverlay, setStudyOverlay] = useState(false);
   const [focusNoteId, setFocusNoteId] = useState<string | null>(null);
   const [focusStudyId, setFocusStudyId] = useState<string | null>(null);
@@ -93,6 +99,9 @@ export default function App() {
   const [searchQ, setSearchQ] = useState<string | null>(null);
   const [explore, setExplore] = useState<ExploreCtx | null>(null);
   const [libQuery, setLibQuery] = useState<string | undefined>(undefined);
+  /** 사용 안내: 도움말 메뉴 · 진행 중인 말풍선 안내 */
+  const [helpEl, setHelpEl] = useState<HTMLElement | null>(null);
+  const [tour, setTour] = useState<TourId | null>(null);
   const [printOpen, setPrintOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [printOpts, setPrintOpts] = useState<PrintOptions>({ paper: 'A4', from: 1, to: 999, includeNotes: true, includeStudy: true });
@@ -811,6 +820,31 @@ export default function App() {
     await lib.save({ resource, sections: [{ title: topic, kind: 'text', text: `${topic} — 개인 주제 성구 모음` }], warnings: [] }, { storeFile: false });
     toast(`새 주제 ‘${topic}’ 에 성구 ${ranges.length}개를 담았습니다 (연구 서재 · 주제 성구)`);
   };
+  // ── 사용 안내 ──
+  const guide = s.guide ?? DEFAULT_SETTINGS.guide;
+  /** 이 기기에서 자동 안내 끄기 (자동 시험·키오스크용 — 저장된 설정은 그대로) */
+  const deviceNoAuto = (() => {
+    try {
+      return localStorage.getItem('biblenote:guide-auto') === 'off';
+    } catch {
+      return false;
+    }
+  })();
+  const guideTour: TourId = libOpen ? 'library' : searchQ !== null || explore ? 'search' : tourForMode(mode);
+  const finishTour = (id: TourId) => {
+    setTour(null);
+    // 처음 안내는 성경 읽기 화면 안내를 겸한다
+    const seen = new Set([...guide.seen, id, ...(id === 'welcome' ? ['read'] : [])]);
+    update({ guide: { ...guide, seen: [...seen] } }, true);
+  };
+  const anyModal = settingsOpen || printOpen || sermonPrintOpen || pulpitOpen;
+  useEffect(() => {
+    if (!settings || !text || tour || helpEl || !guide.auto || deviceNoAuto || pure || anyModal) return;
+    const next: TourId | null = !guide.seen.includes('welcome') ? 'welcome' : !guide.seen.includes(guideTour) ? guideTour : null;
+    if (!next || (next === 'sermon' && !activeSermon)) return;
+    const t = window.setTimeout(() => setTour(next), 700);
+    return () => window.clearTimeout(t);
+  }, [settings, text, tour, helpEl, guide, deviceNoAuto, pure, anyModal, guideTour, activeSermon]);
   // Ctrl/⌘ + K: 성구 검색
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
@@ -1047,6 +1081,8 @@ export default function App() {
         onLibrary={() => (libOpen ? setLibOpen(false) : openLibrary())}
         libraryOpen={libOpen}
         onSearch={(q) => (setExplore(null), setSearchQ(q))}
+        onHelp={(el) => setHelpEl(helpEl ? null : el)}
+        helpOpen={!!helpEl}
       />
       <div
         className={`layout ${mode === 'read' && !pure && wide && studyVisible ? 'with-panel' : ''} ${research && wide ? 'research' : ''} ${sermonMode && wide ? `research sermon sm-${sermonView}` : ''} ${pure ? 'pure' : ''}`}
@@ -1384,6 +1420,25 @@ export default function App() {
           />
         </Suspense>
       )}
+      {helpEl && (
+        <Popover anchor={helpEl} onClose={() => setHelpEl(null)} align="end" className="rx-menu gd-pop">
+          <Suspense fallback={null}>
+            <HelpMenu
+              current={guideTour}
+              auto={guide.auto}
+              onStart={(id) => (setHelpEl(null), setTour(id))}
+              onAuto={(on) => (update({ guide: { ...guide, auto: on } }, true), toast(on ? '처음 여는 화면에서 안내를 보여 줍니다' : '자동 안내를 껐습니다 — ? 단추에서 언제든 볼 수 있습니다'))}
+              onReset={() => (update({ guide: { auto: guide.auto, seen: [] } }, true), setHelpEl(null), toast('안내 기록을 지웠습니다 — 연구·설교·서재 기록은 그대로입니다'))}
+              onClose={() => setHelpEl(null)}
+            />
+          </Suspense>
+        </Popover>
+      )}
+      {tour && (
+        <Suspense fallback={null}>
+          <Coach key={tour} tour={tour} onDone={() => finishTour(tour)} />
+        </Suspense>
+      )}
       {searchQ !== null && index && ref && (
         <Suspense fallback={null}>
           <SearchPanel
@@ -1662,6 +1717,14 @@ export default function App() {
           index={index}
           persisted={persisted}
           onClose={() => setSettingsOpen(false)}
+          onHelp={
+            narrow
+              ? () => {
+                  setSettingsOpen(false);
+                  setHelpEl(document.querySelector<HTMLElement>('button[aria-label="설정"]'));
+                }
+              : undefined
+          }
           onRestored={async () => {
             const m = await runDataMigrations(settingsRef.current ?? DEFAULT_SETTINGS);
             if (m.moved) update({ last: m.settings.last, collapsedVerses: m.settings.collapsedVerses }, true);

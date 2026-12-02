@@ -1,0 +1,46 @@
+/* 사용 안내 — 말풍선(코치마크)과 도움말 메뉴 */
+.gd-ring {
+  position: fixed;
+  z-index: 90;
+  border: 2px solid var(--brand);
+  border-radius: 10px;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--brand) 22%, transparent);
+  pointer-events: none;
+  transition: left 0.18s, top 0.18s, width 0.18s, height 0.18s;
+}
+.gd-bubble {
+  position: fixed;
+  z-index: 91;
+  width: min(340px, calc(100vw - 16px));
+  box-sizing: border-box;
+  background: var(--paper);
+  color: var(--ink);
+  border: 1px solid var(--rule-strong);
+  border-radius: 12px;
+  box-shadow: 0 10px 34px rgba(30, 24, 16, 0.22);
+  padding: 14px 16px 12px;
+  outline: none;
+}
+.gd-bubble:focus-visible { box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 35%, transparent), 0 10px 34px rgba(30, 24, 16, 0.22); }
+.gd-meta { margin: 0 0 4px; font-size: 11.5px; color: var(--muted); letter-spacing: 0.04em; }
+.gd-bubble h2 { margin: 0 0 6px; font-size: 16px; font-weight: 600; }
+.gd-bubble p#gd-body { margin: 0; font-size: 14px; line-height: 1.65; word-break: keep-all; color: var(--ink-2); }
+.gd-actions { display: flex; align-items: center; gap: 6px; margin-top: 12px; }
+.gd-spacer { flex: 1; }
+.gd-skip { font-size: 13px; color: var(--muted); }
+
+.popover.gd-pop { width: min(300px, calc(100vw - 16px)); padding: 6px; }
+.gd-menu { display: flex; flex-direction: column; }
+.gd-menu > button { text-align: left; border: 0; background: none; font: inherit; font-size: 14px; color: var(--ink); padding: 8px 10px; border-radius: 6px; cursor: pointer; }
+.gd-menu > button:hover, .gd-menu > button:focus-visible { background: var(--paper-2); }
+.gd-menu .gd-main { font-weight: 600; color: var(--brand); }
+.gd-sub { margin: 6px 10px 2px; font-size: 11.5px; color: var(--muted); letter-spacing: 0.04em; }
+.gd-menu hr { border: 0; border-top: 1px solid var(--rule); margin: 6px 4px; width: auto; }
+.gd-auto { display: flex; gap: 8px; align-items: flex-start; padding: 6px 10px; font-size: 13.5px; line-height: 1.45; cursor: pointer; }
+.gd-auto input { margin-top: 3px; }
+.gd-menu .gd-reset { font-size: 13px; color: var(--ink-2); }
+.gd-note { margin: 4px 10px 6px; font-size: 11.5px; color: var(--muted); line-height: 1.5; }
+.help-btn { font-weight: 600; font-size: 16px; }
+
+@media print { .gd-ring, .gd-bubble { display: none !important; } }
+.gd-actions .btn { padding: 6px 14px; }

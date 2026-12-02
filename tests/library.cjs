@@ -3,6 +3,7 @@
  * 모든 시험 자료는 이 파일이 만드는 ‘합성’ 자료다 — 저작권 자료·실제 WORBS 원문·사용자 자료를 쓰지 않는다.
  */
 const { chromium, devices } = require('playwright');
+require('./_noguide.cjs');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');

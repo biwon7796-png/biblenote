@@ -3,6 +3,7 @@
  * 시험 자료는 이 파일이 만드는 합성 연구 노트·설교·주제 성구뿐이다. 외부 사이트는 열지 않는다 (window.open 을 가로채 주소만 확인).
  */
 const { chromium, devices } = require('playwright');
+require('./_noguide.cjs');
 const fs = require('fs');
 const path = require('path');
 

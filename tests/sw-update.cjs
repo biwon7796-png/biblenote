@@ -13,6 +13,7 @@
 //  - 브라우저가 20초 안에 sw.js 를 다시 확인하지 않으면 registration.update() 로 재방문 확인을 재현하고 그 사실을 기록한다.
 //  - 사용자 데이터는 읽기만 한다 (삭제·초기화 없음).
 const { chromium } = require('playwright');
+require('./_noguide.cjs');
 const fs = require('fs');
 const path = require('path');
 

@@ -3,6 +3,7 @@
  *       APP_URL=https://…/biblenote/ npm run test:editor  (배포 주소)
  */
 const { chromium, devices } = require('playwright');
+require('./_noguide.cjs');
 const fs = require('fs');
 const path = require('path');
 

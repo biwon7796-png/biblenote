@@ -407,9 +407,20 @@ button { font: inherit; color: inherit; }
   .tb-brand { margin-right: 4px; padding-right: 0; border-right: 0; }
   .tb-logo { height: 22px; }
 }
+/* 휴대전화: 장 제목이 잘리지 않게 — ? 단추는 설정 안 ‘사용 안내’ 로, 로고는 설정 → 정보에서 */
+@media (max-width: 400px) {
+  .tb-tools .help-btn { display: none; }
+}
+@media (max-width: 420px) {
+  .tb-brand { display: none; }
+}
+.set-help .btn { width: 100%; justify-content: center; }
 /* 아주 좁은 화면: 장 제목·도구가 우선, 로고는 설정 → 정보에서 */
 @media (max-width: 340px) {
   .tb-brand { display: none; }
+  .icon-btn { width: 31px; }
+  .tb-title { padding: 6px 4px; margin-left: -4px; gap: 3px; font-size: 14px; }
+  .tb-title svg { display: none; }
 }
 
 /* 마우스가 있는 기기에서만 hover 표시 */
