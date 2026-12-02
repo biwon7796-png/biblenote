@@ -7,6 +7,7 @@
  * 저장할 때 · 백업을 복원할 때 · 인쇄할 때 모두 sanitizeRich() 를 거친다 → 스크립트·이벤트·외부 주소는 남지 않는다.
  */
 
+import { buildFigure, figurePlain, readFigure, type FigAttrs } from './figure';
 /** 글꼴: 저장값은 짧은 키(data-font), 실제 글꼴 묶음은 CSS(rich.css)에서 정한다 */
 export const FONTS = [
   { key: '', label: '기본 글꼴' },
@@ -87,6 +88,11 @@ function cleanNode(src: Node, doc: Document): Node[] {
   if (tag === 'BR') return [doc.createElement('br')];
   if (tag === 'ASIDE' && el.hasAttribute('data-ref-card')) return [refCard(el, doc)];
   if (tag === 'HR') return [doc.createElement('hr')];
+  if (tag === 'FIGURE' && el.hasAttribute('data-bn-image')) {
+    // 그림: 검증한 data-* 값으로 새로 만든다 (src · 다른 속성 · 자식 요소는 버림)
+    const a = readFigure(el);
+    return a ? [buildFigure(doc, a)] : kids();
+  }
   if (tag === 'PRE') {
     // 코드 블록: 글자만 (줄바꿈 그대로)
     const pre = doc.createElement('pre');
@@ -231,7 +237,7 @@ export function plainToDoc(text: string) {
 export function richForPrint(rich: string | undefined): string | null {
   if (!rich) return null;
   const clean = sanitizeRich(rich);
-  if (!clean.replace(/<[^>]*>/g, '').trim()) return null;
+  if (!clean.replace(/<[^>]*>/g, '').trim() && !clean.includes('data-bn-image')) return null;
   return clean.includes('<table') ? printTables(clean) : clean;
 }
 
@@ -293,6 +299,10 @@ export function docToPlain(doc: PmNode): string {
         });
         lines.push(prefix + cells.join(' | '));
       });
+      return;
+    }
+    if (name === 'bnImage') {
+      lines.push(prefix + figurePlain(n.attrs as unknown as FigAttrs));
       return;
     }
     if (name === 'horizontalRule') {

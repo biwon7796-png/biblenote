@@ -18,6 +18,7 @@ import { PrintDialog } from './components/PrintDialog';
 import { PrintDocument, pageCss, type PrintOptions } from './components/PrintDocument';
 import { SettingsPanel } from './components/SettingsPanel';
 import { loadEditor } from './editor/load';
+import { whenImagesReady } from './editor/images';
 import { useSermons } from './sermon/useSermons';
 import { findDuplicate, pastSermons, relatedStudies, type Material, type MaterialSource, type Sermon } from './sermon/model';
 import type { WorkView } from './sermon/SermonUI';
@@ -972,7 +973,8 @@ export default function App() {
     window.addEventListener('afterprint', done);
     let live = true;
     // 글꼴(히브리어·헬라어·고른 한글 글꼴)이 준비된 뒤 인쇄
-    const t = window.setTimeout(() => void document.fonts.ready.then(() => live && window.print()), 300);
+    // 원고 속 그림도 그려진 뒤에
+    const t = window.setTimeout(() => void document.fonts.ready.then(() => whenImagesReady(document.getElementById('print-root'))).then(() => live && window.print()), 300);
     return () => {
       live = false;
       window.clearTimeout(t);
@@ -1847,7 +1849,7 @@ export default function App() {
           verseNumbers={verseNumbers}
           hasStudy={chapterStudies.some((n) => n.title.trim() || n.body.trim())}
           onClose={() => setPrintOpen(false)}
-          onPrint={() => window.print()}
+          onPrint={() => void whenImagesReady(document.getElementById('print-root')).then(() => window.print())}
         >
           <PrintDocument
             text={text}

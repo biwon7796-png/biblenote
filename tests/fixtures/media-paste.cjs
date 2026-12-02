@@ -1,0 +1,65 @@
+/* 그림 · 다이어그램 붙여넣기 시험 자료
+ *
+ * 출처 구분 (실제 클립보드 자료 ↔ 모의 자료):
+ *  - media/mermaid-flowchart.svg · media/mermaid-sequence.svg
+ *      실제 Mermaid 12.3.0 이 Chromium 에서 그린 SVG (기본 설정 — 흐름도 글자는 foreignObject HTML 칸, <style> 포함).
+ *  - media/chromium-clipboard-mermaid.html · .txt
+ *      실제 Chromium 의 선택 영역 복사(Ctrl+C) 결과를 navigator.clipboard.read() 로 받은 것. 페이지는 Mermaid 그림이 든 합성 문서.
+ *      ※ ChatGPT 화면에서 직접 받은 클립보드가 아니다 — 이 개발 환경에서는 ChatGPT 에 접속할 수 없다.
+ *  - 아래 CHATGPT_* · TEXTCONTENT_* 는 모의 자료: 위 실제 SVG 를 ChatGPT 답변 모양의 HTML 에 넣고,
+ *      글자(text/plain)는 웹페이지 복사 처리기가 textContent 로 만들 때처럼 <style> 의 CSS 가 섞인 모양으로 만들었다.
+ *      (BibleNote 에서 CSS 문자열이 보인 실제 증상과 같은 글자가 나오는 경로 — docs/IMAGES.md 2절)
+ * 내용(성경 인물 계보 등)은 모두 합성이다.
+ */
+const fs = require('fs');
+const path = require('path');
+const read = (f) => fs.readFileSync(path.join(__dirname, 'media', f), 'utf8');
+
+const FLOW_SVG = read('mermaid-flowchart.svg');
+const SEQ_SVG = read('mermaid-sequence.svg');
+const CHROMIUM_HTML = read('chromium-clipboard-mermaid.html');
+const CHROMIUM_TEXT = read('chromium-clipboard-mermaid.txt');
+
+/** SVG 의 textContent — <style> 의 CSS 가 글자 앞에 붙는다 */
+const textContentOf = (svg) => {
+  const css = (/<style[^>]*>([\s\S]*?)<\/style>/.exec(svg) || [])[1] || '';
+  const labels = svg.replace(/<style[\s\S]*?<\/style>/g, '').replace(/<[^>]+>/g, '');
+  return css + labels;
+};
+const FLOW_TC = textContentOf(FLOW_SVG);
+
+const CHATGPT_HTML = `<div class="markdown prose w-full break-words"><h3>족장 계보</h3><p>창세기의 족장 계보를 도식으로 정리하면 다음과 같습니다.</p><div class="mermaid-diagram relative" data-start="10" data-end="200"><div class="overflow-auto">${FLOW_SVG}</div></div><p>요셉의 아들 <strong>에브라임</strong>은 점선으로 표시했습니다.</p><ul><li><p>아브라함 → 이삭 → 야곱</p></li></ul></div>`;
+const CHATGPT_TEXT = `족장 계보\n창세기의 족장 계보를 도식으로 정리하면 다음과 같습니다.\n${FLOW_TC}\n요셉의 아들 에브라임은 점선으로 표시했습니다.\n\n아브라함 → 이삭 → 야곱`;
+/** HTML 없이 글자만 (CSS 섞임) — 글자만 주는 복사 경로 */
+const TEXTCONTENT_ONLY = `창세기의 족장 계보는 다음과 같다.\n${FLOW_TC}\n끝.`;
+/** Markdown 처럼 보이는 글자 + CSS (예전에는 Markdown 쪽을 골라 CSS 가 문단으로 들어갔다) */
+const TEXTCONTENT_MD = `## 족장 계보\n\n- **아브라함**\n- 이삭\n\n${FLOW_TC}\n\n끝.`;
+
+/** Mermaid 원본 코드가 든 Markdown (Claude · ChatGPT ‘복사’ 단추 모양) — 지원 대상 7종 */
+const MMD = {
+  flowchart: 'flowchart LR\n  A[창조] --> B[타락]\n  B --> C[구속]\n  C --> D[완성]',
+  genealogy: 'graph TD\n  아브라함 --> 이삭\n  이삭 --> 야곱\n  이삭 --> 에서\n  야곱 --> 유다\n  야곱 --> 요셉',
+  mindmap: 'mindmap\n  root((은혜))\n    칭의\n      믿음\n    성화\n      순종\n    영화',
+  er: 'erDiagram\n  BOOK ||--o{ CHAPTER : contains\n  CHAPTER ||--|{ VERSE : contains',
+  timeline: 'timeline\n  title 출애굽 연대\n  주전 1446 : 출애굽\n  주전 1406 : 가나안 입성',
+  sequence: 'sequenceDiagram\n  participant 모세\n  participant 바로\n  모세->>바로: 내 백성을 보내라\n  바로-->>모세: 거절',
+  flowSeq: 'flowchart TD\n  S([시작]) --> Q{믿음?}\n  Q -- 예 --> Y[칭의]\n  Q -- 아니오 --> N[심판]',
+};
+const MD_WITH_MERMAID = (code, lang = 'mermaid') => `## 도식\n\n아래는 다이어그램 코드입니다.\n\n\`\`\`${lang}\n${code}\n\`\`\`\n\n**끝.**`;
+const MD_PY_AND_CSS = '## 코드 예시\n\n```python\nfor v in verses:\n    print(v)\n```\n\n```css\n.a{fill:#333;stroke:#000}\n.b{font-family:serif}\n#c{fill:red}\n```\n\n끝.';
+const MD_BAD_MERMAID = MD_WITH_MERMAID('flowchart TD\n  A[시작 --> B]]] --> ');
+
+/** 악성 SVG · HTML (차단 확인용) */
+const EVIL_SVG = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="300" height="120" onload="window.__pwned=1">
+<script>window.__pwned=2</script>
+<style>@import url(https://evil.example/x.css); .t{fill:#222;font-size:20px} .bg{fill:url(https://evil.example/p.png)}</style>
+<rect class="bg" width="300" height="120"/>
+<image href="https://evil.example/track.png" width="10" height="10"/>
+<a href="javascript:window.__pwned=3"><text class="t" x="20" y="60">악성 시험 그림</text></a>
+<foreignObject width="100" height="50"><iframe xmlns="http://www.w3.org/1999/xhtml" src="https://evil.example/f"></iframe><div xmlns="http://www.w3.org/1999/xhtml" onclick="window.__pwned=4">칸 글자</div></foreignObject>
+<animate attributeName="href" to="javascript:window.__pwned=5"/>
+<use xlink:href="https://evil.example/s.svg#a"/>
+</svg>`;
+const EVIL_HTML = `<p>악성 시험</p><img src="x" onerror="window.__pwned=6"><figure data-bn-image data-img="../../etc" data-ext="javascript:alert(1)" onclick="window.__pwned=7"><img src="https://evil.example/a.png" onerror="window.__pwned=8"></figure><figure data-bn-image data-img="0123456789abcdef0123456789abcdef" data-title="<img src=x onerror=window.__pwned=9>" style="width: 50%; background:url(https://evil.example/b)"><img src="https://evil.example/c.png"></figure><p>${EVIL_SVG}</p>`;
+
+module.exports = { FLOW_SVG, SEQ_SVG, CHROMIUM_HTML, CHROMIUM_TEXT, FLOW_TC, CHATGPT_HTML, CHATGPT_TEXT, TEXTCONTENT_ONLY, TEXTCONTENT_MD, MMD, MD_WITH_MERMAID, MD_PY_AND_CSS, MD_BAD_MERMAID, EVIL_SVG, EVIL_HTML };

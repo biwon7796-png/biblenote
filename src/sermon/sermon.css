@@ -397,3 +397,7 @@ body.pulpit-open { overflow: hidden; }
 .pulpit.dark .pl-text th, .pulpit.dark .pl-text td { border-color: var(--pl-rule); }
 .pulpit.dark .pl-text pre, .pulpit.dark .pl-text :not(pre) > code { background: rgba(240, 225, 200, 0.07); }
 .pulpit.dark .pl-text a { color: var(--pl-accent); }
+/* 강단 보기 어두운 지면: 그림은 밝은 바탕 위에 (투명 그림의 검은 선이 사라지지 않게) */
+.pulpit.dark .pl-text figure[data-bn-image] img { background: #fbf8f1; }
+.pulpit.dark .pl-text figure[data-bn-image] figcaption { color: var(--pl-muted); }
+.pulpit.dark .pl-text figure[data-bn-image] .bn-fig-title { color: var(--pl-ink); }

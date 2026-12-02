@@ -82,8 +82,9 @@ export function useSync(p: { flush: () => void; onApplied: () => void; toast: (m
         cb.current.flush();
         const st0 = await loadState();
         // 첫 동기화 전에 이 기기 자료의 복구용 사본을 만들어 둔다 (기존 백업 형식)
+        // 노트 그림(img:)은 동기화가 건드리지 않으므로 사본에 넣지 않는다 (같은 그림을 저장소에 두 번 두지 않게)
         if (!st0.userId && !st0.preBackupAt) {
-          const backup = await createBackup(false);
+          const backup = await createBackup(false, false);
           await (await getDB()).put('meta', { key: PREBACKUP, value: backup });
           await saveState({ ...st0, preBackupAt: backup.exportedAt });
         }

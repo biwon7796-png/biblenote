@@ -27,6 +27,10 @@ import { Popover } from '../components/Popover';
 import { loadFonts, loadFontsIn } from './fonts';
 import { cleanPastedHtml, pickSource, textToHtml, type PasteMode, type PasteSource } from './paste';
 import { applyFormat, captureFormat, type Painted } from './painter';
+import { BnImage } from './image-node';
+import { IMAGE_ACCEPT, ImageBar, MermaidDialog, imageFilesOf, insertImageFiles, notify, openMermaid } from './ImageTools';
+import { htmlToPlain, needsMedia, prepareMedia, stripLeakedCss } from './media';
+import { mdToHtml } from './paste';
 
 export interface RichEditorHandle {
   focus: () => void;
@@ -40,13 +44,19 @@ interface EditorProps {
   onRelease: (ed: Editor) => void;
 }
 
+/** 편집기 DOM 에 붙은 Tiptap 편집기 (붙여넣기 처리기는 처음 한 번 만들어지므로 그때의 변수 대신 이것을 쓴다) */
+const edOf = (view: Editor['view']) => (view.dom as unknown as { editor: Editor }).editor;
+
 /** 연구 노트 한 개의 편집 영역 */
 export const RichEditor = forwardRef<RichEditorHandle, EditorProps>(function RichEditor(p, ref) {
   const cb = useRef(p);
   cb.current = p;
   loadFontsIn(p.rich);
   // 마지막 붙여넣기 — 방식(원본 서식 · 서식 맞추기 · 텍스트만)을 바로 바꿀 수 있게 범위와 원본을 기억한다
-  const [pasted, setPasted] = useState<{ from: number; to: number; html: string; text: string; mode: PasteMode; kind: PasteSource; doc: unknown; x: number; y: number } | null>(null);
+  // media: 그림 · 다이어그램을 처리한 붙여넣기 (html 은 처리한 결과, plain 은 텍스트만 방식에 쓸 글자, raw 는 원래 HTML — Mermaid 코드로 되돌리기용)
+  const [pasted, setPasted] = useState<{ from: number; to: number; html: string; text: string; mode: PasteMode; kind: PasteSource; doc: unknown; x: number; y: number; media?: { plain: string; notes: string[]; raw: string; mermaid: number; rendered: boolean } } | null>(null);
+  const [notice, setNotice] = useState('');
+  const [mermaidDlg, setMermaidDlg] = useState<{ code?: string; pos?: number } | null>(null);
   const pasting = useRef(false);
   const wrapRef = useRef<HTMLDivElement>(null);
   const editor = useEditor({
@@ -74,6 +84,8 @@ export const RichEditor = forwardRef<RichEditorHandle, EditorProps>(function Ric
       Superscript,
       BlockAttrs,
       RefCard,
+      // 그림 · 다이어그램 (본문에는 참조만, 파일은 이 기기 저장소 — images.ts)
+      BnImage,
       // 연구 문서 구조: 표(공식 확장 · 열 너비 조절) · 구분선 · 코드 블록 · 코드 · 링크(안전한 주소만, 편집 중에는 열지 않음)
       TableKit.configure({ table: { resizable: true, cellMinWidth: 48, lastColumnResizable: false }, tableCell: false, tableHeader: false }),
       BnTableCell,
@@ -97,12 +109,38 @@ export const RichEditor = forwardRef<RichEditorHandle, EditorProps>(function Ric
     editorProps: {
       handlePaste: (view, event) => {
         const html = event.clipboardData?.getData('text/html') ?? '';
-        const text = event.clipboardData?.getData('text/plain') ?? '';
+        const raw = event.clipboardData?.getData('text/plain') ?? '';
         // Shift 를 누른 붙여넣기(텍스트만)·편집기 안 복사는 기본 동작 그대로
         if (pasting.current || (view as unknown as { input?: { shiftKey?: boolean } }).input?.shiftKey || /data-pm-slice/.test(html)) return false;
+        // 렌더링용 CSS 가 글자로 섞여 온 경우(일부 웹페이지 복사) 그 부분만 뺀다
+        const text = stripLeakedCss(raw);
+        // 1. 클립보드의 실제 그림 파일 (화면 캡처 · 이미지 복사). 글자가 함께 있는 HTML(Word 등은 선택 영역 그림을 덧붙임)이면 HTML 을 쓴다
+        const files = imageFilesOf(event.clipboardData);
+        const htmlText = html ? (new DOMParser().parseFromString(html, 'text/html').body.textContent ?? '').trim() : '';
+        if (files.length && !htmlText && !text.trim()) {
+          event.preventDefault();
+          void insertImageFiles(edOf(view), files);
+          return true;
+        }
+        // 2~4. 문서 속 그림 · SVG 다이어그램 · Mermaid 코드 → 저장한 뒤 붙여넣기 (비동기)
+        if (needsMedia(html, text)) {
+          event.preventDefault();
+          void pasteMedia(view, html || mdToHtml(text), text, html ? 'html' : 'markdown');
+          return true;
+        }
         // 구조를 더 잘 지키는 쪽: 구조 있는 HTML → 그대로, 아니면 Markdown 글자 → 문서 구조로, 둘 다 아니면 기본 동작
         const src = pickSource(html, text);
-        if (!src) return false;
+        if (!src) {
+          if (text === raw) return false;
+          // 새어 나온 CSS 를 뺀 글자로 기본 붙여넣기
+          pasting.current = true;
+          try {
+            view.pasteText(text);
+          } finally {
+            pasting.current = false;
+          }
+          return true;
+        }
         const from = view.state.selection.from;
         pasting.current = true;
         try {
@@ -111,6 +149,16 @@ export const RichEditor = forwardRef<RichEditorHandle, EditorProps>(function Ric
           pasting.current = false;
         }
         rememberPaste(view, from, src.html, text, 'keep', src.kind);
+        return true;
+      },
+      // 그림 파일 끌어 놓기 (편집기 안에서 그림을 옮기는 것은 기본 동작)
+      handleDrop: (view, event, _slice, moved) => {
+        if (moved) return false;
+        const files = imageFilesOf((event as DragEvent).dataTransfer);
+        if (!files.length) return false;
+        event.preventDefault();
+        const at = view.posAtCoords({ left: (event as DragEvent).clientX, top: (event as DragEvent).clientY })?.pos;
+        void insertImageFiles(edOf(view), files, at);
         return true;
       },
       attributes: {
@@ -131,12 +179,50 @@ export const RichEditor = forwardRef<RichEditorHandle, EditorProps>(function Ric
     },
   });
   useEffect(() => () => editor && cb.current.onRelease(editor), [editor]);
+  // 그림 도구 · 도구 모음이 보내는 알림과 Mermaid 창 열기
+  useEffect(() => {
+    const el = wrapRef.current;
+    if (!el) return;
+    let t = 0;
+    const onNotice = (e: Event) => {
+      const msg = String((e as CustomEvent).detail ?? '');
+      setNotice(msg);
+      window.clearTimeout(t);
+      if (msg && !msg.endsWith('…')) t = window.setTimeout(() => setNotice(''), Math.min(15000, 5000 + msg.length * 60));
+    };
+    const onMermaid = (e: Event) => setMermaidDlg({ ...((e as CustomEvent).detail ?? {}) });
+    el.addEventListener('bn-notice', onNotice);
+    el.addEventListener('bn-mermaid', onMermaid);
+    return () => (window.clearTimeout(t), el.removeEventListener('bn-notice', onNotice), el.removeEventListener('bn-mermaid', onMermaid));
+  }, []);
+  /** 그림이 든 붙여넣기: 그림을 먼저 저장하고(시간이 걸림) 그 결과를 붙여넣는다 */
+  async function pasteMedia(view: Editor['view'], html: string, text: string, kind: PasteSource, renderMermaid = true) {
+    const editor = edOf(view);
+    notify(editor, '이미지 · 다이어그램을 준비하는 중…');
+    let prep;
+    try {
+      prep = await prepareMedia(html, { renderMermaid });
+    } catch (e) {
+      notify(editor, `붙여넣기 중 오류 — ${(e as Error).message}`);
+      return;
+    }
+    if (editor.isDestroyed) return;
+    const from = view.state.selection.from;
+    pasting.current = true;
+    try {
+      view.pasteHTML(cleanPastedHtml(prep.html, 'keep'));
+    } finally {
+      pasting.current = false;
+    }
+    notify(editor, '');
+    rememberPaste(view, from, prep.html, text, 'keep', kind, { plain: htmlToPlain(prep.html), notes: prep.notes, raw: html, mermaid: prep.mermaid, rendered: prep.mermaidRendered });
+  }
   /** 붙여넣은 범위와 붙여넣기 방식 단추 위치를 기억한다 */
-  function rememberPaste(view: Editor['view'], from: number, html: string, text: string, mode: PasteMode, kind: PasteSource) {
+  function rememberPaste(view: Editor['view'], from: number, html: string, text: string, mode: PasteMode, kind: PasteSource, media?: NonNullable<typeof pasted>['media']) {
     const to = view.state.selection.to;
     const at = view.coordsAtPos(to);
     const box = wrapRef.current?.getBoundingClientRect();
-    setPasted({ from, to, html, text, mode, kind, doc: view.state.doc, x: box ? Math.max(0, Math.min(at.left - box.left, box.width - 430)) : 0, y: box ? at.bottom - box.top + 6 : 0 });
+    setPasted({ from, to, html, text, mode, kind, media, doc: view.state.doc, x: box ? Math.max(0, Math.min(at.left - box.left, box.width - 430)) : 0, y: box ? at.bottom - box.top + 6 : 0 });
   }
   // 붙여넣은 뒤 다른 편집이 생기면 방식 단추를 걷는다
   useEffect(() => {
@@ -147,9 +233,23 @@ export const RichEditor = forwardRef<RichEditorHandle, EditorProps>(function Ric
   }, [editor, pasted]);
   const repaste = (mode: PasteMode) => {
     if (!editor || !pasted) return;
-    const html = mode === 'text' ? textToHtml(pasted.text) : cleanPastedHtml(pasted.html, mode);
+    // 그림이 든 붙여넣기의 텍스트만: 그림은 제목 · 캡션 · 대체 텍스트 한 줄로 (렌더링 CSS 는 이미 빠짐)
+    const html = mode === 'text' ? textToHtml(pasted.media ? pasted.media.plain : pasted.text) : cleanPastedHtml(pasted.html, mode);
     editor.chain().focus().insertContentAt({ from: pasted.from, to: pasted.to }, html).run();
-    rememberPaste(editor.view, pasted.from, pasted.html, pasted.text, mode, pasted.kind);
+    rememberPaste(editor.view, pasted.from, pasted.html, pasted.text, mode, pasted.kind, pasted.media);
+  };
+  /** Mermaid 코드를 그림으로 그렸던 붙여넣기 ↔ 코드 블록 그대로 */
+  const toggleMermaid = async () => {
+    if (!editor || !pasted?.media) return;
+    const m = pasted.media;
+    const mode = pasted.mode;
+    notify(editor, m.rendered ? 'Mermaid 코드로 되돌리는 중…' : 'Mermaid 다이어그램을 그리는 중…');
+    const prep = await prepareMedia(m.raw, { renderMermaid: !m.rendered });
+    if (editor.isDestroyed) return;
+    const html = mode === 'text' ? textToHtml(htmlToPlain(prep.html)) : cleanPastedHtml(prep.html, mode);
+    editor.chain().focus().insertContentAt({ from: pasted.from, to: pasted.to }, html).run();
+    notify(editor, prep.notes.filter((n) => !n.startsWith('다이어그램')).join('\n'));
+    rememberPaste(editor.view, pasted.from, prep.html, pasted.text, mode, pasted.kind, { ...m, plain: htmlToPlain(prep.html), notes: prep.notes, rendered: prep.mermaidRendered });
   };
   useImperativeHandle(ref, () => ({ focus: () => editor?.commands.focus('end') }), [editor]);
   const empty = useEditorState({ editor, selector: ({ editor: ed }) => !!ed?.isEmpty });
@@ -161,9 +261,26 @@ export const RichEditor = forwardRef<RichEditorHandle, EditorProps>(function Ric
         </div>
       )}
       <EditorContent editor={editor} />
+      {editor && <ImageBar editor={editor} wrap={wrapRef} />}
+      {notice && (
+        <div className="bn-notice" role="status" aria-live="polite">
+          {notice}
+          {!notice.endsWith('…') && (
+            <button type="button" aria-label="알림 닫기" onClick={() => setNotice('')}>
+              ✕
+            </button>
+          )}
+        </div>
+      )}
+      {editor && mermaidDlg && <MermaidDialog editor={editor} init={mermaidDlg} onClose={() => setMermaidDlg(null)} />}
       {pasted && (
         <div className="rt-paste" role="group" aria-label="붙여넣기 방식" style={{ left: pasted.x, top: pasted.y }} onMouseDown={(e) => e.preventDefault()}>
           {pasted.kind === 'markdown' && <span className="rt-paste-kind" title="Markdown 기호(#, |, **)를 제목·표·목록 같은 문서 구조로 바꿨습니다">Markdown 변환</span>}
+          {pasted.media?.notes.map((n) => (
+            <span key={n} className="rt-paste-kind media" title={n}>
+              {n}
+            </span>
+          ))}
           {(
             [
               ['keep', '원본 서식', '복사한 문서의 굵게·색·형광펜·정렬·표 등을 지원하는 범위에서 유지'],
@@ -176,6 +293,11 @@ export const RichEditor = forwardRef<RichEditorHandle, EditorProps>(function Ric
               {l}
             </button>
           ))}
+          {!!pasted.media?.mermaid && (
+            <button type="button" className="rt-paste-alt" onClick={() => void toggleMermaid()} title={pasted.media.rendered ? 'Mermaid 원본 코드를 코드 블록 그대로 둡니다' : 'Mermaid 코드를 이 기기에서 다이어그램으로 그립니다 (원본 코드는 그림에 보존)'}>
+              {pasted.media.rendered ? 'Mermaid 코드로 두기' : '다이어그램으로 그리기'}
+            </button>
+          )}
           <button type="button" className="rt-paste-x" aria-label="붙여넣기 방식 닫기" onClick={() => setPasted(null)}>
             ✕
           </button>
@@ -192,6 +314,7 @@ const I = {
   redo: <svg {...ico}><path d="M15 7h4V3" /><path d="M18.5 7A8 8 0 1 0 20 13" /></svg>,
   ul: <svg {...ico}><path d="M9 6h11M9 12h11M9 18h11" /><circle cx="4.5" cy="6" r="1" fill="currentColor" /><circle cx="4.5" cy="12" r="1" fill="currentColor" /><circle cx="4.5" cy="18" r="1" fill="currentColor" /></svg>,
   ol: <svg {...ico}><path d="M10 6h10M10 12h10M10 18h10" /><path d="M4 4.5l1.5-1V9M3.5 15a1.6 1.6 0 1 1 2.6 1.3L3.5 19.5h3" strokeWidth={1.3} /></svg>,
+  image: <svg {...ico}><rect x="3" y="5" width="18" height="14" rx="2" /><circle cx="8.5" cy="10" r="1.6" /><path d="M21 16l-5-5-8 8" /></svg>,
   more: <svg {...ico}><circle cx="5" cy="12" r="1.3" fill="currentColor" /><circle cx="12" cy="12" r="1.3" fill="currentColor" /><circle cx="19" cy="12" r="1.3" fill="currentColor" /></svg>,
   left: <svg {...ico}><path d="M4 6h16M4 10h10M4 14h16M4 18h10" /></svg>,
   center: <svg {...ico}><path d="M4 6h16M7 10h10M4 14h16M7 18h10" /></svg>,
@@ -324,6 +447,7 @@ export function RichToolbar({ editor }: { editor: Editor | null }) {
     return chain().setMark('underline', { color: c }).run();
   };
   const btns = useRef<Record<string, HTMLButtonElement | null>>({});
+  const imgInput = useRef<HTMLInputElement>(null);
   const off = !editor || !st;
   const chain = () => editor!.chain().focus();
   const toggle = (kind: 'color' | 'hl' | 'more' | 'ucolor' | 'cell') => setPop((cur) => (cur?.kind === kind ? null : { kind, el: btns.current[kind]! }));
@@ -387,6 +511,7 @@ export function RichToolbar({ editor }: { editor: Editor | null }) {
 
   return (
     <div className="rt-toolbar" role="toolbar" aria-label="연구 노트 서식" aria-disabled={off || undefined}>
+      <input ref={imgInput} type="file" accept={IMAGE_ACCEPT} multiple hidden data-testid="image-input" onChange={(e) => (editor && e.target.files && void insertImageFiles(editor, [...e.target.files]), (e.target.value = ''))} />
       <div className="rt-row">
         <select
           className="rt-select font"
@@ -476,6 +601,10 @@ export function RichToolbar({ editor }: { editor: Editor | null }) {
         </Btn>
         <Btn label="번호 목록" disabled={off} on={st?.ol} onClick={() => chain().toggleOrderedList().run()}>
           {I.ol}
+        </Btn>
+        <span className="rt-sep img-sep" />
+        <Btn label="사진 · 이미지 넣기" shortcut="PNG · JPG · WebP · GIF · SVG, 여러 장 · 휴대폰은 사진/카메라 — 붙여넣기 · 끌어 놓기도 됩니다" disabled={off} onClick={() => (setPop(null), imgInput.current?.click())}>
+          {I.image}
         </Btn>
         <span className="rt-spacer" />
         <Btn label="더보기: 위·아래첨자, 들여쓰기, 정렬, 서식 지우기" menu expanded={pop?.kind === 'more'} disabled={off} onClick={() => toggle('more')} btnRef={(el) => (btns.current.more = el)}>
@@ -652,6 +781,12 @@ export function RichToolbar({ editor }: { editor: Editor | null }) {
                 </button>
                 <button type="button" onClick={() => (setPop(null), addLink())}>
                   링크
+                </button>
+                <button type="button" onClick={() => (setPop(null), imgInput.current?.click())} title="PNG · JPG · WebP · GIF · SVG — 여러 개를 한꺼번에 고를 수 있습니다 (휴대폰은 사진 · 카메라)">
+                  이미지
+                </button>
+                <button type="button" onClick={() => (setPop(null), openMermaid(editor!))} title="Mermaid 코드로 흐름도 · 계보도 · 마인드맵 · 타임라인 등을 그려 넣기">
+                  Mermaid 다이어그램
                 </button>
               </div>
               <div className="rt-menu-wide">

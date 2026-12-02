@@ -1,4 +1,5 @@
-import { DATA_SCHEMA_VERSION, getAll, mergeAll, type LibraryBackup } from './db';
+import { DATA_SCHEMA_VERSION, getAll, mergeAll, type ImageBackup, type LibraryBackup } from './db';
+import { getAllImages, IMG_ID, IMG_TYPES } from '../editor/images';
 import { getAllLibraryRows } from '../library/store';
 import { normalizeResource, type Resource } from '../library/model';
 import type { StudyNote, Underline, VerseNote } from '../types';
@@ -15,9 +16,10 @@ export interface BackupFile {
   schemaVersion: number;
   appVersion: string;
   exportedAt: string;
-  counts: { underlines: number; notes: number; studyNotes: number; sermons?: number; library?: number; libraryFiles?: number };
+  counts: { underlines: number; notes: number; studyNotes: number; sermons?: number; library?: number; libraryFiles?: number; images?: number };
   /** sermons: 설교 프로젝트 · library: 연구 서재(자료 정보·본문 조각·선택한 원본 파일) — 예전 백업에는 없다 */
-  data: { underlines: Underline[]; notes: VerseNote[]; studyNotes: StudyNote[]; sermons?: Sermon[]; library?: LibraryBackup };
+  /** images: 연구 노트 · 설교 원고 속 그림 (내용 해시 id · Base64) — 예전 백업에는 없다 */
+  data: { underlines: Underline[]; notes: VerseNote[]; studyNotes: StudyNote[]; sermons?: Sermon[]; library?: LibraryBackup; images?: ImageBackup[] };
 }
 
 /** 백업 파일 형식 마이그레이션: n → n+1. 새 스키마가 생기면 단계를 덧붙인다. */
@@ -32,23 +34,25 @@ const toBase64 = (b: Blob) =>
     r.onerror = () => rej(r.error);
     r.readAsDataURL(b);
   });
-/** includeFiles: 이 기기에 보관한 원본 파일(PDF 등)까지 넣는다 — 기본은 색인·연결 정보만 */
-export async function createBackup(includeFiles = false): Promise<BackupFile> {
+/** includeFiles: 이 기기에 보관한 원본 파일(PDF 등)까지 넣는다 — 기본은 색인·연결 정보만
+ *  includeImages: 연구 노트 · 원고 속 그림 (기본 넣음 — 노트 내용의 일부) */
+export async function createBackup(includeFiles = false, includeImages = true): Promise<BackupFile> {
   const data = await getAll();
   const lib = await getAllLibraryRows(includeFiles);
+  const images = includeImages ? await Promise.all((await getAllImages()).filter((x) => x.value?.blob).map(async (x) => ({ id: x.id, type: x.value.type, w: x.value.w, h: x.value.h, pw: x.value.pw, ph: x.value.ph, kind: x.value.kind, data: await toBase64(x.value.blob) }))) : undefined;
   const files = includeFiles ? await Promise.all(lib.files.map(async (f) => ({ id: f.id, name: f.value.name, type: f.value.type, size: f.value.size, hash: f.value.hash, data: await toBase64(f.value.blob) }))) : undefined;
   return {
     format: BACKUP_FORMAT,
     schemaVersion: DATA_SCHEMA_VERSION,
     appVersion: __APP_VERSION__,
     exportedAt: new Date().toISOString(),
-    counts: { underlines: data.underlines.length, notes: data.notes.length, studyNotes: data.studyNotes.length, sermons: data.sermons.length, library: lib.resources.length, libraryFiles: files?.length ?? 0 },
-    data: { ...data, library: { resources: lib.resources, sections: lib.sections, files, types: lib.types } },
+    counts: { underlines: data.underlines.length, notes: data.notes.length, studyNotes: data.studyNotes.length, sermons: data.sermons.length, library: lib.resources.length, libraryFiles: files?.length ?? 0, images: images?.length ?? 0 },
+    data: { ...data, library: { resources: lib.resources, sections: lib.sections, files, types: lib.types }, ...(images ? { images } : {}) },
   };
 }
 
-export async function downloadBackup(includeFiles = false) {
-  const backup = await createBackup(includeFiles);
+export async function downloadBackup(includeFiles = false, includeImages = true) {
+  const backup = await createBackup(includeFiles, includeImages);
   const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
   const a = document.createElement('a');
   const d = new Date();
@@ -142,6 +146,12 @@ export function parseBackup(text: string): BackupFile {
       types: Array.isArray(L.types) ? (L.types as { key?: unknown; label?: unknown; group?: unknown; custom?: unknown }[]).filter((t) => t && typeof t.key === 'string' && typeof t.label === 'string').map((t) => ({ key: String(t.key).slice(0, 60), label: String(t.label).slice(0, 60), group: typeof t.group === 'string' ? t.group : 'other', custom: t.custom === true })) : null,
     };
   } else delete b.data.library;
+  // 그림(선택): id 형식 · 그림 형식 · Base64 만 (복원할 때 내용으로 다시 확인하지 않아도 표시는 <img> 로만 한다)
+  if (Array.isArray(b.data.images)) {
+    b.data.images = b.data.images
+      .filter((x) => x && typeof x.id === 'string' && IMG_ID.test(x.id) && typeof x.type === 'string' && IMG_TYPES.has(x.type) && typeof x.data === 'string' && /^[A-Za-z0-9+/=]*$/.test(x.data))
+      .map((x) => ({ id: x.id, type: x.type, w: Math.max(1, Math.min(20000, Math.round(Number(x.w)) || 1)), h: Math.max(1, Math.min(20000, Math.round(Number(x.h)) || 1)), pw: Number(x.pw) || undefined, ph: Number(x.ph) || undefined, kind: x.kind === 'photo' || x.kind === 'diagram' ? x.kind : 'image', data: x.data }));
+  } else delete b.data.images;
   return b;
 }
 

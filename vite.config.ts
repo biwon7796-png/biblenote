@@ -6,9 +6,24 @@ import { VitePWA } from 'vite-plugin-pwa';
 // (본문 데이터·manifest·서비스 워커 경로가 모두 이 값을 따른다)
 const base = process.env.BASE_PATH ?? '/';
 
+/**
+ * Mermaid(다이어그램 그리기) 묶음은 수 MB 라 앱 설치 때 미리 받지 않는다 → assets/mmd/ 에 따로 두고,
+ * 처음 다이어그램을 그릴 때 받은 묶음만 아래 runtimeCaching 으로 기기에 저장해 그 뒤로는 오프라인에서도 쓴다.
+ * (앱 자신의 코드가 섞인 묶음은 여기에 넣지 않는다)
+ */
+const MERMAID_DEPS = /[\\/]node_modules[\\/](mermaid|@mermaid-js|cytoscape[\w-]*|elkjs|katex|dagre-d3-es|khroma|roughjs|langium|chevrotain|@chevrotain|vscode-[\w-]+|d3[\w-]*|lodash-es|dayjs|stylis|@iconify|@upsetjs|@braintree|dompurify|layout-base|cose-base|delaunator|robust-predicates|internmap|hachure-fill|path-data-parser|points-on-[\w-]+|ts-dedent|uuid|marked|commander|es-toolkit)[\\/]/;
+const isMermaidChunk = (ids: string[]) => ids.length > 0 && ids.every((id) => MERMAID_DEPS.test(id) || /^\0/.test(id)) && ids.some((id) => /[\\/]node_modules[\\/](mermaid|@mermaid-js|cytoscape|elkjs|katex|dagre-d3-es|langium|d3-)/.test(id));
+
 export default defineConfig({
   base,
   define: { __APP_VERSION__: JSON.stringify(process.env.npm_package_version ?? '0.1.0') },
+  build: {
+    rollupOptions: {
+      output: {
+        chunkFileNames: (c) => (isMermaidChunk(c.moduleIds) ? 'assets/mmd/[name]-[hash].js' : 'assets/[name]-[hash].js'),
+      },
+    },
+  },
   plugins: [
     react(),
     VitePWA({
@@ -38,8 +53,18 @@ export default defineConfig({
         // 연구 노트용 한글 글꼴(프리텐다드·본고딕·나눔명조·나눔손글씨)은 수 MB 라 미리 받지 않고,
         // 처음 쓸 때 받은 글자 묶음만 아래 runtimeCaching 으로 오프라인 저장한다.
         // (히브리어·헬라어 글꼴은 수십 KB 라 위 globPatterns 로 미리 저장)
-        globIgnores: ['**/PretendardVariable*', '**/noto-sans-kr-*', '**/nanum-myeongjo-*', '**/nanum-pen-script-*'],
+        globIgnores: ['**/PretendardVariable*', '**/noto-sans-kr-*', '**/nanum-myeongjo-*', '**/nanum-pen-script-*', '**/assets/mmd/**', '**/assets/KaTeX_*'],
         runtimeCaching: [
+          {
+            // Mermaid 묶음 — 처음 쓸 때 받은 것만 저장 (파일 이름에 내용 해시가 있어 바뀌면 새로 받는다)
+            urlPattern: ({ url, sameOrigin }) => sameOrigin && /\/assets\/mmd\/[^/]+\.js$/.test(url.pathname),
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'biblenote-mermaid',
+              expiration: { maxEntries: 200 },
+              cacheableResponse: { statuses: [200] },
+            },
+          },
           {
             urlPattern: ({ url, sameOrigin }) =>
               sameOrigin && /\/assets\/(PretendardVariable|noto-sans-kr-|nanum-myeongjo-|nanum-pen-script-)[^/]*\.woff2$/.test(url.pathname),

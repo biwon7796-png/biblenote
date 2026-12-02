@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Settings, TranslationIndex } from '../types';
 import { downloadBackup, restoreBackup } from '../data/backup';
 import { getAll } from '../data/db';
+import { imageStats } from '../editor/images';
 import { IconClose } from './Icons';
 import { SyncSection } from './SyncSection';
 import type { SyncApi } from '../sync/useSync';
@@ -21,10 +22,11 @@ interface Props {
 
 export function SettingsPanel({ settings, update, index, persisted, onClose, onRestored, toast, onHelp, sync }: Props) {
   const [withFiles, setWithFiles] = useState(false);
+  const [withImages, setWithImages] = useState(true);
   const file = useRef<HTMLInputElement>(null);
-  const [counts, setCounts] = useState<{ u: number; n: number; s: number } | null>(null);
+  const [counts, setCounts] = useState<{ u: number; n: number; s: number; img: number; imgBytes: number } | null>(null);
   const refreshCounts = () =>
-    void getAll().then((d) => setCounts({ u: d.underlines.length, n: d.notes.length, s: d.studyNotes.length }));
+    void Promise.all([getAll(), imageStats().catch(() => ({ count: 0, bytes: 0 }))]).then(([d, im]) => setCounts({ u: d.underlines.length, n: d.notes.length, s: d.studyNotes.length, img: im.count, imgBytes: im.bytes }));
   useEffect(() => {
     refreshCounts();
     const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
@@ -99,6 +101,7 @@ export function SettingsPanel({ settings, update, index, persisted, onClose, onR
           {counts && (
             <p className="sheet-note">
               저장된 자료 — 밑줄 {counts.u} · 필기 {counts.n} · 연구 노트 {counts.s}
+              {counts.img > 0 && ` · 노트 그림 ${counts.img} (${counts.imgBytes >= 1048576 ? `${(counts.imgBytes / 1048576).toFixed(1)}MB` : `${Math.max(1, Math.round(counts.imgBytes / 1024))}KB`})`}
               <br />
               {persisted ? '이 기기에 영구 저장 중입니다.' : '브라우저 저장소에 보관 중입니다. 정기적으로 백업해 두세요.'}
             </p>
@@ -108,8 +111,8 @@ export function SettingsPanel({ settings, update, index, persisted, onClose, onR
               type="button"
               className="btn"
               onClick={async () => {
-                const c = await downloadBackup(withFiles);
-                toast(`백업 파일을 저장했습니다 (필기 ${c.notes}개, 밑줄 ${c.underlines}개${c.library ? `, 서재 자료 ${c.library}개${withFiles ? ` · 원본 ${c.libraryFiles}개 포함` : ' · 원본 파일 제외'}` : ''})`);
+                const c = await downloadBackup(withFiles, withImages);
+                toast(`백업 파일을 저장했습니다 (필기 ${c.notes}개, 밑줄 ${c.underlines}개${c.images ? `, 노트 그림 ${c.images}개` : ''}${c.library ? `, 서재 자료 ${c.library}개${withFiles ? ` · 원본 ${c.libraryFiles}개 포함` : ' · 원본 파일 제외'}` : ''})`);
               }}
             >
               JSON 백업 내려받기
@@ -129,7 +132,7 @@ export function SettingsPanel({ settings, update, index, persisted, onClose, onR
                 if (!f) return;
                 try {
                   const r = await restoreBackup(f);
-                  toast(`복원했습니다 — 새로 ${r.added}개, 갱신 ${r.updated}개, 유지 ${r.kept}개${r.needRelink ? ` · 원본 파일이 없는 서재 자료 ${r.needRelink}개는 연구 서재에서 원본을 다시 연결하세요` : ''}`);
+                  toast(`복원했습니다 — 새로 ${r.added}개, 갱신 ${r.updated}개, 유지 ${r.kept}개${r.images ? ` · 그림 ${r.images}개` : ''}${r.needRelink ? ` · 원본 파일이 없는 서재 자료 ${r.needRelink}개는 연구 서재에서 원본을 다시 연결하세요` : ''}`);
                   refreshCounts();
                   onRestored();
                 } catch (err) {
@@ -140,6 +143,9 @@ export function SettingsPanel({ settings, update, index, persisted, onClose, onR
           </div>
           <label className="check sheet-check">
             <input type="checkbox" checked={withFiles} onChange={(e) => setWithFiles(e.target.checked)} /> 연구 서재의 원본 파일(PDF 등)도 백업에 넣기 <span className="sheet-muted">— 기본은 색인·연결 정보만 (개인 백업 전용, 공유 금지)</span>
+          </label>
+          <label className="check sheet-check">
+            <input type="checkbox" checked={withImages} onChange={(e) => setWithImages(e.target.checked)} /> 연구 노트 · 설교 원고의 그림도 백업에 넣기 <span className="sheet-muted">— 기본 켬. 끄면 백업 파일이 작아지지만, 그 백업으로 복원한 기기에는 그림 자리만 남습니다</span>
           </label>
           <p className="sheet-note">복원은 기존 자료를 지우지 않고 합칩니다. 같은 노트는 더 최근에 고친 쪽이 남습니다.</p>
         </section>

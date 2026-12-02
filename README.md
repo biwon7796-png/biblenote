@@ -148,7 +148,7 @@ src/lib/marks.ts              밑줄·형광펜 칠하기·지우기·색 동기
 | `underlines` | id, translationId, book, chapter, verse, **start, end**(절 안 문자 위치), quote(그은 원문), color, createdAt, updatedAt |
 | `notes` | id, translationId, book, chapter, verse, underlineId(없으면 null), text, color, order, createdAt, updatedAt |
 | `studyNotes` | id, translationId, book, chapter, title, body, order, createdAt, updatedAt |
-| `meta` | 설정(글자 크기, 줄 간격, 펜, 마지막 위치·스크롤 등) · 설교 프로젝트(`sermon:<id>`) |
+| `meta` | 설정(글자 크기, 줄 간격, 펜, 마지막 위치·스크롤 등) · 설교 프로젝트(`sermon:<id>`) · 노트 그림(`img:<내용 해시>`) |
 
 - **스키마 버전**: `DB_VERSION`(IndexedDB 구조)과 `DATA_SCHEMA_VERSION`(레코드·백업 형식). 기존 단계는 고치지 않고 새 단계만 덧붙이므로, 업데이트해도 필기가 사라지지 않습니다.
 - 브라우저에 **영구 저장(persist)** 을 요청해, 저장 공간이 부족해도 자료가 자동으로 지워지지 않게 합니다.
@@ -192,6 +192,8 @@ src/lib/marks.ts              밑줄·형광펜 칠하기·지우기·색 동기
 - 저장: `StudyNote.rich`(정제한 HTML) + `StudyNote.body`(같은 내용의 일반 텍스트). `rich` 는 선택 필드라 IndexedDB·백업 스키마 버전은 그대로이고,
   예전 노트(`rich` 없음)는 고치기 전까지 기록을 건드리지 않음. 예전 버전 앱·백업 파일도 `body` 로 내용을 읽을 수 있음
 - 안전: 저장할 때·백업을 복원할 때·인쇄할 때 `src/editor/format.ts` 허용 목록으로 정제 (스크립트·이벤트 속성·링크·외부 주소·임의 스타일 제거)
+- 이미지 · 다이어그램: 붙여넣기(화면 캡처 · 문서 속 그림 · 웹페이지 SVG · Mermaid 코드) · 파일 선택 · 끌어 놓기 · 그림 도구(크기 · 정렬 · 캡션 · 출처 · 확대 · 교체 · 복사).
+  그림 파일은 `meta` 저장소 `img:<해시>` 에 한 번만 저장하고 노트에는 참조만 둠. 자세한 설계 · 보안 · 검증은 [docs/IMAGES.md](docs/IMAGES.md)
 - 글꼴(모두 SIL OFL 1.1, 자체 호스팅): Noto Serif Hebrew(히브리어, 테아밈 포함)·Gentium Book Plus(다중 악센트 헬라어)는 처음부터 오프라인 저장,
   프리텐다드·Noto Sans KR·나눔명조·나눔손글씨 펜은 처음 쓸 때 쓰인 글자 묶음만 내려받아 오프라인 저장
 
@@ -205,6 +207,7 @@ npm run test:marks                 # 본문 밑줄·형광펜·연결 필기 (�
 npm run test:research              # 세 보기 모드·여러 절 연결·연구 모드·곡선·순수 읽기·모바일·오프라인·3,000개 성능
 npm run test:library               # 연구 서재 (합성 자료로 가져오기·WORBS 형식·PDF·OCR·DOCX·검색·발췌·설교·주석·백업·오프라인·대용량·모바일)
 npm run test:sermon                # 설교 준비 모드 (프로젝트·자료함·개요·원고·출처 추적·아카이브·강단 보기·인쇄·백업·오프라인·모바일·320px·태블릿)
+npm run test:images                # 연구 노트 이미지 · 다이어그램 (ChatGPT/Mermaid 붙여넣기 · CSS 노출 방지 · 편집 도구 · 저장 · 악성 SVG · 실제 PDF · 백업 · 오프라인 · 모바일)
 ```
 
 ## 라이선스

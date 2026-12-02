@@ -135,8 +135,19 @@ export interface LibraryBackup {
   files?: { id: string; name: string; type: string; size: number; hash: string; data: string }[];
   types?: unknown[] | null;
 }
+/** 연구 노트 그림 (백업 · 복원) — id 는 내용 해시라 같은 id 는 같은 그림 */
+export interface ImageBackup {
+  id: string;
+  type: string;
+  w: number;
+  h: number;
+  pw?: number;
+  ph?: number;
+  kind?: string;
+  data: string;
+}
 /** 병합 복원: 같은 ID 는 수정일이 더 최근인 쪽을 남긴다. 기존 자료를 지우지 않는다. */
-export async function mergeAll(data: Omit<Awaited<ReturnType<typeof getAll>>, 'sermons'> & { sermons?: Sermon[]; library?: LibraryBackup }) {
+export async function mergeAll(data: Omit<Awaited<ReturnType<typeof getAll>>, 'sermons'> & { sermons?: Sermon[]; library?: LibraryBackup; images?: ImageBackup[] }) {
   const db = await getDB();
   const tx = db.transaction(['underlines', 'notes', 'studyNotes', 'meta'], 'readwrite');
   const result = { added: 0, updated: 0, kept: 0 };
@@ -192,8 +203,17 @@ export async function mergeAll(data: Omit<Awaited<ReturnType<typeof getAll>>, 's
     }
     if (Array.isArray(lib.types) && !(await meta.get('libtypes'))) await meta.put({ key: 'libtypes', value: lib.types });
   }
+  // 연구 노트 그림: 이 기기에 없는 것만 더한다 (있는 그림은 내용이 같으므로 그대로)
+  let images = 0;
+  for (const im of data.images ?? []) {
+    if (await meta.get('img:' + im.id)) continue;
+    const bin = Uint8Array.from(atob(im.data), (c) => c.charCodeAt(0));
+    const blob = new Blob([bin], { type: im.type });
+    await meta.put({ key: 'img:' + im.id, value: { blob, type: im.type, w: im.w, h: im.h, pw: im.pw ?? im.w, ph: im.ph ?? im.h, size: blob.size, kind: im.kind ?? 'image', createdAt: new Date().toISOString() } });
+    images++;
+  }
   await tx.done;
-  return result;
+  return { ...result, images };
 }
 
 /** 브라우저가 저장 공간 부족 시 데이터를 임의로 지우지 않도록 영구 저장 요청 */
