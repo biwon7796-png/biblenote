@@ -100,6 +100,13 @@ function cleanNode(src: Node, doc: Document): Node[] {
       out.setAttribute('data-color', c);
       style.push(`background-color: ${c}`, 'color: inherit');
     }
+  } else if (tag === 'U') {
+    // 밑줄 색 (글자색과 따로) — 없으면 예전 밑줄 그대로
+    const c = normColor(el.getAttribute('data-color')) ?? normColor(el.style.textDecorationColor);
+    if (c) {
+      out.setAttribute('data-color', c);
+      style.push(`text-decoration-color: ${c}`);
+    }
   } else if (tag === 'SPAN') {
     const font = normFont(el.getAttribute('data-font'));
     const size = normSize(el.style.fontSize);

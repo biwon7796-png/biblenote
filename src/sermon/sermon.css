@@ -286,6 +286,7 @@ aside.ref-card::before { content: none; }
 .sp.sp-bw mark, .sp.sp-bw [style*="background"] { background: #e6e6e6 !important; }
 .sp.sp-bw aside[data-ref-card] { background: #f2f2f2; border-left-color: #888 !important; }
 .sp.sp-bw img { filter: grayscale(1); }
+.sp.sp-bw u { text-decoration-color: currentColor !important; }
 .sp.sp-bw .sp-head { border-bottom-color: #999; }
 @media print {
   .sp aside[data-ref-card] { break-inside: avoid; }

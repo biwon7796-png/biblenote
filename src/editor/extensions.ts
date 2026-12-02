@@ -1,5 +1,6 @@
 import { Extension, Node, mergeAttributes } from '@tiptap/core';
 import { TextStyle } from '@tiptap/extension-text-style';
+import Underline from '@tiptap/extension-underline';
 import { normColor, normFont, normIndent, normSize } from './format';
 
 /**
@@ -26,6 +27,22 @@ export const BnTextStyle = TextStyle.extend({
         default: null,
         parseHTML: (el) => normColor(el.style.color),
         renderHTML: (a) => (a.color ? { style: `color: ${a.color}` } : {}),
+      },
+    };
+  },
+});
+
+/**
+ * 밑줄 + 밑줄 색 (글자색과 따로). 색이 없으면 예전 밑줄 그대로(글자색을 따름).
+ * 같은 종류 표시는 하나만 붙으므로 색을 바꿔도 밑줄이 겹치지 않는다.
+ */
+export const BnUnderline = Underline.extend({
+  addAttributes() {
+    return {
+      color: {
+        default: null,
+        parseHTML: (el) => normColor(el.getAttribute('data-color')) ?? normColor((el as HTMLElement).style.textDecorationColor),
+        renderHTML: (a) => (a.color ? { 'data-color': a.color, style: `text-decoration-color: ${a.color}` } : {}),
       },
     };
   },
