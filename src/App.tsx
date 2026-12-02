@@ -600,7 +600,10 @@ export default function App() {
     if (!pendingVerse || !ready || pendingVerse.key !== key) return;
     const v = pendingVerse.verse;
     setPendingVerse(null);
-    requestAnimationFrame(() => document.getElementById(`v${v}`)?.scrollIntoView({ block: 'center' }));
+    // 장 스크롤 복원(글꼴 로드 뒤 한 번 더)이 끝난 다음에 절로 옮겨야 덮어쓰이지 않는다
+    const to = () => requestAnimationFrame(() => requestAnimationFrame(() => document.getElementById(`v${v}`)?.scrollIntoView({ block: 'center' })));
+    to();
+    void document.fonts?.ready.then(to);
   }, [pendingVerse, ready, key]);
   const openSermon = (id: string) => {
     if (mode !== 'sermon') setMode('sermon');
@@ -684,6 +687,7 @@ export default function App() {
         }}
         overlay={overlay}
         onGoMain={() => goRefs(activeSermon.mainRefs)}
+        onGoRefs={goRefs}
         onSetMain={() => (sermons.update(activeSermon.id, { mainRefs: selRefs(selected) }, { immediate: true }), setSelected(new Set()))}
         onAddRelated={() => (sermons.update(activeSermon.id, (x) => ({ relatedRefs: [...x.relatedRefs, ...selRefs(selected)] }), { immediate: true }), setSelected(new Set()))}
         onAddSelection={addVerseMaterial}

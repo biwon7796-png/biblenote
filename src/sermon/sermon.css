@@ -339,8 +339,12 @@ body.pulpit-open { overflow: hidden; }
   .pl-ro, .pl-ref { display: none; }
   .pl-bar { gap: 6px 10px; padding-left: 10px; padding-right: 10px; }
   .pl-btn { padding: 5px 8px; }
-  .sm-head { flex-wrap: wrap; }
-  .sm-kicker { letter-spacing: 0.05em; }
+  /* 머리 한 줄 유지: 저장 표시가 먼저 줄어들고, 작업실 이름은 아이콘만 */
+  .sm-head { flex-wrap: nowrap; gap: 4px; }
+  .sm-head .rx-spacer { display: none; }
+  .sm-kicker { font-size: 0; letter-spacing: 0; }
+  .sm-saved { flex: 1 1 0; min-width: 0; }
+  .sm-head .icon-btn { width: 34px; flex: none; }
   .sm-meta { gap: 6px 10px; }
   .sm-tab { padding: 8px 9px 9px; font-size: 13.5px; }
 }

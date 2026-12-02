@@ -26,6 +26,8 @@ export function flushSaves() {
   }
 }
 if (typeof window !== 'undefined') {
+  // beforeunload 가 pagehide 보다 먼저 와서, 새로고침·닫기 직전의 입력도 IndexedDB 쓰기를 마칠 시간이 생긴다
+  window.addEventListener('beforeunload', flushSaves);
   window.addEventListener('pagehide', flushSaves);
   document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && flushSaves());
 }

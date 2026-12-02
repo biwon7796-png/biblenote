@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Editor } from '@tiptap/react';
 import type { StudyNote, VerseRef } from '../types';
 import { colorOf as studyColor, numText } from '../lib/refs';
@@ -217,6 +217,26 @@ export function SermonSidebar(p: {
 // 오른쪽: 설교 작업실 (기본 정보 · 자료함 · 개요 · 원고)
 // ════════════════════════════════════════════════════════════════
 export type WorkView = 'three' | 'two' | 'focus';
+/** 절 목록을 권·장 묶음으로 (관련 본문 칩마다 한 장) */
+const byChapter = (refs: VerseRef[]) => {
+  const m = new Map<string, VerseRef[]>();
+  for (const r of refs) {
+    const k = `${r.book}:${r.chapter}`;
+    if (!m.has(k)) m.set(k, []);
+    m.get(k)!.push(r);
+  }
+  return [...m.values()];
+};
+/** Esc 로 닫기 (열람 창) */
+function useEscape(onClose: () => void) {
+  const ref = useRef(onClose);
+  ref.current = onClose;
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => e.key === 'Escape' && !document.querySelector('.popover') && ref.current();
+    document.addEventListener('keydown', k);
+    return () => document.removeEventListener('keydown', k);
+  }, []);
+}
 type Patch = Partial<Sermon> | ((s: Sermon) => Partial<Sermon>);
 export interface WorkspaceProps {
   sermon: Sermon;
@@ -231,6 +251,8 @@ export interface WorkspaceProps {
   setView: (v: WorkView) => void;
   overlay: boolean;
   onGoMain: () => void;
+  /** 관련 본문(장 단위 묶음)으로 이동 */
+  onGoRefs: (refs: VerseRef[]) => void;
   onSetMain: () => void;
   onAddRelated: () => void;
   onAddSelection: () => void;
@@ -316,7 +338,15 @@ export function SermonWorkspace(p: WorkspaceProps) {
           </span>
           <span className="sm-field">
             <span className="sm-label">관련 본문</span>
-            {s.relatedRefs.length ? <span className="sm-ref">{p.refLabel(s.relatedRefs)}</span> : <span className="sm-muted">없음</span>}
+            {s.relatedRefs.length ? (
+              byChapter(s.relatedRefs).map((g) => (
+                <button key={`${g[0].book}:${g[0].chapter}`} type="button" className="sm-ref" onClick={() => p.onGoRefs(g)} title="이 관련 본문으로 이동">
+                  {p.refLabel(g)}
+                </button>
+              ))
+            ) : (
+              <span className="sm-muted">없음</span>
+            )}
             {!!s.relatedRefs.length && (
               <button type="button" className="link-btn sm-mini" onClick={() => p.update({ relatedRefs: [] }, true)} aria-label="관련 본문 비우기">
                 비우기
@@ -435,7 +465,8 @@ function MaterialsTab(p: WorkspaceProps & { appendManuscript: (html: string, pla
     if (m.source?.kind === 'study') {
       const label = p.refLabel(m.source.refs);
       p.appendManuscript(
-        `<aside data-ref-card data-study="${esc(m.source.studyId)}" data-material="${esc(m.id)}" data-title="${esc(m.source.title || m.title)}" data-refs="${esc(label)}" data-text="${esc(m.excerpt.slice(0, 4000))}" data-at="${esc(m.source.at)}"></aside>`,
+        // 카드 뒤에 빈 문단을 두어 카드 다음에 바로 이어 쓸 수 있게 한다
+        `<aside data-ref-card data-study="${esc(m.source.studyId)}" data-material="${esc(m.id)}" data-title="${esc(m.source.title || m.title)}" data-refs="${esc(label)}" data-text="${esc(m.excerpt.slice(0, 4000))}" data-at="${esc(m.source.at)}"></aside><p dir="auto"></p>`,
         '',
       );
     } else p.appendManuscript(m.excerpt.split('\n').map((l) => `<p dir="auto">${esc(l)}</p>`).join(''), m.excerpt);
@@ -729,6 +760,8 @@ function ManuscriptTab(p: WorkspaceProps & { studyCount: number }) {
   const [hideRefs, setHideRefs] = useState(false);
   const [Mod] = useState(loadedEditor);
   const release = useCallback((ed: Editor) => setEditor((cur) => (cur === ed ? null : cur)), []);
+  const edRef = useRef<Editor | null>(null);
+  edRef.current = editor;
   const stats = manuscriptStats(s.manuscript.body, s.pace);
   const editorProps = {
     rich: s.manuscript.rich,
@@ -767,8 +800,21 @@ function ManuscriptTab(p: WorkspaceProps & { studyCount: number }) {
       <div
         className={`sm-ms-scroll ${hideRefs ? 'hide-refs' : ''}`}
         onClick={(e) => {
-          const card = (e.target as HTMLElement).closest<HTMLElement>('aside[data-ref-card]');
+          const t = e.target as HTMLElement;
+          const card = t.closest<HTMLElement>('aside[data-ref-card]');
           if (card?.dataset.study) p.onPeekStudy(card.dataset.study);
+        }}
+        onMouseDownCapture={(e) => {
+          // 원고가 연구 카드로 끝나면 그 뒤에 글 쓸 자리가 없다 → 카드 아래 빈 곳을 누르면 새 문단을 만들어 커서를 둔다
+          if ((e.target as HTMLElement).closest('aside[data-ref-card]')) return;
+          const pm = e.currentTarget.querySelector('.ProseMirror') as (HTMLElement & { editor?: Editor }) | null;
+          const ed = edRef.current ?? pm?.editor ?? null;
+          const last = pm?.lastElementChild;
+          if (!ed || ed.isDestroyed || !last || ed.state.doc.lastChild?.type.name !== 'refCard' || e.clientY <= last.getBoundingClientRect().bottom) return;
+          e.preventDefault();
+          e.stopPropagation();
+          ed.chain().insertContentAt(ed.state.doc.content.size, { type: 'paragraph' }).setTextSelection(ed.state.doc.content.size + 1).run();
+          ed.view.focus(); // 기본 동작을 막았으므로 바로 초점을 옮긴다 (지연 초점은 다른 요소에 머물 수 있음)
         }}
       >
         {Mod ? (
@@ -808,10 +854,11 @@ export function StudyPeek(p: {
   onOpenResearch: () => void;
   onClose: () => void;
 }): ReactNode {
+  useEscape(p.onClose);
   const html = p.note ? richForPrint(p.note.rich) : null;
   return (
     <div className="modal-backdrop" onClick={(e) => e.target === e.currentTarget && p.onClose()}>
-      <div className="sm-peek" role="dialog" aria-label="연구 노트 열람" style={p.note ? { ['--rc' as string]: studyColor(p.note) } : undefined}>
+      <div className="sm-peek" role="dialog" aria-modal="true" aria-label="연구 노트 열람" style={p.note ? { ['--rc' as string]: studyColor(p.note) } : undefined}>
         <div className="sm-peek-head">
           <span className="rx-kicker">연구 노트 {numText(p.num)}</span>
           <span className="rx-spacer" />

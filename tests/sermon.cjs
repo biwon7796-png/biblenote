@@ -405,6 +405,57 @@ const ms = '.sm-ms-scroll .ProseMirror';
     return '편집 불가 블록 · 점선 · 열람 창에 사용 설교 표시';
   });
 
+
+  // ── 본문 탐색 · 열람 · 자동 저장 보강 ──
+  await check('관련 본문 칩으로 이동 → 주본문으로 복귀 (주본문은 그대로)', async () => {
+    await page.locator('.sm-meta button.sm-ref:not(.main)', { hasText: '롬 5:8' }).click();
+    await page.waitForFunction(() => document.querySelector('.ch-book')?.textContent === '로마서' && document.querySelector('.ch-num')?.textContent === '5');
+    await settle(page, 700);
+    const top = await page.locator('#v8').evaluate((e) => e.getBoundingClientRect().top);
+    assert(top > 0 && top < 900, `롬 5:8 위치 ${top}`);
+    assert((await page.locator('.sm-ref.main').innerText()).includes('요 3:16'), '주본문이 바뀜');
+    await page.click('.sm-ref.main');
+    await page.waitForFunction(() => document.querySelector('.ch-book')?.textContent === '요한복음' && document.querySelector('.ch-num')?.textContent === '3');
+    return '롬 5:8 → 요 3:16';
+  });
+  await check('본문의 연구 번호(배지) → 설교 모드에서는 읽기 전용 열람 · Esc 로 닫기', async () => {
+    await page.locator('#v17 .vbadge').first().scrollIntoViewIfNeeded();
+    await page.locator('#v17 .vbadge').first().click();
+    await page.waitForSelector('.sm-peek h2');
+    const t = await page.locator('.sm-peek h2').innerText();
+    assert((await page.locator('.mode-btn.on').getAttribute('data-mode')) === 'sermon', '모드가 바뀜');
+    assert((await page.locator('.sm-peek [contenteditable="true"], .sm-peek textarea, .sm-peek input').count()) === 0, '열람 창이 편집 가능');
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('.sm-peek', { state: 'detached' });
+    return t;
+  });
+  await check('열람 창 → 연구 모드에서 열기(원본 편집) → 설교로 돌아오면 같은 설교', async () => {
+    await page.locator('#v16 .vbadge').first().click();
+    await page.waitForSelector('.sm-peek h2');
+    const t = await page.locator('.sm-peek h2').innerText();
+    await page.click('.sm-peek button:has-text("연구 모드에서 열기")');
+    await page.waitForSelector('.rx-editor .rx-title');
+    const got = await page.locator('.rx-editor .rx-title').evaluate((e) => e.value ?? e.textContent);
+    assert(got === t, `${got} ≠ ${t}`);
+    await mode(page, 'sermon');
+    await page.waitForSelector('[data-sermon-work]');
+    assert((await page.locator('.sm-title').inputValue()) === '[테스트] 하나님의 사랑', '다른 설교');
+    return t;
+  });
+  await check('자동 저장 — 입력 직후 바로 새로고침해도 유실 없음', async () => {
+    await page.fill('.sm-title', '[테스트] 하나님의 사랑 (저장 확인)');
+    await page.reload();
+    await ready(page);
+    await page.waitForSelector('.sm-title');
+    const v = await page.locator('.sm-title').inputValue();
+    await page.fill('.sm-title', '[테스트] 하나님의 사랑');
+    await settle(page, 700);
+    assert(v === '[테스트] 하나님의 사랑 (저장 확인)', v);
+    return '새로고침 직전 입력 보존';
+  });
+  await tab(page, 'manuscript');
+  await page.waitForSelector(ms);
+
   await check('원고 화면 3단 / 2단 / 전체 화면 집중', async () => {
     await page.click('.sm-view:has-text("2단")');
     await page.waitForSelector('.sm-side-wrap.folded');
@@ -648,9 +699,37 @@ const ms = '.sm-ms-scroll .ProseMirror';
     return `단락 ${cur} 기억 · 어두운 지면 기억`;
   });
 
+
+  await check('강단 보기 — 화면 꺼짐 방지: 다른 앱에 갔다 돌아오면 다시 잡음 (모의 API)', async () => {
+    await page.evaluate(() => {
+      window.__wl = 0;
+      Object.defineProperty(navigator, 'wakeLock', { configurable: true, value: { request: async () => { window.__wl++; return { release: async () => {} }; } } });
+    });
+    await page.click('.sm-head button:has-text("강단 보기")');
+    await page.waitForSelector('.pulpit .pl-text');
+    const wl = page.locator('.pl-bar button', { hasText: /꺼짐|켜짐/ });
+    await wl.click();
+    await page.waitForFunction(() => window.__wl === 1);
+    assert((await wl.innerText()) === '화면 켜짐 유지 중', await wl.innerText());
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await page.waitForFunction(() => window.__wl === 2);
+    await wl.click();
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await settle(page, 300);
+    const n = await page.evaluate(() => window.__wl);
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('.pulpit', { state: 'detached' });
+    assert(n === 2, `끈 뒤에도 다시 잡음 ${n}`);
+    return '켜기 1 · 복귀 시 재요청 1 · 끈 뒤 재요청 0';
+  });
+
   // ── 인쇄 · 내보내기 ──
   await check('인쇄 — 원고만/개요만/개요+원고/자료 포함 선택 · 미리보기 · 편집 UI 없음 · 브라우저 인쇄', async () => {
     await page.evaluate(() => { window.__printed = 0; window.print = () => { window.__printed++; }; });
+    await page.click('.sm-head button:has-text("인쇄")');
+    await page.waitForSelector('.sm-print');
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('.sm-print', { state: 'detached' });
     await page.click('.sm-head button:has-text("인쇄")');
     await page.waitForSelector('.sm-print');
     const pv = page.locator('.sm-print-preview .sp');
@@ -829,6 +908,128 @@ const ms = '.sm-ms-scroll .ProseMirror';
     return '0 · 0';
   });
   await pc.close();
+
+
+  // ── 연구 데이터 ↔ 설교 데이터 독립성 ──
+  console.log('\n[연구 데이터 ↔ 설교 데이터 독립성]');
+  const ind = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
+  const ip = await ind.newPage();
+  track(ip);
+  global.cur = ip;
+  await ip.goto(URL);
+  await ready(ip);
+  {
+    const jn3 = (await ip.evaluate(async () => (await (await fetch('bible/krv/JHN.json')).json()).chapters[2].verses));
+    const ck = `${tid}:JHN:3`;
+    const T = '2026-02-01T00:00:00.000Z';
+    const v16 = jn3.find((x) => x.v === 16).t;
+    const UL = [
+      { id: 't-ul', translationId: tid, book: 'JHN', chapter: 3, chapterKey: ck, verse: 16, start: 0, end: 4, quote: v16.slice(0, 4), color: '#c0392b', createdAt: T, updatedAt: T },
+      { id: 't-hl', translationId: tid, book: 'JHN', chapter: 3, chapterKey: ck, verse: 16, start: 5, end: 9, quote: v16.slice(5, 9), color: '#f6d78b', kind: 'highlight', createdAt: T, updatedAt: T },
+    ];
+    const NT = [{ id: 't-note', translationId: tid, book: 'JHN', chapter: 3, chapterKey: ck, verse: 16, underlineId: 't-ul', text: '테스트 필기', color: '#c0392b', order: 0, createdAt: T, updatedAt: T }];
+    await idb(ip, (db, a) => new Promise((res) => { const tx = db.transaction(['underlines', 'notes', 'studyNotes'], 'readwrite'); a.UL.forEach((x) => tx.objectStore('underlines').put(x)); a.NT.forEach((x) => tx.objectStore('notes').put(x)); a.ST.forEach((x) => tx.objectStore('studyNotes').put(x)); tx.oncomplete = () => res(); }), { UL, NT, ST: STUDIES });
+    const snap = async () => JSON.stringify(await Promise.all(['underlines', 'notes', 'studyNotes'].map(async (st) => (await getAllOf(ip, st)).sort((a, b) => a.id.localeCompare(b.id)))));
+    await ip.reload();
+    await ready(ip);
+    await goChapter(ip, '요한복음', 3);
+    const before = await snap();
+
+    await check('설교 작업 전체(생성·담기·발췌 수정·개요·원고·카드·복제·강단·삭제)가 연구·밑줄·필기 기록을 바꾸지 않음', async () => {
+      await mode(ip, 'sermon');
+      await ip.waitForSelector('.sm-side');
+      await clickVnum(ip, 16);
+      await ip.click('.sm-sel-bar button:has-text("새 설교")');
+      await ip.waitForSelector('[data-sermon-work]');
+      await ip.fill('.sm-title', '[테스트] 독립성 확인');
+      await ip.click('.sm-related li[data-related="t-overlap"] .sm-add');
+      await ip.click('.sm-related li[data-related="t-chapter"] .sm-add');
+      await ip.locator('.sm-mat', { hasText: '사랑의 동기' }).locator('.sm-mat-main').click();
+      await ip.fill('textarea[aria-label="설교용 발췌"]', '설교에서만 고친 발췌');
+      await ip.fill('.sm-mat-title', '설교에서만 고친 제목');
+      await ip.click('button:has-text("→ 원고에 넣기")');
+      await tab(ip, 'outline');
+      await ip.click('button:has-text("기본 구성으로 시작")');
+      await tab(ip, 'manuscript');
+      await ip.waitForSelector(ms);
+      await ip.click(ms);
+      await ip.keyboard.press('Control+End');
+      await ip.keyboard.insertText('독립성 원고');
+      await settle(ip, 700);
+      await ip.click('.sm-head button:has-text("강단 보기")');
+      await ip.waitForSelector('.pulpit .pl-text');
+      await ip.keyboard.press('Escape');
+      await ip.click('.sm-head button[aria-label="설교 관리"]');
+      await ip.click('.rx-menu button:has-text("복제")');
+      await settle(ip, 600);
+      assert((await snap()) === before, '설교 작업 중 연구 기록이 바뀜');
+      for (const s of await sermonsOf(ip)) {
+        await ip.locator(`.sm-item[data-sermon="${s.id}"] .rx-item-menu`).click();
+        await ip.click('.rx-menu button:has-text("설교 삭제")');
+        await settle(ip, 400);
+      }
+      assert((await sermonsOf(ip)).length === 0, '설교가 남음');
+      await mode(ip, 'read');
+      await ip.reload();
+      await ready(ip);
+      assert((await snap()) === before, '설교 삭제 후 연구 기록이 바뀜');
+      const stores = (await getAllOf(ip, 'studyNotes')).map((n) => Object.keys(n)).flat();
+      assert(!stores.some((k) => /sermon|material|outline|manuscript/i.test(k)), '연구 기록에 설교 필드');
+      return `밑줄·형광펜 2 · 필기 1 · 연구 ${STUDIES.length} — 기록 동일`;
+    });
+
+    await check('연구 수정·삭제(연구 모드 UI)가 설교 기록을 바꾸지 않음 (발췌·참조 보존)', async () => {
+      await mode(ip, 'sermon');
+      await ip.waitForSelector('.sm-side');
+      await clickVnum(ip, 16);
+      await ip.click('.sm-sel-bar button:has-text("새 설교")');
+      await ip.waitForSelector('[data-sermon-work]');
+      await ip.click('.sm-related li[data-related="t-overlap"] .sm-add');
+      await ip.click('.sm-related li[data-related="t-range"] .sm-add');
+      await settle(ip, 600);
+      const s0 = JSON.stringify((await sermonsOf(ip))[0]);
+      await mode(ip, 'study');
+      await ip.waitForSelector('.rx-item');
+      await ip.locator('.rx-item', { hasText: '사랑의 동기' }).locator('.rx-item-main').click();
+      await ip.waitForSelector('.rx-editor .rx-title');
+      await ip.locator('.rx-editor .rx-title').fill('[테스트] 사랑의 동기 — 연구에서 고침');
+      await settle(ip, 800);
+      await ip.locator('.rx-item', { hasText: '16–18절' }).locator('.rx-item-menu').click();
+      await ip.click('.rx-menu button:has-text("연구 노트 삭제")');
+      await settle(ip, 800);
+      const studies = await getAllOf(ip, 'studyNotes');
+      assert(studies.find((n) => n.id === 't-overlap').title.endsWith('연구에서 고침') && !studies.some((n) => n.id === 't-range'), '연구 수정·삭제가 안 됨');
+      const s1 = JSON.stringify((await sermonsOf(ip))[0]);
+      assert(s1 === s0, '설교 기록이 바뀜');
+      await mode(ip, 'sermon');
+      await ip.waitForSelector('.sm-mat');
+      const refs = await ip.locator('.sm-mat .rx-item-ref').allInnerTexts();
+      assert(refs.some((t) => t.includes('원본 연결 끊김')), JSON.stringify(refs));
+      return '설교 기록 동일 · 삭제된 원본은 끊김 표시';
+    });
+
+    await check('원고가 연구 카드로 끝나도 아래 빈 곳을 눌러 이어 쓸 수 있음', async () => {
+      const sm = (await sermonsOf(ip))[0];
+      const card = '<aside data-ref-card data-study="t-overlap" data-title="카드" data-refs="요 3:16" data-text="카드 내용"></aside>';
+      await idb(ip, (db, v) => new Promise((res) => { const tx = db.transaction('meta', 'readwrite'); tx.objectStore('meta').put({ key: 'sermon:' + v.id, value: v }); tx.oncomplete = () => res(); }), { ...sm, manuscript: { rich: '<p dir="auto">앞 문단</p>' + card, body: '앞 문단' }, updatedAt: '2030-01-01T00:00:00.000Z' });
+      await ip.reload();
+      await ready(ip);
+      await ip.waitForSelector('[data-sermon-work]');
+      await tab(ip, 'manuscript');
+      await ip.waitForSelector(`${ms} aside[data-ref-card]`);
+      const box = await ip.locator(ms).boundingBox();
+      const vh = await ip.evaluate(() => innerHeight);
+      await ip.mouse.click(box.x + box.width / 2, Math.min(box.y + box.height - 20, vh - 80));
+      const diag = await ip.evaluate(() => ({ ae: document.activeElement?.className?.slice?.(0, 40), sel: getSelection().anchorNode?.parentElement?.outerHTML?.slice(0, 60) }));
+      await ip.keyboard.insertText('카드 뒤에 이어 쓴 문장');
+      await settle(ip, 800);
+      const r = (await sermonsOf(ip))[0].manuscript;
+      assert(/<\/aside><p[^>]*>카드 뒤에 이어 쓴 문장<\/p>$/.test(r.rich) && r.body.includes('카드 뒤에 이어 쓴 문장'), JSON.stringify(diag) + ' ' + r.rich.slice(-120));
+      assert(!(await ip.locator('.sm-peek').count()), '빈 곳 클릭이 열람 창을 엶');
+      return '카드 뒤 새 문단';
+    });
+  }
+  await ind.close();
 
   // ── 모바일 ──
   console.log('\n[모바일 390×844]');

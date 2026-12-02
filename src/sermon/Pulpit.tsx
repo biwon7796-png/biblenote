@@ -102,6 +102,21 @@ export function PulpitView(p: { sermon: Sermon; refLabel: (r: VerseRef[]) => str
       setWake('unsupported');
     }
   };
+  // 다른 앱으로 갔다 오면 브라우저가 잠금을 풀어 버리므로, 켜 둔 상태였다면 돌아왔을 때 다시 잡는다
+  const wakeRef = useRef(wake);
+  wakeRef.current = wake;
+  useEffect(() => {
+    const f = async () => {
+      if (document.visibilityState !== 'visible' || wakeRef.current !== 'on' || !nav.wakeLock) return;
+      try {
+        lock.current = await nav.wakeLock.request('screen');
+      } catch {
+        setWake('off');
+      }
+    };
+    document.addEventListener('visibilitychange', f);
+    return () => document.removeEventListener('visibilitychange', f);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const canFull = typeof document.documentElement.requestFullscreen === 'function' && document.fullscreenEnabled !== false;
   const toggleFull = async () => {
     const d = document as Document & { webkitExitFullscreen?: () => void };
@@ -282,10 +297,17 @@ export function SermonPrintDocument({ sermon: s, refLabel, opts }: { sermon: Ser
 
 /** 설교 인쇄 대화상자 — 출력 범위를 고르고 미리 본 뒤 브라우저 인쇄(PDF 저장)로 */
 export function SermonPrintDialog(p: { sermon: Sermon; refLabel: (r: VerseRef[]) => string; onPrint: (o: SermonPrintOpts) => void; onExport: (kind: 'txt' | 'html') => void; onClose: () => void }) {
+  const close = useRef(p.onClose);
+  close.current = p.onClose;
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => e.key === 'Escape' && close.current();
+    document.addEventListener('keydown', k);
+    return () => document.removeEventListener('keydown', k);
+  }, []);
   const [o, setO] = useState<SermonPrintOpts>({ part: 'manuscript', materials: false, refs: false });
   return (
     <div className="modal-backdrop" onClick={(e) => e.target === e.currentTarget && p.onClose()}>
-      <div className="sm-print" role="dialog" aria-label="설교 인쇄">
+      <div className="sm-print" role="dialog" aria-modal="true" aria-label="설교 인쇄">
         <aside className="sm-print-side">
           <div className="pdlg-title">
             <h2>설교 인쇄</h2>
