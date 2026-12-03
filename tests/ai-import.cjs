@@ -169,6 +169,9 @@ async function viaAi(p, svc, html, text, mode) {
     { k: 'Claude (Markdown)', svc: 'Claude', html: '', text: F.CLAUDE_MD, want: (s) => s.h >= 2 && s.table >= 1 && s.text.includes('λόγος') },
     { k: 'Gemini', svc: 'Gemini', html: F.GEMINI_HTML, text: F.GEMINI_TEXT, want: (s) => s.h >= 1 && s.text.length > 50 },
     { k: 'Mermaid (Markdown)', svc: 'ChatGPT', html: '', text: M.MD_WITH_MERMAID(M.MMD.flowchart), want: (s) => s.mermaid === 1 && s.strong >= 1 },
+    // 2026-12-03 운영 결함: ChatGPT 다이어그램의 렌더링 CSS 가 글자로 (tests/chatgpt-diagram.cjs 와 같은 자료)
+    { k: 'ChatGPT 다이어그램 (그림 + 같은 그림의 CSS 글자)', svc: 'ChatGPT', html: M.CG_HTML_SVG_AND_TEXT, text: M.CG_TEXT_TC, want: (s) => s.fig === 2 && s.table === 1 && !M.CG_LEAK.test(s.text) && !/아브라함이삭|바로모세바로/.test(s.text) },
+    { k: 'ChatGPT 다이어그램 (그림 정보 없이 CSS 글자 + Mermaid 원본)', svc: 'ChatGPT', html: M.CG_HTML_TEXT_ONLY, text: M.CG_MD, want: (s) => s.fig === 2 && s.table === 1 && !M.CG_LEAK.test(s.text) },
     { k: '그림 + 캡션 (HTML)', svc: '기타', html: IMG_HTML, text: '[합성] 갈릴리 지명\n아래 지도는 가버나움과 벳새다의 위치입니다.', want: (s) => s.fig === 1 && s.h === 1 && s.text.includes('출처') },
   ];
   const made = {};
