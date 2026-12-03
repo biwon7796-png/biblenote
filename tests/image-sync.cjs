@@ -407,6 +407,47 @@ const waitFig = async (p, title, pred, what) =>
     return `클라우드 파일 ${o.length}개 · 추가 올리기 0 · 추가 받기 0 (6번 동기화)`;
   });
 
+  await check('AI 답변 가져오기 — 성경 탐구의 AI 답변 칸에 붙여넣은 표 · 원어 · 그림 · 캡션이 기록 한 번으로 연구 노트가 되고 휴대폰에 그대로', async () => {
+    await closeSettings(desk);
+    await desk.click('.mode-btn[data-mode="read"]');
+    await desk.click('#v1 .vnum');
+    await desk.click('.verse-pop button:has-text("탐구")');
+    await desk.click('.xp-item[data-sec="ai"]');
+    await desk.click('.xp-ai-answer summary');
+    const AI = '.xp-ai-editor .ProseMirror[aria-label="AI 답변"]';
+    await desk.waitForSelector(AI);
+    const png = await desk.evaluate(async () => {
+      const c = document.createElement('canvas');
+      c.width = 420;
+      c.height = 260;
+      const g = c.getContext('2d');
+      g.fillStyle = '#eef3fa';
+      g.fillRect(0, 0, 420, 260);
+      g.fillStyle = '#305EA8';
+      g.font = '26px sans-serif';
+      g.fillText('[합성] AI 답변 그림', 30, 140);
+      return c.toDataURL('image/png').split(',')[1];
+    });
+    const html = `<div class="markdown prose"><h2>[합성] 원어 표</h2><table><thead><tr><th>원어</th><th>음역</th></tr></thead><tbody><tr><td dir="rtl">בָּרָא</td><td>bārāʾ</td></tr><tr><td>λόγος</td><td>logos</td></tr></tbody></table><figure><img src="data:image/png;base64,${png}" alt="[합성] 답변 그림"><figcaption>[합성] 답변 캡션</figcaption></figure></div>`;
+    await desk.evaluate(([sel, h]) => { const el = document.querySelector(sel); el.focus(); const dt = new DataTransfer(); dt.setData('text/html', h); dt.setData('text/plain', '[합성] 원어 표'); el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true })); }, [AI, html]);
+    await desk.waitForSelector('.xp-ai-editor .rt-paste');
+    await desk.locator('.xp-ai-answer button', { hasText: '새 연구 노트로 기록' }).click();
+    await desk.waitForSelector('.toast:has-text("연구 노트에 기록했습니다")');
+    await desk.waitForTimeout(600);
+    const dn = (await all(desk, 'studyNotes')).find((n) => (n.tags ?? []).includes('AI 답변(검증 필요)') && n.rich.includes('[합성] 원어 표'));
+    assert(dn && /<table/.test(dn.rich) && dn.rich.includes('בָּרָא') && dn.rich.includes('bārāʾ') && /data-caption="\[합성\] 답변 캡션"/.test(dn.rich) && !/base64,/.test(dn.rich), dn?.rich.slice(0, 200));
+    const id = dn.rich.match(/data-img="([a-f0-9]{32})"/)[1];
+    await syncNow(desk);
+    await syncNow(phone);
+    const pn = (await all(phone, 'studyNotes')).find((n) => n.id === dn.id);
+    assert(pn && pn.rich === dn.rich && pn.title === dn.title && JSON.stringify(pn.refs) === JSON.stringify(dn.refs) && JSON.stringify(pn.tags) === JSON.stringify(dn.tags), 'phone note differs');
+    await waitFig(phone, dn.title, (f) => f.length === 1 && f[0].nw > 0, '휴대폰 AI 노트 그림');
+    const a = (await imgs(desk))[id];
+    const b = (await imgs(phone))[id];
+    assert(a && b && a.sha === b.sha, 'image bytes');
+    return `‘${dn.title}’ · 표 · 원어 · 그림(캡션) · 휴대폰 노트 HTML 동일`;
+  });
+
   await check('오프라인에서 넣은 그림 → 이 기기에 저장 · 다시 연결되면 자동으로 올림', async () => {
     await phone.ctx.setOffline(true);
     const Q = await mkStored(phone, { w: 400, h: 300, pw: 400, ph: 300, type: 'image/webp', kind: 'photo', text: '[합성] 오프라인 사진' });

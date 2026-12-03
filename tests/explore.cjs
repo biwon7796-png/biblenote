@@ -178,7 +178,9 @@ const opened = (p) => p.evaluate(() => window.__opened.splice(0));
     const clip = await p.evaluate(() => navigator.clipboard.readText());
     assert(clip === q && (await opened(p)).length === 0 && external.length === 0, '복사/전송');
     await p.click('.xp-ai-answer summary');
-    await p.fill('.xp textarea[aria-label="AI 답변"]', '[합성 답변] 토기장이(יוֹצֵר) 비유는 주권과 회개 촉구를 함께 말한다.');
+    // AI 답변 칸은 연구 노트와 같은 편집기 (서식 붙여넣기는 tests/ai-import.cjs)
+    await p.click('.xp-ai-editor .ProseMirror[aria-label="AI 답변"]');
+    await p.keyboard.insertText('[합성 답변] 토기장이(יוֹצֵר) 비유는 주권과 회개 촉구를 함께 말한다.');
     await p.locator('.xp-ai-answer button', { hasText: '기록' }).click();
     await p.waitForSelector('.rx-editor');
     await p.waitForTimeout(700);

@@ -28,7 +28,8 @@
     "test:sync": "node tests/sync.cjs",
     "test:orig-fonts": "node tests/orig-fonts.cjs",
     "test:images": "node tests/images.cjs",
-    "test:image-sync": "node tests/image-sync.cjs"
+    "test:image-sync": "node tests/image-sync.cjs",
+    "test:ai-import": "node tests/ai-import.cjs"
   },
   "dependencies": {
     "@fontsource-variable/noto-sans-kr": "5.3.1",

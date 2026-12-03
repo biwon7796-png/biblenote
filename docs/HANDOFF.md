@@ -79,7 +79,7 @@ BASE_PATH=/biblenote/ npx vite preview --port 4173 --strictPort
 다른 창에서 (각 줄 따로):
 
 ```bash
-for t in e2e editor marks research sermon library selection explore guide sermon-print editor-format tts research-paste orig-fonts visual-qa images; do APP_URL=http://localhost:4173/biblenote/ node tests/$t.cjs | tail -1; done
+for t in e2e editor marks research sermon library selection explore guide sermon-print editor-format tts research-paste orig-fonts visual-qa images ai-import; do APP_URL=http://localhost:4173/biblenote/ node tests/$t.cjs | tail -1; done
 ```
 
 - 서비스 워커 업그레이드: 이전 빌드를 띄우고 `node tests/sw-update.cjs before <폴더>` → 같은 주소에 새 빌드 → `node tests/sw-update.cjs after <폴더>`.
@@ -149,6 +149,18 @@ main(동기화 #16 · #18) 병합 · 도구 모음 사진 아이콘 추가 뒤 �
 - 새 파일: `supabase/migrations/0005_bn_images.sql`(실제 프로젝트에 `bn_images` 로 적용), `supabase/migrations/0004_bn_block_new_signups.sql`(이미 적용된 새 계정 막기 기록 — PR #19 와 같은 내용), `src/sync/imageSync.ts`, `src/sync/imageIndex.ts`, `tests/image-sync.cjs`, `tests/sql/storage-rls-check.sql`
 - 고친 파일: `src/sync/engine.ts`(그림 정보 받기 · `seen` · 동기화 중 바뀐 설정을 덮어쓰지 않음), `src/sync/client.ts`(인증 Storage 요청), `src/sync/useSync.ts`, `src/components/SyncSection.tsx`, `src/editor/images.ts`(없는 그림 이유), `src/editor/image-node.ts`, `src/editor/RichEditor.tsx`(열려 있는 연구 노트가 동기화로 바뀌면 — 쓰는 중이 아닐 때 — 새 내용으로), `tests/sync-fake-server.cjs`(Storage 흉내)
 - 함께 고친 기존 문제 두 가지: (1) 동기화가 끝날 때 그사이 사용자가 바꾼 설정(자동 · 설교 범위)을 옛 값으로 덮어쓸 수 있던 것 (2) 연구 노트 창이 열린 채로 다른 기기 수정이 들어오면 창을 다시 열 때까지 옛 내용이 보이던 것.
+
+- 운영 배포 (2026-12-03, PR #21 병합 · GitHub Pages): 운영 사이트 회귀 401/401 · images 35/35 · 운영 그림 동기화 확인 18/18 (로그인 · 동의 전 Supabase 요청 0, 기본 꺼짐). 실제 로그인 계정 E2E 는 새 계정 막기 유지로 HOLD — Captain 실제 기기 확인 순서는 [SYNC.md 9절](SYNC.md).
+
+## 6-3. AI 답변 가져오기 서식 보존 (성경 탐구 → AI 연구 질문 → ‘새 연구 노트로 기록’)
+
+- 원인: AI 답변 칸이 일반 글 상자(`<textarea>`)라 붙여넣는 순간 HTML 서식이 사라지고, 기록할 때 줄마다 인용 문단으로 다시 만들었다 → 노트를 열어 다시 붙여넣어야 서식이 나왔다.
+- 고침: AI 답변 칸을 연구 노트와 **같은 편집기**(`RichEditor`)로 바꿈 — 붙여넣기(`paste.ts` 정제 · Markdown 변환) · 그림 · Mermaid(`media.ts`) · 붙여넣기 방식 단추 4개(원본 서식 · 연구 노트 서식 · 서식 맞추기 · 텍스트만)를 그대로 쓴다. 새 붙여넣기 엔진 없음.
+  - `RichEditor` 에 선택 속성 2개: `pasteMode`(붙여넣을 때 처음 방식 — AI 칸은 ‘연구 노트 서식’, 연구 노트는 지금처럼 ‘원본 서식’), `label`(편집 영역 이름).
+  - 칸 자체가 미리보기 — 기록 전에 연구 노트에 들어갈 모습을 보고 방식을 바꿀 수 있다.
+  - 기록: 질문 · ‘AI 답변 — 서비스, 날짜 · 검증되지 않은 참고 자료’ 머리글 · **답변 HTML 그대로** · 구분선 · ‘나의 정리’. 제목 · 성구 연결 · 태그(‘AI 답변(검증 필요)’)는 전과 같다. 저장 전 `sanitizeRich` 로 저장 형식에 맞춘다.
+  - 함께 고침(두 경로 공통): 원본 문서의 `<figure><img><figcaption>` 캡션이 그림 캡션이 되지 않고 따로 문단으로 남던 것 → 그림 캡션으로 (`media.ts takeCaption`).
+- 시험: `tests/ai-import.cjs`(새) — 모의 ChatGPT · Claude(Markdown) · Gemini · Mermaid · 그림+캡션 답변을 AI 칸으로 기록한 결과와 연구 노트에 직접 붙여넣은 결과가 같은 방식에서 **HTML 이 글자 하나까지 같음**(4가지 방식) · 제목/성구/태그 · 새로고침 · 백업/복원 · 휴대폰. `tests/image-sync.cjs` 에 AI 답변 노트 → 휴대폰 동기화 1건. `tests/explore.cjs` 는 AI 답변 입력을 새 편집기로.
 
 ## 7. 다음 할 일
 

@@ -1,4 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { sanitizeRich } from '../editor/format';
+import '../editor/rich.css';
 import type { TranslationIndex, VerseRef } from '../types';
 import { formatRefs, verseRuns } from '../lib/refs';
 import { applyRange, rangeOpFor, toggleOne } from '../lib/verseSelect';
@@ -9,6 +11,10 @@ import { hubOf, osisOf } from './refs';
 import links from './links.json';
 import '../sermon/sermon.css';
 import './explore.css';
+
+// AI 답변 칸 = 연구 노트와 같은 편집기 (붙여넣기 서식 · 그림 · Mermaid · 붙여넣기 방식 단추를 그대로 쓴다) — 칸을 열 때 불러온다
+const RichEditor = lazy(() => import('../editor/RichEditor').then((m) => ({ default: m.RichEditor })));
+const noop = () => {};
 
 const SITE = 'https://www.malsumforest.com';
 const open = (url: string) => window.open(url, '_blank', 'noopener,noreferrer');
@@ -288,7 +294,10 @@ export function ExploreMenu(p: {
   const aiQ0 = () => `[성경 본문] ${longLabel} (개역한글판)\n${verseLines}${refs.length > 40 ? '\n…' : ''}\n\n[질문] ${AI_TYPES.find((t) => t.k === aiType)!.ask}${words ? `\n특히 “${words}” 에 주목해 주세요.` : ''}\n\n답변에는 근거와 출처를 밝히고, 불확실한 내용은 불확실하다고 표시해 주세요.`;
   const [aiQ, setAiQ] = useState(aiQ0);
   useEffect(() => setAiQ(aiQ0()), [aiType]); // eslint-disable-line react-hooks/exhaustive-deps
-  const [aiA, setAiA] = useState('');
+  // AI 답변: 붙여넣은 서식(rich)과 글자(body) — 연구 노트에 그대로 옮긴다
+  const [aiA, setAiA] = useState<{ rich: string; body: string }>({ rich: '', body: '' });
+  const [aiOpen, setAiOpen] = useState(false);
+  const aiFilled = !!aiA.body.trim() || /data-bn-image/.test(aiA.rich);
   const [aiSvc, setAiSvc] = useState('ChatGPT');
   const [topic, setTopic] = useState('');
 
@@ -321,11 +330,12 @@ export function ExploreMenu(p: {
   };
   const esc = (t: string) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
   const recordAi = () => {
-    if (!aiA.trim()) return;
+    if (!aiFilled) return;
     const date = new Date().toISOString().slice(0, 10);
     const qType = AI_TYPES.find((t) => t.k === aiType)!.label;
-    const html = `<p dir="auto"><strong>AI 연구 질문 — ${esc(qType)}</strong></p><blockquote dir="auto">${aiQ.split('\n').filter(Boolean).map((l) => `<p dir="auto">${esc(l)}</p>`).join('')}</blockquote><p dir="auto"><strong>AI 답변</strong> — ${esc(aiSvc)}, ${date} · 검증되지 않은 참고 자료 (전문 주석·승인된 연구 아님)</p><blockquote dir="auto">${aiA.split(/\n/).filter(Boolean).map((l) => `<p dir="auto">${esc(l)}</p>`).join('')}</blockquote><p dir="auto"><strong>나의 정리</strong></p><p dir="auto"></p>`;
-    const plain = `AI 연구 질문 — ${qType}\n${aiQ}\n\nAI 답변 — ${aiSvc}, ${date} · 검증되지 않은 참고 자료\n${aiA}\n\n나의 정리\n`;
+    // 저장 형식 그대로(sanitizeRich) — 편집기 · 백업 복원 · 동기화가 같은 HTML 을 본다
+    const html = sanitizeRich(`<p dir="auto"><strong>AI 연구 질문 — ${esc(qType)}</strong></p><blockquote dir="auto">${aiQ.split('\n').filter(Boolean).map((l) => `<p dir="auto">${esc(l)}</p>`).join('')}</blockquote><p dir="auto"><strong>AI 답변</strong> — ${esc(aiSvc)}, ${date} · 검증되지 않은 참고 자료 (전문 주석·승인된 연구 아님)</p>${aiA.rich}<hr><p dir="auto"><strong>나의 정리</strong></p><p dir="auto"></p>`);
+    const plain = `AI 연구 질문 — ${qType}\n${aiQ}\n\nAI 답변 — ${aiSvc}, ${date} · 검증되지 않은 참고 자료\n${aiA.body}\n\n나의 정리\n`;
     p.onRecord(refs, { html, plain, title: `${label} — AI 연구 (${qType})`, tags: ['AI 답변(검증 필요)'] });
   };
 
@@ -454,15 +464,22 @@ export function ExploreMenu(p: {
                 </button>
               ))}
             </div>
-            <details className="xp-ai-answer">
+            <details className="xp-ai-answer" onToggle={(e) => setAiOpen((e.target as HTMLDetailsElement).open)}>
               <summary>AI 답변을 연구 노트에 기록</summary>
               <select aria-label="답변한 AI" value={aiSvc} onChange={(e) => setAiSvc(e.target.value)}>
                 {[...AI_SITES.map((s) => s.k), '기타'].map((k) => (
                   <option key={k}>{k}</option>
                 ))}
               </select>
-              <textarea className="sm-textarea" rows={5} value={aiA} placeholder="AI 답변을 붙여넣으세요 — ‘검증되지 않은 참고 자료’ 로 표시되어 기록됩니다" aria-label="AI 답변" onChange={(e) => setAiA(e.target.value)} />
-              <button type="button" className="sm-btn" disabled={!aiA.trim()} onClick={recordAi}>
+              {aiOpen && (
+                <div className="xp-ai-editor" data-testid="ai-answer">
+                  <Suspense fallback={<div className="rt" aria-busy="true" />}>
+                    <RichEditor rich={aiA.rich} body={aiA.body} label="AI 답변" pasteMode="research" placeholder="AI 답변을 붙여넣으세요 — 제목 · 목록 · 표 · 원어 · 그림 서식이 그대로 들어오고, 이 칸이 연구 노트에 들어갈 모습입니다. ‘검증되지 않은 참고 자료’ 로 표시됩니다" onChange={setAiA} onActivate={noop} onRelease={noop} />
+                  </Suspense>
+                </div>
+              )}
+              <p className="sm-muted">붙여넣은 바로 아래 단추로 방식을 바꿀 수 있습니다 — 원본 서식 · 연구 노트 서식(처음 값) · 서식 맞추기 · 텍스트만.</p>
+              <button type="button" className="sm-btn" disabled={!aiFilled} onClick={recordAi}>
                 새 연구 노트로 기록
               </button>
             </details>

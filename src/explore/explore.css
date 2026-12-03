@@ -50,3 +50,7 @@
   .xs-results .xs-text { grid-column: 1 / -1; }
 }
 @media print { .xs, .xp { display: none !important; } }
+/* AI 답변 칸 — 연구 노트 편집기를 그대로 (붙여넣기 방식 단추가 칸 안에 뜬다) */
+.xp-ai-editor { border: 1px solid var(--rule); border-radius: 8px; background: var(--paper); padding: 6px 10px; min-height: 120px; max-height: 50vh; overflow: auto; }
+.xp-ai-editor .rt-wrap { min-height: 108px; }
+.xp-ai-editor .rt-paste { max-width: calc(100% - 4px); flex-wrap: wrap; }
