@@ -3,6 +3,7 @@ import { STATUS_LABEL, type SyncApi } from '../sync/useSync';
 import { downloadBackup } from '../data/backup';
 import { getAll, getAllSermons } from '../data/db';
 import { CLOUD_BUDGET, LEVELS, ORPHAN_DAYS, type Cleanup } from '../sync/imageSync';
+import { CloudAccess } from './CloudAccess';
 
 const fmt = (iso?: string) => (iso ? new Date(iso).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '없음');
 const KIND: Record<string, string> = { study: '연구 노트', note: '필기', underline: '밑줄', sermon: '설교' };
@@ -11,6 +12,7 @@ const mb = (b: number) => (b < 1024 * 1024 ? `${Math.max(0.1, b / 1024 / 1024).t
 /** 설정 → 개인 클라우드 동기화. 로그인하지 않으면 지금처럼 이 기기에만 저장된다. */
 export function SyncSection({ sync, toast }: { sync: SyncApi; toast: (m: string) => void }) {
   const { configured, session, state, pending, status, mismatch, actions } = sync;
+  const readOnly = sync.plan?.can_write === false;
   const [ask, setAsk] = useState<null | 'logout' | 'disconnect' | 'wipe'>(null);
 
   return (
@@ -51,7 +53,8 @@ export function SyncSection({ sync, toast }: { sync: SyncApi; toast: (m: string)
             )}
           </p>
 
-          {status === 'consent' && <ConsentPanel sync={sync} toast={toast} />}
+          {sync.plan && <CloudAccess key={session.user.id} profile={sync.plan} checkPlan={actions.checkPlan} toast={toast} />}
+          {status === 'consent' && !readOnly && <ConsentPanel sync={sync} toast={toast} />}
 
           {mismatch !== null && (
             <div className="sync-warn" role="alert">
@@ -78,7 +81,7 @@ export function SyncSection({ sync, toast }: { sync: SyncApi; toast: (m: string)
           )}
 
           <div className="btn-row">
-            <button type="button" className="btn primary" onClick={actions.syncNow} disabled={status === 'syncing' || status === 'consent' || mismatch !== null}>
+            <button type="button" className="btn primary" onClick={actions.syncNow} disabled={status === 'syncing' || status === 'consent' || mismatch !== null || readOnly}>
               지금 동기화
             </button>
             <button type="button" className="btn" onClick={async () => ((await actions.countPending()) ? setAsk('logout') : void actions.logout())}>
@@ -103,7 +106,7 @@ export function SyncSection({ sync, toast }: { sync: SyncApi; toast: (m: string)
           )}
 
           <label className="check">
-            <input type="checkbox" checked={state?.auto !== false} onChange={(e) => void actions.setAuto(e.target.checked)} /> 자동 동기화 (앱을 열 때 · 돌아올 때 · 다시 연결될 때 · 고친 뒤 잠시 후)
+            <input type="checkbox" checked={state?.auto !== false} disabled={readOnly} onChange={(e) => void actions.setAuto(e.target.checked)} /> 자동 동기화 (앱을 열 때 · 돌아올 때 · 다시 연결될 때 · 고친 뒤 잠시 후)
           </label>
           <label className="check">
             <input type="checkbox" checked={state?.scopes.sermon !== false} onChange={(e) => void actions.setSermon(e.target.checked)} /> 설교 준비 자료도 동기화
@@ -124,7 +127,7 @@ export function SyncSection({ sync, toast }: { sync: SyncApi; toast: (m: string)
               </ul>
             </div>
           )}
-          {status !== 'consent' && mismatch === null && <ImageSync sync={sync} toast={toast} />}
+          {status !== 'consent' && mismatch === null && !readOnly && <ImageSync sync={sync} toast={toast} />}
 
           <ScopeNote sermon={state?.scopes.sermon !== false} images={!!state?.images?.on} />
 
@@ -142,7 +145,7 @@ export function SyncSection({ sync, toast }: { sync: SyncApi; toast: (m: string)
               <button type="button" className="btn" onClick={() => setAsk('disconnect')}>
                 이 기기 동기화 해제
               </button>
-              <button type="button" className="btn danger" onClick={() => setAsk('wipe')}>
+              <button type="button" className="btn danger" disabled={readOnly} onClick={() => setAsk('wipe')}>
                 클라우드 자료 삭제
               </button>
             </div>

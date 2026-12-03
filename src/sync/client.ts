@@ -78,11 +78,23 @@ function store(j: { access_token: string; refresh_token: string; expires_in: num
   const s: Session = { access_token: j.access_token, refresh_token: j.refresh_token, expires_at: Date.now() + (j.expires_in ?? 3600) * 1000, user: { id: j.user.id, email: j.user.email } };
   return saveSession(s).then(() => s);
 }
-async function refresh(s: Session): Promise<Session | null> {
+let refreshing: { token: string; result: Promise<Session | null> } | undefined;
+function refresh(s: Session): Promise<Session | null> {
+  if (refreshing?.token === s.refresh_token) return refreshing.result;
+  const entry = { token: s.refresh_token, result: refreshSession(s) };
+  refreshing = entry;
+  void entry.result.finally(() => { if (refreshing === entry) refreshing = undefined; }).catch(() => {});
+  return entry.result;
+}
+async function refreshSession(s: Session): Promise<Session | null> {
   const r = await fetch(`${SYNC_URL}/auth/v1/token?grant_type=refresh_token`, { method: 'POST', headers: { apikey: ANON, 'Content-Type': 'application/json' }, body: JSON.stringify({ refresh_token: s.refresh_token }) });
   if (r.status === 400 || r.status === 401) return null;
   if (!r.ok) throw new Error(`세션 갱신 실패 (${r.status})`);
-  return store(await r.json());
+  const j = await r.json();
+  const current = await loadSession();
+  if (!current || current.user.id !== s.user.id || j.user?.id !== s.user.id) return null;
+  if (current.refresh_token !== s.refresh_token) return current;
+  return store(j);
 }
 export async function logout() {
   const s = await loadSession();
@@ -91,6 +103,8 @@ export async function logout() {
 }
 
 export class AuthExpired extends Error {}
+export class MissingRpc extends Error {}
+export class PlanReadOnly extends Error {}
 /** 로그인은 됐지만 서버가 막음 — 초기 시험 운영의 허용 목록 밖이거나 익명 로그인 계정 */
 export class NotAllowed extends Error {
   constructor() {
@@ -98,27 +112,39 @@ export class NotAllowed extends Error {
   }
 }
 /** 로그인한 사용자 권한으로 요청 (만료 1분 전이면 먼저 갱신, 401 이면 한 번 갱신 후 다시) */
-async function authed(call: (tok: string) => Promise<Response>): Promise<Response> {
+async function authed(call: (tok: string) => Promise<Response>, expectedUser?: string): Promise<Response> {
   let s = await loadSession();
   if (!s) throw new AuthExpired('로그인이 필요합니다');
+  if (expectedUser && s.user.id !== expectedUser) throw new AuthExpired('계정이 바뀌었습니다');
   if (s.expires_at - Date.now() < 60000) {
     s = await refresh(s);
-    if (!s) throw new AuthExpired('로그인이 만료되었습니다');
+    if (!s || (expectedUser && s.user.id !== expectedUser)) throw new AuthExpired('로그인이 만료되었습니다');
   }
   let r = await call(s.access_token);
   if (r.status === 401) {
     const n = await refresh(s);
-    if (!n) throw new AuthExpired('로그인이 만료되었습니다');
+    if (!n || (expectedUser && n.user.id !== expectedUser)) throw new AuthExpired('로그인이 만료되었습니다');
     r = await call(n.access_token);
   }
   return r;
 }
-export type RpcName = 'bn_pull' | 'bn_push' | 'bn_wipe' | 'bn_image_usage';
+export type RpcName = 'bn_pull' | 'bn_push' | 'bn_wipe' | 'bn_image_usage'
+  | 'bn_cloud_status' | 'bn_cloud_admin_list' | 'bn_cloud_invite' | 'bn_cloud_set_plan';
 /** 로그인한 사용자 권한으로 RPC 호출 */
-export async function rpc<T>(fn: RpcName, body: unknown): Promise<T> {
-  const r = await authed((tok) => fetch(`${SYNC_URL}/rest/v1/rpc/${fn}`, { method: 'POST', headers: { apikey: ANON, Authorization: `Bearer ${tok}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body) }));
-  if (r.status === 403) throw new NotAllowed();
-  if (!r.ok) throw new Error(`동기화 서버 오류 (${r.status})`);
+export async function rpc<T>(fn: RpcName, body: unknown, expectedUser?: string): Promise<T> {
+  const r = await authed((tok) => fetch(`${SYNC_URL}/rest/v1/rpc/${fn}`, { method: 'POST', headers: { apikey: ANON, Authorization: `Bearer ${tok}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body), cache: 'no-store' }), expectedUser);
+  if (!r.ok) {
+    const error = await r.json().catch(() => ({})) as { message?: string; code?: string };
+    if (r.status === 404 && error.code === 'PGRST202') throw new MissingRpc(fn);
+    if (error.message === 'bn_plan_read_only') throw new PlanReadOnly('클라우드 이용 기간이 만료되었거나 쓰기 권한이 없습니다');
+    if (error.message === 'bn_cloud_quota') throw new Error('클라우드 저장 한도를 초과했습니다');
+    if (error.message === 'bn_admin_required') throw new Error('관리자 권한이 필요합니다');
+    if (error.message === 'bn_invite_invalid') throw new Error('초대 주소나 기한을 확인해 주세요. 이미 가입한 계정은 목록에서 관리합니다');
+    if (error.message === 'bn_plan_invalid' || error.code === '23514') throw new Error('이용 기간과 저장 한도를 확인해 주세요');
+    if (r.status === 403) throw new NotAllowed();
+    throw new Error(`동기화 서버 오류 (${r.status})`);
+  }
+  if (r.status === 204) return undefined as T;
   return (await r.json()) as T;
 }
 
@@ -129,7 +155,7 @@ export async function rpc<T>(fn: RpcName, body: unknown): Promise<T> {
 export const IMAGE_BUCKET = 'bn-images';
 export class StorageFail extends Error {
   constructor(
-    public reason: 'too-big' | 'type' | 'denied' | 'server',
+    public reason: 'too-big' | 'type' | 'denied' | 'quota' | 'server',
     message: string,
   ) {
     super(message);
@@ -146,6 +172,8 @@ export function imageStorage(uid: string) {
   const path = (id: string) => `${encodeURIComponent(uid)}/${id}`;
   const fail = async (r: Response, what: string): Promise<never> => {
     const t = await r.text().catch(() => '');
+    if (t.includes('bn_cloud_quota')) throw new StorageFail('quota', '클라우드 저장 한도를 초과했습니다');
+    if (t.includes('bn_file_quota')) throw new StorageFail('too-big', '계정의 그림 하나당 크기 한도를 초과했습니다');
     if (r.status === 413 || /EntityTooLarge|too large|exceeded the maximum/i.test(t)) throw new StorageFail('too-big', `${what}: 파일이 너무 큽니다`);
     if (/InvalidMimeType|mime type/i.test(t)) throw new StorageFail('type', `${what}: 허용되지 않는 파일 형식`);
     if (r.status === 403 || /row-level security|Unauthorized|AccessDenied/i.test(t)) throw new StorageFail('denied', `${what}: 서버가 받지 않았습니다`);
@@ -154,7 +182,7 @@ export function imageStorage(uid: string) {
   return {
     /** 올리기 — 이미 있으면(같은 내용 = 같은 id) 'exists'. 덮어쓰지 않는다 (x-upsert: false) */
     async put(id: string, blob: Blob, type: string): Promise<'ok' | 'exists'> {
-      const r = await authed((tok) => fetch(`${base}/${IMAGE_BUCKET}/${path(id)}`, { method: 'POST', headers: sx(tok, { 'Content-Type': type, 'x-upsert': 'false', 'cache-control': 'max-age=0' }), body: blob, cache: 'no-store' }));
+      const r = await authed((tok) => fetch(`${base}/${IMAGE_BUCKET}/${path(id)}`, { method: 'POST', headers: sx(tok, { 'Content-Type': type, 'x-upsert': 'false', 'cache-control': 'max-age=0' }), body: blob, cache: 'no-store' }), uid);
       if (r.ok) return 'ok';
       const t = await r.clone().text().catch(() => '');
       if (r.status === 409 || /Duplicate|already exists|KeyAlreadyExists|ResourceAlreadyExists/i.test(t)) return 'exists';
@@ -162,7 +190,7 @@ export function imageStorage(uid: string) {
     },
     /** 받기 (인증 필요) — 없으면 null */
     async get(id: string): Promise<Blob | null> {
-      const r = await authed((tok) => fetch(`${base}/authenticated/${IMAGE_BUCKET}/${path(id)}`, { headers: sx(tok), cache: 'no-store' }));
+      const r = await authed((tok) => fetch(`${base}/authenticated/${IMAGE_BUCKET}/${path(id)}`, { headers: sx(tok), cache: 'no-store' }), uid);
       if (r.ok) return r.blob();
       const t = await r.clone().text().catch(() => '');
       if (r.status === 404 || /not.?found|NoSuchKey/i.test(t)) return null;
@@ -172,7 +200,7 @@ export function imageStorage(uid: string) {
     async list(): Promise<StoredObject[]> {
       const out: StoredObject[] = [];
       for (let offset = 0; ; offset += 1000) {
-        const r = await authed((tok) => fetch(`${base}/list/${IMAGE_BUCKET}`, { method: 'POST', headers: sx(tok, { 'Content-Type': 'application/json' }), body: JSON.stringify({ prefix: `${uid}/`, limit: 1000, offset, sortBy: { column: 'name', order: 'asc' } }), cache: 'no-store' }));
+        const r = await authed((tok) => fetch(`${base}/list/${IMAGE_BUCKET}`, { method: 'POST', headers: sx(tok, { 'Content-Type': 'application/json' }), body: JSON.stringify({ prefix: `${uid}/`, limit: 1000, offset, sortBy: { column: 'name', order: 'asc' } }), cache: 'no-store' }), uid);
         if (!r.ok) await fail(r, '그림 목록');
         const rows = (await r.json()) as { name: string; created_at?: string; metadata?: { size?: number } | null }[];
         for (const x of rows) if (/^[a-f0-9]{32}$/.test(x.name)) out.push({ id: x.name, size: x.metadata?.size ?? 0, createdAt: x.created_at ?? '' });
@@ -184,7 +212,7 @@ export function imageStorage(uid: string) {
       let n = 0;
       for (let i = 0; i < ids.length; i += 100) {
         const chunk = ids.slice(i, i + 100);
-        const r = await authed((tok) => fetch(`${base}/${IMAGE_BUCKET}`, { method: 'DELETE', headers: sx(tok, { 'Content-Type': 'application/json' }), body: JSON.stringify({ prefixes: chunk.map((id) => `${uid}/${id}`) }), cache: 'no-store' }));
+        const r = await authed((tok) => fetch(`${base}/${IMAGE_BUCKET}`, { method: 'DELETE', headers: sx(tok, { 'Content-Type': 'application/json' }), body: JSON.stringify({ prefixes: chunk.map((id) => `${uid}/${id}`) }), cache: 'no-store' }), uid);
         if (!r.ok) await fail(r, '그림 지우기');
         n += ((await r.json().catch(() => [])) as unknown[]).length;
       }

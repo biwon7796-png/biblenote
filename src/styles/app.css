@@ -471,6 +471,9 @@ button { font: inherit; color: inherit; }
 .sync-conf ul { margin: 6px 0 0; padding-left: 18px; }
 .sync-more { margin-top: 14px; font-size: 13px; }
 .sync-more summary { cursor: pointer; color: var(--ink-2); }
+[data-testid="cloud-access"] form { display: grid; gap: 6px; margin: 8px 0; }
+[data-testid="cloud-access"] label { display: grid; gap: 3px; min-width: 0; }
+[data-testid="cloud-access"] input, [data-testid="cloud-access"] select { max-width: 100%; min-width: 0; padding: 4px; font: inherit; }
 .sync-img { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--rule, rgba(70, 52, 30, 0.12)); }
 .sync-img .check { margin-top: 0; }
 .sync-progress { display: block; width: 100%; max-width: 280px; height: 6px; margin: 4px 0 2px; }

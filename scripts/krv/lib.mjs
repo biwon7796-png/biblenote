@@ -3,7 +3,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { BOOKS } from '../books.mjs';
 
-export const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../..');
+import { fileURLToPath } from 'node:url';
+
+export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 export const SRC_FILE = path.join(ROOT, 'data-src/krv/ko_krv.json');
 export const SUPERSCRIPTIONS_FILE = path.join(ROOT, 'data-src/krv/psalm-superscriptions.json');
 

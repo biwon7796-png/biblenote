@@ -140,11 +140,11 @@ async function login(p, user) {
 async function startIfAsked(p) {
   await p.waitForFunction(() => ['consent', 'synced', 'conflict', 'pending', 'account', 'expired', 'error'].includes(document.querySelector('[data-testid="sync-dot"]')?.dataset.status), null, { timeout: 20000 });
   if ((await dot(p)) !== 'consent') return false;
-  const rpc = p.cloud.filter((u) => /\/rest\/v1\/rpc\/bn_/.test(u)).length;
+  const rpc = p.cloud.filter((u) => /\/rest\/v1\/rpc\/bn_(pull|push|wipe)/.test(u)).length;
   await openSettings(p);
   await p.waitForSelector('[data-testid="sync-consent"]');
   await p.waitForTimeout(500);
-  const rpc2 = p.cloud.filter((u) => /\/rest\/v1\/rpc\/bn_/.test(u)).length;
+  const rpc2 = p.cloud.filter((u) => /\/rest\/v1\/rpc\/bn_(pull|push|wipe)/.test(u)).length;
   assert(rpc2 === rpc && (p.rpcBeforeStart ?? 0) === 0, `시작 전 동기화 요청 ${rpc2}`);
   await p.click('[data-testid="sync-start"]');
   await closeSettings(p);
