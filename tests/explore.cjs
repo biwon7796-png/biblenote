@@ -175,7 +175,8 @@ const opened = (p) => p.evaluate(() => window.__opened.splice(0));
     const q = await p.inputValue('.xp textarea[aria-label="AI 연구 질문 미리보기"]');
     assert(q.includes('18:6') && q.includes('토기장이') && q.includes('원어'), q.replace(/\n/g, ' ⏎ ').slice(0, 160));
     await p.locator('.xp-panel button', { hasText: '질문 복사' }).click();
-    const clip = await p.evaluate(() => navigator.clipboard.readText());
+    await p.waitForSelector('.toast:has-text("복사")');
+    const clip = await p.evaluate(async () => (await navigator.clipboard.readText()).replace(/\r\n/g, '\n'));
     assert(clip === q && (await opened(p)).length === 0 && external.length === 0, '복사/전송');
     await p.click('.xp-ai-answer summary');
     // AI 답변 칸은 연구 노트와 같은 편집기 (서식 붙여넣기는 tests/ai-import.cjs)

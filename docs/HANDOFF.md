@@ -2,6 +2,15 @@
 
 다음 작업자(사람 또는 AI)가 이 파일만 읽고 이어서 할 수 있도록 남긴다. 운영 배포는 Captain 승인 후에만 한다.
 
+## BibleNote Cloud 권한 인수 (2026-12-03)
+
+- 기준점은 PR [#22](https://github.com/biwon7796-png/biblenote/pull/22)가 병합된 `c530db9`다. Claude 브랜치 `claude/busy-fermat-o7hs7p`의 원격 끝 `951f5c5`는 이 기준점에 포함됐다. 열린 Draft PR [#19](https://github.com/biwon7796-png/biblenote/pull/19)는 별도의 동기화 기기 시험 준비 문서다.
+- 등록된 worktree와 접근 가능한 Claude 로컬 기록에서 Cloud 권한 작업의 staged diff, patch, 커밋을 발견하지 못했다. 해당 원격 세션은 접근할 수 없어 미보존 변경과 시험 로그의 복구는 HOLD다. 접근 가능한 최신 main의 Google 인증, 연구·이미지 동기화, 백업을 재사용했다.
+- `codex/cloud-entitlements`에는 가입 승인·초대, 기간별 권한, 관리자, 사용자·프로젝트 용량 정책과 만료 후 다운로드만 추가했다. 적용할 마이그레이션과 운영 승인 항목은 [SYNC.md](SYNC.md)의 ‘BibleNote Cloud 권한과 사용량’에 있다.
+- 이전 Claude Code 보고는 449/449 (기존 401, 이미지 35, AI 답변 13)였으며 sync, image-sync, cloud-plans는 이 합계에 포함되지 않았다. 이번에 실행한 검증과 구분한다.
+- Codex 재검증에서 브라우저 20개 영역 498/498을 통과했다. 앞선 17개 영역 449/449, 모의 서버의 텍스트 동기화 21/21, 이미지 동기화 24/24, Cloud 권한 4/4를 포함한다. 로컬 PostgreSQL 17.12에서 권한·격리·만료·동시 용량 제한과 기존 자료 보존 5/5, PWA 업그레이드 11/11과 이미지 바이트 일치, TypeScript 검사와 운영용 빌드도 통과했다. 휴대폰·태블릿·PC는 Chromium 뷰포트로 검증했다.
+- 운영 Supabase에는 이번 작업을 적용하지 않았다. 운영 가입 상태, 기존 자료, 요금제를 변경하지 않았으며 운영 반영에는 Captain 승인과 비운영 Supabase의 OAuth·Storage 통합 확인이 필요하다.
+
 > **현재 상태 (2026-12-02): PR #8~#11 병합·운영 배포 완료 — 정상 운영 단계.** 운영 main `c6bb3e0`(소스 트리 = 시험한 `2a7d67f`), 운영 번들 `index-HUHe44h4.js` (로컬 최종 빌드와 같은 해시). 아래 ‘운영 배포 결과’ 절 참조.
 
 ## 1. 기준점

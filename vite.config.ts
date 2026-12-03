@@ -53,7 +53,7 @@ export default defineConfig({
         // 연구 노트용 한글 글꼴(프리텐다드·본고딕·나눔명조·나눔손글씨)은 수 MB 라 미리 받지 않고,
         // 처음 쓸 때 받은 글자 묶음만 아래 runtimeCaching 으로 오프라인 저장한다.
         // (히브리어·헬라어 글꼴은 수십 KB 라 위 globPatterns 로 미리 저장)
-        globIgnores: ['**/PretendardVariable*', '**/noto-sans-kr-*', '**/nanum-myeongjo-*', '**/nanum-pen-script-*', '**/assets/mmd/**', '**/assets/KaTeX_*'],
+        globIgnores: ['**/PretendardVariable*.woff2', '**/noto-sans-kr-*.woff2', '**/nanum-myeongjo-*.woff2', '**/nanum-pen-script-*.woff2', '**/assets/mmd/**', '**/assets/KaTeX_*'],
         runtimeCaching: [
           {
             // Mermaid 묶음 — 처음 쓸 때 받은 것만 저장 (파일 이름에 내용 해시가 있어 바뀌면 새로 받는다)

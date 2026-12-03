@@ -752,6 +752,7 @@ const CAFE = fx('library.json', JSON.stringify({ libraryName: '[합성] 북카�
   await fp.goto(URL);
   await ready(fp);
   const restore = async (file) => {
+    await fp.locator('.toast').waitFor({ state: 'hidden' });
     await fp.click('button[aria-label="설정"]');
     await fp.setInputFiles('[data-testid="restore-input"]', file);
     await fp.waitForSelector('.toast:has-text("복원했습니다")');

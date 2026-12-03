@@ -2,12 +2,13 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { getDB } from '../data/db';
 import { createBackup } from '../data/backup';
 import { setMissingReason } from '../editor/images';
-import { AuthExpired, completeLogin, imageStorage, loadSession, logout as signOut, rpc, startLogin, syncConfigured, type Session } from './client';
+import { AuthExpired, completeLogin, imageStorage, loadSession, logout as signOut, PlanReadOnly, rpc, startLogin, syncConfigured, type Session } from './client';
+import { cloudProfile, type CloudProfile } from './cloudPlans';
 import { AccountMismatch, CloudWiped, loadState, pendingCount, resetSyncMarks, saveState, syncOnce, type Api, type PushItem, type PushResult, type SyncReport, type SyncState } from './engine';
 import { cloudEntry, FAIL_TEXT, loadFails } from './imageIndex';
 import { cleanupCandidates, imageInfo, imagesChanged, imageWork, runCleanup, syncImages, type Cleanup, type ImageInfo } from './imageSync';
 
-export type SyncStatus = 'off' | 'consent' | 'syncing' | 'synced' | 'pending' | 'offline' | 'conflict' | 'error' | 'account' | 'expired';
+export type SyncStatus = 'off' | 'consent' | 'syncing' | 'synced' | 'pending' | 'offline' | 'conflict' | 'error' | 'account' | 'expired' | 'read-only';
 export const STATUS_LABEL: Record<SyncStatus, string> = {
   off: '이 기기에만 저장',
   consent: '동기화 시작 전 — 확인 필요',
@@ -19,12 +20,13 @@ export const STATUS_LABEL: Record<SyncStatus, string> = {
   error: '동기화 오류 — 기기에 저장됨',
   account: '계정 확인 필요',
   expired: '다시 로그인 필요',
+  'read-only': '클라우드 쓰기 중지',
 };
 
-const api: Api = {
-  pull: (since) => rpc('bn_pull', { since, max_rows: 500 }),
-  push: (items: PushItem[]) => rpc<PushResult[]>('bn_push', { items }),
-};
+const accountApi = (uid: string): Api => ({
+  pull: (since) => rpc('bn_pull', { since, max_rows: 500 }, uid),
+  push: (items: PushItem[]) => rpc<PushResult[]>('bn_push', { items }, uid),
+});
 const PREBACKUP = 'sync:prebackup';
 
 /** 이 기기에 없는 그림이 왜 없는지 (편집기 · 보기 화면의 ‘없음’ 자리 안내) — 동기화 설정이 있는 경우만 */
@@ -48,6 +50,8 @@ if (syncConfigured())
 export function useSync(p: { flush: () => void; onApplied: () => void; toast: (m: string) => void }) {
   const configured = syncConfigured();
   const [session, setSession] = useState<Session | null>(null);
+  const [plan, setPlan] = useState<CloudProfile | null>(null);
+  const previousPlan = useRef<CloudProfile | null>(null);
   const [state, setState] = useState<SyncState | null>(null);
   const [pending, setPending] = useState(0);
   const [status, setStatus] = useState<SyncStatus>('off');
@@ -60,6 +64,17 @@ export function useSync(p: { flush: () => void; onApplied: () => void; toast: (m
   const again = useRef<boolean | 'auto'>(false);
   const cb = useRef(p);
   cb.current = p;
+
+  const refreshPlan = useCallback(async (uid: string) => {
+    const value = await cloudProfile(uid);
+    if ((await loadSession())?.user.id !== uid) throw new AuthExpired('계정이 바뀌었습니다');
+    if (previousPlan.current?.user_id === uid && !previousPlan.current.can_write && value?.can_write) {
+      retryNext.current = true;
+    }
+    previousPlan.current = value;
+    setPlan(value);
+    return value;
+  }, []);
 
   const refreshInfo = useCallback(async () => {
     const st = await loadState();
@@ -94,14 +109,6 @@ export function useSync(p: { flush: () => void; onApplied: () => void; toast: (m
         again.current = again.current || manual || 'auto';
         return null;
       }
-      // 이 기기에서 아직 동기화한 적이 없으면, 사용자가 ‘동기화 시작’ 을 직접 누르기 전에는 아무것도 보내거나 받지 않는다
-      // (전에 다른 계정과 동기화한 기기는 계정 확인 단계가 먼저 — syncOnce 의 AccountMismatch)
-      const pre = await loadState();
-      if (!pre.userId && pre.consent !== s.user.id) {
-        setStatus('consent');
-        await refreshInfo();
-        return null;
-      }
       if (!navigator.onLine) {
         setStatus('offline');
         return null;
@@ -109,8 +116,19 @@ export function useSync(p: { flush: () => void; onApplied: () => void; toast: (m
       busy.current = true;
       setStatus('syncing');
       try {
-        cb.current.flush();
+        const access = await refreshPlan(s.user.id);
+        if (access && !access.can_write) {
+          setStatus('read-only');
+          return null;
+        }
         const st0 = await loadState();
+        // Access metadata may be fetched on login; research records still require consent.
+        if (!st0.userId && st0.consent !== s.user.id) {
+          setStatus('consent');
+          await refreshInfo();
+          return null;
+        }
+        cb.current.flush();
         // 첫 동기화 전에 이 기기 자료의 복구용 사본을 만들어 둔다 (기존 백업 형식)
         // 노트 그림(img:)은 동기화가 건드리지 않으므로 사본에 넣지 않는다 (같은 그림을 저장소에 두 번 두지 않게)
         if (!st0.userId && !st0.preBackupAt) {
@@ -118,6 +136,7 @@ export function useSync(p: { flush: () => void; onApplied: () => void; toast: (m
           await (await getDB()).put('meta', { key: PREBACKUP, value: backup });
           await saveState({ ...st0, preBackupAt: backup.exportedAt });
         }
+        const api = accountApi(s.user.id);
         const r = await syncOnce(api, s.user.id, s.user.email);
         if (r.changedLocal) cb.current.onApplied();
         // 그림 파일 (사용자가 켠 경우만) — 노트 동기화가 끝난 다음 (같은 계정 · 클라우드 삭제 확인 뒤)
@@ -153,6 +172,9 @@ export function useSync(p: { flush: () => void; onApplied: () => void; toast: (m
         } else if (e instanceof AccountMismatch) {
           setMismatch(e.previous);
           setStatus('account');
+        } else if (e instanceof PlanReadOnly) {
+          await refreshPlan(s.user.id).catch(() => null);
+          setStatus('read-only');
         } else if (e instanceof AuthExpired) setStatus('expired');
         else {
           setStatus(navigator.onLine ? 'error' : 'offline');
@@ -171,7 +193,7 @@ export function useSync(p: { flush: () => void; onApplied: () => void; toast: (m
         }
       }
     },
-    [configured, refreshInfo, stopAfterWipe],
+    [configured, refreshInfo, refreshPlan, stopAfterWipe],
   );
 
   const runRef = useRef(run);
@@ -191,9 +213,19 @@ export function useSync(p: { flush: () => void; onApplied: () => void; toast: (m
       setSession(s);
       const { st } = await refreshInfo();
       if (s && st.auto) void run();
-      else setStatus(s ? 'pending' : 'off');
+      else {
+        setStatus(s ? 'pending' : 'off');
+        if (s && navigator.onLine) {
+          try {
+            const value = await refreshPlan(s.user.id);
+            if (value && !value.can_write) setStatus('read-only');
+          } catch (error) {
+            if (error instanceof AuthExpired) setStatus('expired');
+          }
+        }
+      }
     })();
-  }, [configured, refreshInfo, run]);
+  }, [configured, refreshInfo, refreshPlan, run]);
 
   // 앱으로 돌아올 때 · 다시 연결될 때 · 주기적으로 (보낼 것이 있으면 바로)
   useEffect(() => {
@@ -210,7 +242,7 @@ export function useSync(p: { flush: () => void; onApplied: () => void; toast: (m
       const { n, ni } = await refreshInfo();
       if (!navigator.onLine) return setStatus('offline');
       if (auto() && n + ni > 0) void run();
-      else if (n + ni > 0) setStatus('pending');
+      else if (n + ni > 0 && plan?.can_write !== false) setStatus('pending');
     }, 15000);
     const slow = window.setInterval(() => document.visibilityState === 'visible' && auto() && void run(), 5 * 60000);
     return () => {
@@ -220,10 +252,20 @@ export function useSync(p: { flush: () => void; onApplied: () => void; toast: (m
       window.clearInterval(t);
       window.clearInterval(slow);
     };
-  }, [configured, session, state?.auto, run, refreshInfo]);
+  }, [configured, session, state?.auto, run, refreshInfo, plan?.can_write]);
 
   const actions = {
     login: () => void startLogin(),
+    checkPlan: async () => {
+      const s = await loadSession();
+      if (!s) return;
+      const value = await refreshPlan(s.user.id);
+      if (value && !value.can_write) setStatus('read-only');
+      else if (status === 'read-only') {
+        const current = await loadState();
+        setStatus(!current.userId && current.consent !== s.user.id ? 'consent' : 'pending');
+      }
+    },
     /** 보낼 변경 수를 지금 다시 센다 (저장 대기열을 먼저 비움) */
     countPending: async () => {
       cb.current.flush();
@@ -289,7 +331,8 @@ export function useSync(p: { flush: () => void; onApplied: () => void; toast: (m
      */
     wipeCloud: async () => {
       const s = await loadSession();
-      const n = await rpc<number>('bn_wipe', {});
+      if (!s) throw new AuthExpired('로그인이 필요합니다');
+      const n = await rpc<number>('bn_wipe', {}, s.user.id);
       let files = 0;
       if (s) {
         const store = imageStorage(s.user.id);
@@ -327,7 +370,7 @@ export function useSync(p: { flush: () => void; onApplied: () => void; toast: (m
       const s = await loadSession();
       if (!s) return 0;
       const st = await loadState();
-      const n = await runCleanup(api, imageStorage(s.user.id), c, { device: st.deviceId, seen: st.lastRev });
+      const n = await runCleanup(accountApi(s.user.id), imageStorage(s.user.id), c, { device: st.deviceId, seen: st.lastRev });
       await refreshInfo();
       return n;
     },
@@ -342,6 +385,6 @@ export function useSync(p: { flush: () => void; onApplied: () => void; toast: (m
       setTimeout(() => (a.remove(), URL.revokeObjectURL(a.href)), 1500);
     },
   };
-  return { configured, session, state, pending, images, progress, status: configured && session ? (online ? status : 'offline') : 'off', mismatch, actions };
+  return { configured, session, state, pending, images, progress, plan: plan?.user_id === session?.user.id ? plan : null, status: configured && session ? (online ? status : 'offline') : 'off', mismatch, actions };
 }
 export type SyncApi = ReturnType<typeof useSync>;

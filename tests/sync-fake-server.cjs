@@ -10,7 +10,7 @@
 const http = require('http');
 const crypto = require('crypto');
 
-function start(port = 54321) {
+function start(port = 54321, plans = null) {
   let seq = 0;
   let rows = []; // {user_id, kind, id, rev, deleted, data, device}
   const codes = new Map(); // code → {user, challenge}
@@ -27,6 +27,16 @@ function start(port = 54321) {
   const cut = { up: 0, down: 0 };
   const corrupt = new Set();
   const usage = (user) => [...objects].filter(([k]) => k.startsWith(user + '/')).reduce((n, [, o]) => n + o.buf.length, 0);
+  const invites = new Map();
+  const profile = (user) => {
+    const policy = plans[user] || { plan: 'FREE' };
+    const status = policy.ends_at && Date.parse(policy.ends_at) <= Date.now() ? 'EXPIRED' : policy.plan;
+    return {
+      user_id: user, ...policy, status, can_read: !!plans[user], can_write: ['TRIAL', 'PREMIUM'].includes(status),
+      text_bytes: 0, image_bytes: usage(user), text_limit: policy.text_limit ?? 26214400,
+      image_limit: policy.image_limit ?? 104857600, file_limit: policy.file_limit ?? 10485760,
+    };
+  };
   const issue = (user) => {
     const at = crypto.randomBytes(16).toString('hex');
     const rt = crypto.randomBytes(16).toString('hex');
@@ -99,6 +109,31 @@ function start(port = 54321) {
       // ── RPC (인증 필수 · 사용자별 격리) ──
       const user = access.get((req.headers.authorization ?? '').replace(/^Bearer /, ''));
       if ((p.startsWith('/rest/v1/rpc/') || p.startsWith('/storage/v1/object/authenticated/') || (p.startsWith('/storage/v1/object/') && req.method !== 'GET')) && !user) return send(401, { message: 'JWT expired' });
+      if (p === '/rest/v1/rpc/bn_cloud_status') return plans ? send(200, profile(user)) : send(404, { code: 'PGRST202' });
+      if (plans && p.startsWith('/rest/v1/rpc/bn_cloud_')) {
+        if (!plans[user]?.is_admin) return send(403, { message: 'bn_admin_required' });
+        if (p.endsWith('_list')) return send(200, {
+          users: Object.keys(plans).map((id) => ({ ...profile(id), email: id + '@example.test' })),
+          invites: [...invites.values()],
+          capacity: { signup_enabled: false, text_bytes: 0, image_bytes: 0, text_limit: 314572800, image_limit: 943718400 },
+        });
+        if (p.endsWith('_invite')) {
+          invites.set(body.target_email, { email: body.target_email, expires_at: body.invite_until });
+          return send(204);
+        }
+        if (p.endsWith('_set_plan') && plans[body.target_user]) {
+          Object.assign(plans[body.target_user], {
+            plan: body.new_plan, ends_at: body.valid_until, text_limit: body.max_text,
+            image_limit: body.max_images, file_limit: body.max_file,
+          });
+          return send(204);
+        }
+      }
+      if (plans && user && !profile(user).can_write &&
+          (/\/rpc\/bn_(push|wipe)$/.test(p) ||
+           (p.startsWith('/storage/v1/object/bn-images') && ['POST', 'DELETE'].includes(req.method)))) {
+        return send(403, { message: 'bn_plan_read_only' });
+      }
       // 허용 목록 밖 (RLS 제한 정책 bn_limited · bn_sync_allowed 와 같음)
       if (user && deny.has(user) && (p.startsWith('/rest/v1/rpc/') || p.startsWith('/storage/'))) return send(403, { message: 'new row violates row-level security policy', statusCode: '403' });
       // ── Storage (비공개 버킷 bn-images) ──
