@@ -471,4 +471,10 @@ button { font: inherit; color: inherit; }
 .sync-conf ul { margin: 6px 0 0; padding-left: 18px; }
 .sync-more { margin-top: 14px; font-size: 13px; }
 .sync-more summary { cursor: pointer; color: var(--ink-2); }
+.sync-img { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--rule, rgba(70, 52, 30, 0.12)); }
+.sync-img .check { margin-top: 0; }
+.sync-progress { display: block; width: 100%; max-width: 280px; height: 6px; margin: 4px 0 2px; }
+.sync-usage.u-notice { color: #8a6a1e; }
+.sync-usage.u-warn { color: #a85a24; }
+.sync-usage.u-stop { color: #a33d32; font-weight: 600; }
 .btn.danger { color: #a33d32; border-color: rgba(163, 61, 50, 0.5); }

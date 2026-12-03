@@ -91,23 +91,105 @@ export async function logout() {
 }
 
 export class AuthExpired extends Error {}
-/** 로그인한 사용자 권한으로 RPC 호출 (만료 1분 전이면 먼저 갱신, 401 이면 한 번 갱신 후 다시) */
-export async function rpc<T>(fn: 'bn_pull' | 'bn_push' | 'bn_wipe', body: unknown): Promise<T> {
+/** 로그인은 됐지만 서버가 막음 — 초기 시험 운영의 허용 목록 밖이거나 익명 로그인 계정 */
+export class NotAllowed extends Error {
+  constructor() {
+    super('이 계정은 아직 클라우드 동기화가 허용되지 않았습니다 (초기 시험 운영)');
+  }
+}
+/** 로그인한 사용자 권한으로 요청 (만료 1분 전이면 먼저 갱신, 401 이면 한 번 갱신 후 다시) */
+async function authed(call: (tok: string) => Promise<Response>): Promise<Response> {
   let s = await loadSession();
   if (!s) throw new AuthExpired('로그인이 필요합니다');
   if (s.expires_at - Date.now() < 60000) {
     s = await refresh(s);
     if (!s) throw new AuthExpired('로그인이 만료되었습니다');
   }
-  const call = (tok: string) => fetch(`${SYNC_URL}/rest/v1/rpc/${fn}`, { method: 'POST', headers: { apikey: ANON, Authorization: `Bearer ${tok}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   let r = await call(s.access_token);
   if (r.status === 401) {
     const n = await refresh(s);
     if (!n) throw new AuthExpired('로그인이 만료되었습니다');
     r = await call(n.access_token);
   }
-  // 403: 로그인은 됐지만 서버가 막음 — 초기 시험 운영의 허용 목록 밖이거나 익명 로그인 계정
-  if (r.status === 403) throw new Error('이 계정은 아직 클라우드 동기화가 허용되지 않았습니다 (초기 시험 운영)');
+  return r;
+}
+export type RpcName = 'bn_pull' | 'bn_push' | 'bn_wipe' | 'bn_image_usage';
+/** 로그인한 사용자 권한으로 RPC 호출 */
+export async function rpc<T>(fn: RpcName, body: unknown): Promise<T> {
+  const r = await authed((tok) => fetch(`${SYNC_URL}/rest/v1/rpc/${fn}`, { method: 'POST', headers: { apikey: ANON, Authorization: `Bearer ${tok}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body) }));
+  if (r.status === 403) throw new NotAllowed();
   if (!r.ok) throw new Error(`동기화 서버 오류 (${r.status})`);
   return (await r.json()) as T;
 }
+
+/**
+ * 그림 파일 — Supabase Storage 비공개 버킷 (공개 주소 없음 · 로그인한 본인 폴더 `<사용자 id>/` 만 · supabase/migrations/0005_bn_images.sql).
+ * 받기는 인증 요청으로만 하고, 브라우저 · 서비스 워커 캐시에 남기지 않는다 (cache: 'no-store' · 서비스 워커는 다른 주소 요청을 저장하지 않음).
+ */
+export const IMAGE_BUCKET = 'bn-images';
+export class StorageFail extends Error {
+  constructor(
+    public reason: 'too-big' | 'type' | 'denied' | 'server',
+    message: string,
+  ) {
+    super(message);
+  }
+}
+const sx = (tok: string, extra: Record<string, string> = {}) => ({ apikey: ANON, Authorization: `Bearer ${tok}`, ...extra });
+export interface StoredObject {
+  id: string;
+  size: number;
+  createdAt: string;
+}
+export function imageStorage(uid: string) {
+  const base = `${SYNC_URL}/storage/v1/object`;
+  const path = (id: string) => `${encodeURIComponent(uid)}/${id}`;
+  const fail = async (r: Response, what: string): Promise<never> => {
+    const t = await r.text().catch(() => '');
+    if (r.status === 413 || /EntityTooLarge|too large|exceeded the maximum/i.test(t)) throw new StorageFail('too-big', `${what}: 파일이 너무 큽니다`);
+    if (/InvalidMimeType|mime type/i.test(t)) throw new StorageFail('type', `${what}: 허용되지 않는 파일 형식`);
+    if (r.status === 403 || /row-level security|Unauthorized|AccessDenied/i.test(t)) throw new StorageFail('denied', `${what}: 서버가 받지 않았습니다`);
+    throw new StorageFail('server', `${what}: 서버 오류 (${r.status})`);
+  };
+  return {
+    /** 올리기 — 이미 있으면(같은 내용 = 같은 id) 'exists'. 덮어쓰지 않는다 (x-upsert: false) */
+    async put(id: string, blob: Blob, type: string): Promise<'ok' | 'exists'> {
+      const r = await authed((tok) => fetch(`${base}/${IMAGE_BUCKET}/${path(id)}`, { method: 'POST', headers: sx(tok, { 'Content-Type': type, 'x-upsert': 'false', 'cache-control': 'max-age=0' }), body: blob, cache: 'no-store' }));
+      if (r.ok) return 'ok';
+      const t = await r.clone().text().catch(() => '');
+      if (r.status === 409 || /Duplicate|already exists|KeyAlreadyExists|ResourceAlreadyExists/i.test(t)) return 'exists';
+      return fail(r, '그림 올리기');
+    },
+    /** 받기 (인증 필요) — 없으면 null */
+    async get(id: string): Promise<Blob | null> {
+      const r = await authed((tok) => fetch(`${base}/authenticated/${IMAGE_BUCKET}/${path(id)}`, { headers: sx(tok), cache: 'no-store' }));
+      if (r.ok) return r.blob();
+      const t = await r.clone().text().catch(() => '');
+      if (r.status === 404 || /not.?found|NoSuchKey/i.test(t)) return null;
+      return fail(r, '그림 받기');
+    },
+    /** 이 계정 폴더의 파일 목록 (정리 · 삭제용) */
+    async list(): Promise<StoredObject[]> {
+      const out: StoredObject[] = [];
+      for (let offset = 0; ; offset += 1000) {
+        const r = await authed((tok) => fetch(`${base}/list/${IMAGE_BUCKET}`, { method: 'POST', headers: sx(tok, { 'Content-Type': 'application/json' }), body: JSON.stringify({ prefix: `${uid}/`, limit: 1000, offset, sortBy: { column: 'name', order: 'asc' } }), cache: 'no-store' }));
+        if (!r.ok) await fail(r, '그림 목록');
+        const rows = (await r.json()) as { name: string; created_at?: string; metadata?: { size?: number } | null }[];
+        for (const x of rows) if (/^[a-f0-9]{32}$/.test(x.name)) out.push({ id: x.name, size: x.metadata?.size ?? 0, createdAt: x.created_at ?? '' });
+        if (rows.length < 1000) return out;
+      }
+    },
+    /** 지우기 (사용자가 확인한 클라우드 자료 삭제 · 정리에서만) */
+    async remove(ids: string[]): Promise<number> {
+      let n = 0;
+      for (let i = 0; i < ids.length; i += 100) {
+        const chunk = ids.slice(i, i + 100);
+        const r = await authed((tok) => fetch(`${base}/${IMAGE_BUCKET}`, { method: 'DELETE', headers: sx(tok, { 'Content-Type': 'application/json' }), body: JSON.stringify({ prefixes: chunk.map((id) => `${uid}/${id}`) }), cache: 'no-store' }));
+        if (!r.ok) await fail(r, '그림 지우기');
+        n += ((await r.json().catch(() => [])) as unknown[]).length;
+      }
+      return n;
+    },
+  };
+}
+export type ImageStorage = ReturnType<typeof imageStorage>;

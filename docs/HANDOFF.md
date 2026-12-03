@@ -142,6 +142,14 @@ main(동기화 #16 · #18) 병합 · 도구 모음 사진 아이콘 추가 뒤 �
 
 미검증: ChatGPT 화면의 실제 클립보드(이 환경에서 접속 불가 — 실제 Mermaid SVG + 모의 글자로 검증), 실기기 Safari HEIC.
 
+## 6-2. 그림(이미지) 클라우드 동기화 (PR #21 · 2026-12-03 실제 프로젝트에 0005 적용)
+
+설계 · 용량 · 보안: [docs/SYNC.md 9절](SYNC.md). 새 시스템 없이 기존 동기화(기록 · 판 번호 · 삭제 표시 · 허용 목록)와 기존 그림 저장소(`img:`)를 이어 붙임.
+
+- 새 파일: `supabase/migrations/0005_bn_images.sql`(실제 프로젝트에 `bn_images` 로 적용), `supabase/migrations/0004_bn_block_new_signups.sql`(이미 적용된 새 계정 막기 기록 — PR #19 와 같은 내용), `src/sync/imageSync.ts`, `src/sync/imageIndex.ts`, `tests/image-sync.cjs`, `tests/sql/storage-rls-check.sql`
+- 고친 파일: `src/sync/engine.ts`(그림 정보 받기 · `seen` · 동기화 중 바뀐 설정을 덮어쓰지 않음), `src/sync/client.ts`(인증 Storage 요청), `src/sync/useSync.ts`, `src/components/SyncSection.tsx`, `src/editor/images.ts`(없는 그림 이유), `src/editor/image-node.ts`, `src/editor/RichEditor.tsx`(열려 있는 연구 노트가 동기화로 바뀌면 — 쓰는 중이 아닐 때 — 새 내용으로), `tests/sync-fake-server.cjs`(Storage 흉내)
+- 함께 고친 기존 문제 두 가지: (1) 동기화가 끝날 때 그사이 사용자가 바꾼 설정(자동 · 설교 범위)을 옛 값으로 덮어쓸 수 있던 것 (2) 연구 노트 창이 열린 채로 다른 기기 수정이 들어오면 창을 다시 열 때까지 옛 내용이 보이던 것.
+
 ## 7. 다음 할 일
 
 정상 운영 단계. 새 작업은 최신 main 에서 새 브랜치로 시작하고, 운영 배포 전 이 문서 4절의 시험을 같은 빌드에서 돌린다.

@@ -15,6 +15,7 @@ import { getDB } from '../data/db';
 import { sanitizeRich } from '../editor/format';
 import { normalizeSermon, type Sermon } from '../sermon/model';
 import type { StudyNote } from '../types';
+import { clearImageMarks, takeImageRow } from './imageIndex';
 
 export type Kind = 'study' | 'note' | 'underline' | 'sermon';
 export const KINDS: Kind[] = ['study', 'note', 'underline', 'sermon'];
@@ -40,6 +41,8 @@ export interface SyncState {
   wipedAt?: string;
   /** 이 기기에서 처음 동기화를 시작해도 된다고 사용자가 직접 고른 계정 (그 전에는 아무것도 보내거나 받지 않음) */
   consent?: string;
+  /** 그림(이미지) 동기화 — 사용자가 내용(그림 수 · 용량)을 보고 직접 켠 경우만 (기본 꺼짐) */
+  images?: { on: boolean; consentAt: string; lastSync?: string; lastError?: string };
 }
 interface Base {
   rev: number;
@@ -48,22 +51,24 @@ interface Base {
 }
 type Rec = Record<string, unknown>;
 interface Row {
-  kind: Kind | 'meta';
+  kind: Kind | 'meta' | 'image';
   id: string;
   rev: number;
   deleted: boolean;
   data: Rec | null;
 }
 export interface PushItem {
-  kind: Kind;
+  kind: Kind | 'image';
   id: string;
   base_rev: number;
   deleted: boolean;
   data: Rec | null;
   device: string;
+  /** 이 기기가 받아 본 마지막 판 — 그 뒤에 클라우드 자료가 삭제됐으면 서버가 'gone' 으로 거절 (삭제와 겹친 업로드가 되살아나지 않게) */
+  seen?: number;
 }
 export interface PushResult {
-  kind: Kind;
+  kind: Kind | 'image';
   id: string;
   /** gone: 기준판을 아는 기록이 서버에서 사라짐 = 클라우드 자료 삭제 → 다시 올리지 않음 */
   status: 'ok' | 'conflict' | 'gone';
@@ -92,8 +97,10 @@ export async function saveState(s: SyncState) {
 export async function resetSyncMarks() {
   const db = await getDB();
   await db.delete('meta', IDBKeyRange.bound(BASE, `${BASE}￿`));
+  // 그림: 클라우드 목록 · 실패 표시만 지운다 (이 기기의 그림 파일은 그대로) · 다른 계정에서는 그림 동기화를 다시 확인받는다
+  await clearImageMarks();
   const s = await loadState();
-  await saveState({ ...s, userId: null, email: undefined, lastRev: 0, lastSync: undefined, lastError: undefined, conflicts: [], consent: undefined });
+  await saveState({ ...s, userId: null, email: undefined, lastRev: 0, lastSync: undefined, lastError: undefined, conflicts: [], consent: undefined, images: undefined });
 }
 
 // ── 기록 모으기 · 정규화 ──
@@ -167,6 +174,8 @@ function merge3(base: Rec | null, mine: Rec, theirs: Rec): Rec | null {
 export interface SyncReport {
   pulled: number;
   pushed: number;
+  /** 받은 그림 정보 기록 수 (그림 파일은 따로 — imageSync) */
+  images: number;
   merged: number;
   conflicts: number;
   restoredEdits: number;
@@ -196,7 +205,7 @@ export async function syncOnce(api: Api, userId: string, email?: string): Promis
   st.userId = userId;
   st.email = email;
   const db = await getDB();
-  const report: SyncReport = { pulled: 0, pushed: 0, merged: 0, conflicts: 0, restoredEdits: 0, changedLocal: false };
+  const report: SyncReport = { pulled: 0, pushed: 0, images: 0, merged: 0, conflicts: 0, restoredEdits: 0, changedLocal: false };
   const now = new Date().toISOString();
 
   /** 로컬 쓰기 · 기준판 쓰기 */
@@ -244,6 +253,12 @@ export async function syncOnce(api: Api, userId: string, email?: string): Promis
   const takeRow = async (r: Row) => {
     if (r.kind === 'meta') {
       if (r.id === 'wiped' && synced) throw new CloudWiped();
+      return;
+    }
+    if (r.kind === 'image') {
+      // 그림 정보(형식 · 크기)만 — 그림 파일 주고받기는 imageSync 가 따로 (그림 동기화를 켠 경우만)
+      report.images++;
+      await takeImageRow(r);
       return;
     }
     if (!KINDS.includes(r.kind) || !inScope(r.kind)) return;
@@ -309,11 +324,11 @@ export async function syncOnce(api: Api, userId: string, email?: string): Promis
     const items: PushItem[] = [];
     for (const [key, l] of fresh) {
       const b = bases.get(key);
-      if (!b || b.hash !== (await hash(l.data))) items.push({ kind: l.kind, id: l.id, base_rev: b?.rev ?? 0, deleted: false, data: l.data, device: st.deviceId });
+      if (!b || b.hash !== (await hash(l.data))) items.push({ kind: l.kind, id: l.id, base_rev: b?.rev ?? 0, deleted: false, data: l.data, device: st.deviceId, seen: st.lastRev });
     }
     for (const [key, b] of bases) {
       const [kind, ...rest] = key.split(':');
-      if (!fresh.has(key) && b.hash !== DELETED && inScope(kind as Kind)) items.push({ kind: kind as Kind, id: rest.join(':'), base_rev: b.rev, deleted: true, data: null, device: st.deviceId });
+      if (!fresh.has(key) && b.hash !== DELETED && inScope(kind as Kind)) items.push({ kind: kind as Kind, id: rest.join(':'), base_rev: b.rev, deleted: true, data: null, device: st.deviceId, seen: st.lastRev });
     }
     if (!items.length) break;
     let again = false;
@@ -325,21 +340,20 @@ export async function syncOnce(api: Api, userId: string, email?: string): Promis
         if (r.status === 'gone') throw new CloudWiped();
         if (r.status === 'ok') {
           report.pushed++;
-          await setBase(it.kind, it.id, r.rev, it.deleted ? null : it.data);
+          await setBase(it.kind as Kind, it.id, r.rev, it.deleted ? null : it.data);
         } else {
           again = true;
           local.clear();
           for (const [kk, v] of await collect(st.scopes)) local.set(kk, v);
-          await takeRow({ kind: r.kind as Kind, id: r.id, rev: r.rev, deleted: !!r.deleted, data: (r.data as Rec) ?? null });
+          await takeRow({ kind: r.kind, id: r.id, rev: r.rev, deleted: !!r.deleted, data: (r.data as Rec) ?? null });
         }
       }
     }
     if (!again) break;
   }
-  st.lastSync = now;
-  st.lastError = undefined;
-  st.wipedAt = undefined;
-  await saveState(st);
+  // 동기화하는 동안 사용자가 바꾼 설정(자동 · 설교 범위 · 그림 동기화)을 덮어쓰지 않게, 동기화가 맡은 칸만 지금 상태 위에 쓴다
+  const cur = await loadState();
+  await saveState({ ...cur, userId: st.userId, email: st.email, lastRev: st.lastRev, conflicts: st.conflicts, lastSync: now, lastError: undefined, wipedAt: undefined, consent: cur.consent ?? st.consent });
   return report;
 }
 

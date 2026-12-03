@@ -127,16 +127,39 @@ export function imageUrl(id: string): Promise<string | null> {
  * 문서 안의 `img[data-img]` 에 실제 이미지를 채운다 (편집기 · 주석 모드 · 설교 자료함 · 강단 보기 · 인쇄 공통).
  * 저장된 HTML 에는 src 가 없다 → 외부 주소를 불러올 길이 없다. 이 기기에 파일이 없으면 figure 에 ‘없음’ 표시.
  */
+/**
+ * 이 기기에 없는 그림의 이유 (클라우드 그림 동기화가 알려 줌 — 받는 중 · 꺼짐 · 실패 이유). 없으면 기본 ‘이 기기에 없음’ 안내.
+ * 표시 문구만 figure 의 data-why 로 (그림 내용 · 외부 주소는 없음).
+ */
+let missingWhy: ((id: string) => Promise<string | null>) | null = null;
+export function setMissingReason(fn: typeof missingWhy) {
+  missingWhy = fn;
+}
 function hydrate(img: HTMLImageElement) {
   const id = img.getAttribute('data-img') ?? '';
   if (img.dataset.bnState === id) return;
   img.dataset.bnState = id;
   const fig = img.closest('figure');
   fig?.classList.remove('bn-missing');
-  void imageUrl(id).then((u) => {
+  void imageUrl(id).then(async (u) => {
     if (img.getAttribute('data-img') !== id) return;
-    if (u) img.src = u;
-    else fig?.classList.add('bn-missing');
+    if (u) {
+      img.src = u;
+      fig?.removeAttribute('data-why');
+      return;
+    }
+    fig?.classList.add('bn-missing');
+    const why = missingWhy ? await missingWhy(id).catch(() => null) : null;
+    if (img.getAttribute('data-img') !== id || !fig) return;
+    if (why) fig.setAttribute('data-why', why);
+    else fig.removeAttribute('data-why');
+  });
+}
+/** 그림 동기화가 그림을 받았거나 상태가 바뀜 → 없음 표시인 그림만 다시 확인 */
+function recheckMissing() {
+  document.querySelectorAll<HTMLImageElement>('figure.bn-missing img[data-img], img[data-img]:not([src])').forEach((img) => {
+    delete img.dataset.bnState;
+    hydrate(img);
   });
 }
 function hydrateIn(root: ParentNode) {
@@ -147,6 +170,7 @@ export function installImageHydrator() {
   if (installed || typeof MutationObserver === 'undefined') return;
   installed = true;
   hydrateIn(document);
+  addEventListener('bn-images-changed', recheckMissing);
   new MutationObserver((list) => {
     for (const m of list) {
       if (m.type === 'attributes') {
