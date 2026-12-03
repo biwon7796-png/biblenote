@@ -277,6 +277,9 @@
 }
 .rt figure.bn-missing::before { content: '이 기기에 이미지 파일이 없습니다\A다른 기기에서 넣었거나 이미지 없이 복원한 그림입니다 — 대체 텍스트: ' attr(data-alt); }
 .rt figure.bn-missing:not([data-alt])::before { content: '이 기기에 이미지 파일이 없습니다\A다른 기기에서 넣었거나 이미지 없이 복원한 그림입니다'; }
+/* 클라우드 그림 동기화가 알려 준 이유 (받는 중 · 동기화 꺼짐 · 실패 이유) */
+.rt figure.bn-missing[data-why]::before { content: attr(data-why) '\A대체 텍스트: ' attr(data-alt); }
+.rt figure.bn-missing[data-why]:not([data-alt])::before { content: attr(data-why); }
 .rt figure[data-ext]:not([data-img])::before { content: '외부 이미지 — 자동으로 불러오지 않음\A' attr(data-ext); }
 .rt figure[data-ext]:not([data-img]) { width: auto !important; }
 .rt:not(.ProseMirror) figure[data-bn-image] img[src] { cursor: zoom-in; }

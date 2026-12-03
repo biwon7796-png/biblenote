@@ -49,7 +49,11 @@ export const BnImage = Node.create({
           for (const a of [...newImg.attributes]) oldImg.setAttribute(a.name, a.value);
           newImg.replaceWith(oldImg);
         }
-        if (fig.classList.contains('bn-missing') && oldImg?.getAttribute('data-img') === newImg?.getAttribute('data-img')) next.classList.add('bn-missing');
+        if (fig.classList.contains('bn-missing') && oldImg?.getAttribute('data-img') === newImg?.getAttribute('data-img')) {
+          next.classList.add('bn-missing');
+          const why = fig.getAttribute('data-why');
+          if (why) next.setAttribute('data-why', why);
+        }
         next.appendChild(handle);
         fig.replaceWith(next);
         fig = next;

@@ -179,6 +179,13 @@ export const RichEditor = forwardRef<RichEditorHandle, EditorProps>(function Ric
     },
   });
   useEffect(() => () => editor && cb.current.onRelease(editor), [editor]);
+  // 다른 기기에서 고친 내용이 동기화로 들어옴 (열려 있는 노트) — 이 편집기에서 쓰는 중이 아닐 때만 새 내용으로 (되돌리기 기록에 넣지 않음)
+  useEffect(() => {
+    if (!editor || editor.isDestroyed || editor.isFocused || p.rich == null) return;
+    const next = sanitizeRich(p.rich);
+    if (next === sanitizeRich(editor.getHTML())) return;
+    editor.chain().setMeta('addToHistory', false).setContent(next, { emitUpdate: false, parseOptions: { preserveWhitespace: 'full' } }).run();
+  }, [editor, p.rich]);
   // 그림 도구 · 도구 모음이 보내는 알림과 Mermaid 창 열기
   useEffect(() => {
     const el = wrapRef.current;

@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { getDB } from '../data/db';
 import { createBackup } from '../data/backup';
-import { AuthExpired, completeLogin, loadSession, logout as signOut, rpc, startLogin, syncConfigured, type Session } from './client';
+import { setMissingReason } from '../editor/images';
+import { AuthExpired, completeLogin, imageStorage, loadSession, logout as signOut, rpc, startLogin, syncConfigured, type Session } from './client';
 import { AccountMismatch, CloudWiped, loadState, pendingCount, resetSyncMarks, saveState, syncOnce, type Api, type PushItem, type PushResult, type SyncReport, type SyncState } from './engine';
+import { cloudEntry, FAIL_TEXT, loadFails } from './imageIndex';
+import { cleanupCandidates, imageInfo, imagesChanged, imageWork, runCleanup, syncImages, type Cleanup, type ImageInfo } from './imageSync';
 
 export type SyncStatus = 'off' | 'consent' | 'syncing' | 'synced' | 'pending' | 'offline' | 'conflict' | 'error' | 'account' | 'expired';
 export const STATUS_LABEL: Record<SyncStatus, string> = {
@@ -24,6 +27,20 @@ const api: Api = {
 };
 const PREBACKUP = 'sync:prebackup';
 
+/** 이 기기에 없는 그림이 왜 없는지 (편집기 · 보기 화면의 ‘없음’ 자리 안내) — 동기화 설정이 있는 경우만 */
+if (syncConfigured())
+  setMissingReason(async (id) => {
+    if (!(await loadSession())) return null;
+    const st = await loadState();
+    const c = await cloudEntry(id);
+    const inCloud = !!c && !c.deleted && !c.missing;
+    if (!st.images?.on) return inCloud ? '다른 기기에서 넣은 그림입니다\n설정 → 개인 클라우드 동기화에서 ‘그림도 동기화’ 를 켜면 이 기기로 받습니다' : null;
+    const f = (await loadFails())[id];
+    if (f && f.dir === 'down') return `그림을 받지 못했습니다 — ${FAIL_TEXT[f.reason]}\n설정 → 개인 클라우드 동기화에서 다시 시도할 수 있습니다`;
+    if (inCloud) return navigator.onLine ? '클라우드에서 그림을 받는 중입니다…' : '오프라인 — 다시 연결되면 클라우드에서 그림을 받습니다';
+    return '다른 기기에서 아직 올리지 않은 그림입니다\n그 기기에서 그림 동기화가 끝나면 받습니다';
+  });
+
 /**
  * 앱 전역 동기화 상태. 로그인하지 않았거나 서버 설정이 없으면 아무것도 하지 않는다(기존 사용 그대로).
  * 자동: 앱을 열 때 · 앱으로 돌아올 때 · 다시 연결될 때 · 보낼 변경이 있으면 잠시 뒤 · 그 밖에 몇 분마다.
@@ -36,7 +53,11 @@ export function useSync(p: { flush: () => void; onApplied: () => void; toast: (m
   const [status, setStatus] = useState<SyncStatus>('off');
   const [online, setOnline] = useState(() => navigator.onLine);
   const [mismatch, setMismatch] = useState<string | null>(null);
+  const [images, setImages] = useState<ImageInfo | null>(null);
+  const [progress, setProgress] = useState<{ dir: 'up' | 'down'; done: number; total: number } | null>(null);
   const busy = useRef(false);
+  const retryNext = useRef(false);
+  const again = useRef<boolean | 'auto'>(false);
   const cb = useRef(p);
   cb.current = p;
 
@@ -45,7 +66,11 @@ export function useSync(p: { flush: () => void; onApplied: () => void; toast: (m
     setState(st);
     const n = await pendingCount();
     setPending(n);
-    return { st, n };
+    const info = await imageInfo(st.scopes).catch(() => null);
+    setImages(info);
+    // 그림: 켜 둔 경우만, 할 수 있는 일(용량 · 실패로 멈춘 것 제외)만 센다
+    const ni = st.images?.on && st.userId ? await imageWork(st.scopes).catch(() => 0) : 0;
+    return { st, n, ni };
   }, []);
 
   /** 클라우드 자료 삭제 뒤: 로그아웃 + 동기화 기록만 지움 (다시 올리려면 사용자가 다시 로그인) */
@@ -63,7 +88,12 @@ export function useSync(p: { flush: () => void; onApplied: () => void; toast: (m
   const run = useCallback(
     async (manual = false): Promise<SyncReport | null> => {
       const s = await loadSession();
-      if (!configured || !s || busy.current) return null;
+      if (!configured || !s) return null;
+      if (busy.current) {
+        // 이미 동기화 중 (자동) → 끝난 뒤 한 번 더 (사용자가 방금 켠 그림 동기화 · 지금 동기화가 묻히지 않게)
+        again.current = again.current || manual || 'auto';
+        return null;
+      }
       // 이 기기에서 아직 동기화한 적이 없으면, 사용자가 ‘동기화 시작’ 을 직접 누르기 전에는 아무것도 보내거나 받지 않는다
       // (전에 다른 계정과 동기화한 기기는 계정 확인 단계가 먼저 — syncOnce 의 AccountMismatch)
       const pre = await loadState();
@@ -90,10 +120,28 @@ export function useSync(p: { flush: () => void; onApplied: () => void; toast: (m
         }
         const r = await syncOnce(api, s.user.id, s.user.email);
         if (r.changedLocal) cb.current.onApplied();
-        const { st, n } = await refreshInfo();
-        setStatus(st.conflicts.length ? 'conflict' : n ? 'pending' : 'synced');
+        // 그림 파일 (사용자가 켠 경우만) — 노트 동기화가 끝난 다음 (같은 계정 · 클라우드 삭제 확인 뒤)
+        let ir: Awaited<ReturnType<typeof syncImages>> | null = null;
+        const s1 = await loadState();
+        if (s1.images?.on) {
+          try {
+            ir = await syncImages(api, imageStorage(s.user.id), { scopes: s1.scopes, device: s1.deviceId, seen: s1.lastRev, retry: retryNext.current, onProgress: setProgress });
+            retryNext.current = false;
+            const s2 = await loadState();
+            await saveState({ ...s2, images: { ...s2.images!, lastSync: new Date().toISOString(), lastError: ir.paused ? '클라우드 무료 용량이 거의 차 새 그림 올리기를 멈췄습니다' : undefined } });
+          } catch (e) {
+            if (e instanceof CloudWiped || e instanceof AuthExpired) throw e;
+            const s2 = await loadState();
+            await saveState({ ...s2, images: { ...s2.images!, lastError: (e as Error).message } });
+            if (manual) cb.current.toast(`그림을 동기화하지 못했습니다 — ${(e as Error).message}. 그림은 이 기기에 그대로 있습니다`);
+          } finally {
+            setProgress(null);
+          }
+        }
+        const { st, n, ni } = await refreshInfo();
+        setStatus(st.conflicts.length ? 'conflict' : n || ni ? 'pending' : 'synced');
         if (manual || r.conflicts || r.restoredEdits) {
-          const bits = [r.pulled && `받음 ${r.pulled}`, r.pushed && `보냄 ${r.pushed}`, r.merged && `자동 병합 ${r.merged}`, r.conflicts && `충돌 ${r.conflicts} (양쪽 보존)`, r.restoredEdits && `삭제·수정 엇갈림 ${r.restoredEdits} (수정본 살림)`].filter(Boolean);
+          const bits = [r.pulled && `받음 ${r.pulled}`, r.pushed && `보냄 ${r.pushed}`, ir?.up && `그림 올림 ${ir.up}`, ir?.down && `그림 받음 ${ir.down}`, ir?.failed && `그림 실패 ${ir.failed}`, r.merged && `자동 병합 ${r.merged}`, r.conflicts && `충돌 ${r.conflicts} (양쪽 보존)`, r.restoredEdits && `삭제·수정 엇갈림 ${r.restoredEdits} (수정본 살림)`].filter(Boolean);
           cb.current.toast(`동기화 완료${bits.length ? ' — ' + bits.join(' · ') : ' — 바뀐 것 없음'}`);
         }
         return r;
@@ -116,10 +164,18 @@ export function useSync(p: { flush: () => void; onApplied: () => void; toast: (m
         return null;
       } finally {
         busy.current = false;
+        if (again.current) {
+          const m = again.current === true;
+          again.current = false;
+          setTimeout(() => void runRef.current?.(m), 0);
+        }
       }
     },
     [configured, refreshInfo, stopAfterWipe],
   );
+
+  const runRef = useRef(run);
+  runRef.current = run;
 
   // 시작: 로그인에서 돌아왔는지 확인 → 세션 · 상태 → 자동 동기화
   useEffect(() => {
@@ -151,10 +207,10 @@ export function useSync(p: { flush: () => void; onApplied: () => void; toast: (m
     addEventListener('offline', off);
     const t = window.setInterval(async () => {
       if (document.visibilityState !== 'visible' || busy.current) return;
-      const { n } = await refreshInfo();
+      const { n, ni } = await refreshInfo();
       if (!navigator.onLine) return setStatus('offline');
-      if (auto() && n > 0) void run();
-      else if (n > 0) setStatus('pending');
+      if (auto() && n + ni > 0) void run();
+      else if (n + ni > 0) setStatus('pending');
     }, 15000);
     const slow = window.setInterval(() => document.visibilityState === 'visible' && auto() && void run(), 5 * 60000);
     return () => {
@@ -227,10 +283,52 @@ export function useSync(p: { flush: () => void; onApplied: () => void; toast: (m
       await refreshInfo();
       setStatus('off');
     },
-    /** 클라우드에 있는 이 계정의 동기화 자료 삭제 (기기 안 자료는 그대로) */
+    /**
+     * 클라우드에 있는 이 계정의 동기화 자료 삭제 — 노트 기록과 그림 파일 모두 (이 기기 · 다른 기기 안 자료와 그림 원본은 그대로).
+     * 순서: 삭제 표시(bn_wipe) 먼저 → 그 뒤에는 다른 기기의 올리기가 서버에서 거절됨 → 그림 파일 지우기 → 한 번 더 확인해 그사이 들어온 파일도 지움
+     */
     wipeCloud: async () => {
+      const s = await loadSession();
       const n = await rpc<number>('bn_wipe', {});
+      let files = 0;
+      if (s) {
+        const store = imageStorage(s.user.id);
+        for (let pass = 0; pass < 2; pass++) {
+          const ids = (await store.list().catch(() => [])).map((o) => o.id);
+          if (ids.length) files += await store.remove(ids).catch(() => 0);
+          if (!pass) await new Promise((r) => setTimeout(r, 1500));
+        }
+      }
       await stopAfterWipe();
+      return { records: n, files };
+    },
+    /** 그림 동기화 켜기 — 사용자가 그림 수 · 용량을 보고 직접 고른 경우만 */
+    setImages: async (on: boolean) => {
+      const st = await loadState();
+      await saveState({ ...st, images: on ? { on: true, consentAt: st.images?.consentAt ?? new Date().toISOString(), lastSync: st.images?.lastSync } : st.images ? { ...st.images, on: false } : undefined });
+      await refreshInfo();
+      imagesChanged();
+      if (on) void run(true);
+    },
+    /** 실패한 그림 다시 시도 (자동으로 다시 하지 않는 실패도 포함) */
+    retryImages: () => {
+      retryNext.current = true;
+      void run(true);
+    },
+    /** 정리 후보 계산 (지우지 않음) */
+    findCleanup: async (): Promise<Cleanup | null> => {
+      const s = await loadSession();
+      if (!s) return null;
+      const st = await loadState();
+      return cleanupCandidates(imageStorage(s.user.id), st.scopes, await pendingCount());
+    },
+    /** 사용자가 확인한 정리만 실행 — 클라우드 사본만 지움 (이 기기 그림은 그대로) */
+    cleanup: async (c: Cleanup) => {
+      const s = await loadSession();
+      if (!s) return 0;
+      const st = await loadState();
+      const n = await runCleanup(api, imageStorage(s.user.id), c, { device: st.deviceId, seen: st.lastRev });
+      await refreshInfo();
       return n;
     },
     downloadPreBackup: async () => {
@@ -244,6 +342,6 @@ export function useSync(p: { flush: () => void; onApplied: () => void; toast: (m
       setTimeout(() => (a.remove(), URL.revokeObjectURL(a.href)), 1500);
     },
   };
-  return { configured, session, state, pending, status: configured && session ? (online ? status : 'offline') : 'off', mismatch, actions };
+  return { configured, session, state, pending, images, progress, status: configured && session ? (online ? status : 'offline') : 'off', mismatch, actions };
 }
 export type SyncApi = ReturnType<typeof useSync>;
