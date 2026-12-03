@@ -19,7 +19,7 @@ import { StorageFail, type ImageStorage } from './client';
 /** 무료 플랜 Storage 용량 (조직 전체) — https://supabase.com/docs/guides/platform/billing-on-supabase */
 export const CLOUD_BUDGET = 1024 ** 3;
 export const LEVELS = { notice: 0.7, warn: 0.85, stop: 0.9 } as const;
-/** 버킷 파일 하나 한도 (0004_bn_images.sql 과 같게) */
+/** 버킷 파일 하나 한도 (0005_bn_images.sql 과 같게) */
 export const CLOUD_FILE_MAX = 10 * 1024 * 1024;
 /** 어느 노트에도 쓰이지 않은 지 이만큼 지나야 정리 후보 (다른 기기의 오프라인 수정 · 충돌 사본을 기다림) */
 export const ORPHAN_DAYS = 14;

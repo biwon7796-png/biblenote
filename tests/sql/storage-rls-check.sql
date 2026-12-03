@@ -1,4 +1,4 @@
--- 그림 동기화 SQL(supabase/migrations/0004_bn_images.sql) 실제 PostgreSQL 검증 — 0001~0004 를 차례로 적용하고 정책을 실제로 시험한다.
+-- 그림 동기화 SQL(supabase/migrations/0005_bn_images.sql) 실제 PostgreSQL 검증 — 0001~0005 를 차례로 적용하고 정책을 실제로 시험한다.
 -- Supabase 가 주는 것만 흉내: auth.users · auth.uid() · auth.jwt() · 역할 anon / authenticated ·
 --   storage.buckets / storage.objects (열 이름 · RLS 켬 · anon/authenticated 에 표 권한 — Supabase 와 같은 방식) · storage.foldername().
 -- 하나라도 기대와 다르면 'FAIL:' 오류로 멈춘다 (ON_ERROR_STOP). 끝까지 가면 'ALL PASS'.
@@ -42,9 +42,9 @@ grant execute on function storage.foldername(text) to anon, authenticated;
 \i supabase/migrations/0001_bn_sync.sql
 \i supabase/migrations/0002_bn_wipe_marker.sql
 \i supabase/migrations/0003_bn_limited_access.sql
-\i supabase/migrations/0004_bn_images.sql
-\echo '== 0004 두 번 적용해도 그대로 (다시 실행 안전)'
-\i supabase/migrations/0004_bn_images.sql
+\i supabase/migrations/0005_bn_images.sql
+\echo '== 0005 두 번 적용해도 그대로 (다시 실행 안전)'
+\i supabase/migrations/0005_bn_images.sql
 insert into public.bn_allowed_users (user_id, note) values ('11111111-1111-1111-1111-111111111111', 'A'), ('22222222-2222-2222-2222-222222222222', 'B');
 -- 같은 프로젝트의 다른(공개) 버킷 — 그림 정책이 다른 버킷에 새지 않는지
 insert into storage.buckets (id, name, public) values ('other', 'other', true);
@@ -77,7 +77,7 @@ begin
 end $$;
 \echo '== 이미 공개로 바뀌어 있던 버킷도 다시 적용하면 비공개로'
 update storage.buckets set public = true where id = 'bn-images';
-\i supabase/migrations/0004_bn_images.sql
+\i supabase/migrations/0005_bn_images.sql
 do $$ begin if (select public from storage.buckets where id = 'bn-images') then raise exception 'FAIL: bucket stayed public'; end if; end $$;
 
 \echo '== A: 자기 폴더에 올리기 · 읽기 · 지우기 가능'

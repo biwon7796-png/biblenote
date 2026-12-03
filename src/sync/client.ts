@@ -123,7 +123,7 @@ export async function rpc<T>(fn: RpcName, body: unknown): Promise<T> {
 }
 
 /**
- * 그림 파일 — Supabase Storage 비공개 버킷 (공개 주소 없음 · 로그인한 본인 폴더 `<사용자 id>/` 만 · supabase/migrations/0004_bn_images.sql).
+ * 그림 파일 — Supabase Storage 비공개 버킷 (공개 주소 없음 · 로그인한 본인 폴더 `<사용자 id>/` 만 · supabase/migrations/0005_bn_images.sql).
  * 받기는 인증 요청으로만 하고, 브라우저 · 서비스 워커 캐시에 남기지 않는다 (cache: 'no-store' · 서비스 워커는 다른 주소 요청을 저장하지 않음).
  */
 export const IMAGE_BUCKET = 'bn-images';

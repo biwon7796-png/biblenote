@@ -1,7 +1,7 @@
 /* 시험용 가짜 Supabase (외부 서비스 대신 이 기기에서만) — 동기화 시험(tests/sync.cjs)이 쓴다.
  * supabase/migrations/0001_bn_sync.sql + 0002_bn_wipe_marker.sql 의 동작을 그대로 흉내: 사용자별 격리(RLS 와 같음) · 서버 판 번호 · 비교 후 교체 · 삭제 기록.
  * 로그인은 Supabase Auth 의 Google PKCE 흐름 모양만 (실제 Google 에 접속하지 않음).
- * 0004_bn_images.sql 의 그림 저장소도 흉내: 비공개 버킷 bn-images · `<사용자>/<그림 id>` 본인 폴더만 · 형식 4가지 · 파일 10MB · 사용자별 합계 한도 · 덮어쓰기 없음 ·
+ * 0005_bn_images.sql 의 그림 저장소도 흉내: 비공개 버킷 bn-images · `<사용자>/<그림 id>` 본인 폴더만 · 형식 4가지 · 파일 10MB · 사용자별 합계 한도 · 덮어쓰기 없음 ·
  *   공개 주소 없음 · 허용 목록 밖 계정 거절 · 보내는 항목의 seen 이 클라우드 삭제 표시보다 오래되면 'gone'.
  * 시험 조작: /__test/user?u=… (다음 로그인 사용자) · /__test/down?on=1 (서버 장애) · /__test/expire[?all=1] (접근 토큰 만료 · all 이면 갱신 토큰도) · /__test/dump · /__test/reset
  *   /__test/deny?u=…&on=1 (허용 목록에서 뺌) · /__test/cap?bytes=… (사용자별 그림 합계 한도) · /__test/cut?up=n&down=n (다음 n 번 전송을 중간에 끊음)
