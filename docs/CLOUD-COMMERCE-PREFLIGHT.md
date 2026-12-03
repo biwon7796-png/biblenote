@@ -36,6 +36,32 @@
 
 토스 검증 단계에서는 결제 승인·취소 직후 앱 DB 기록 실패, 웹훅 지연·중복·재전송, 주문과 PG의 상태 차이를 대조한다. 외부에서 부분 취소가 발생한 경우 현재 웹훅 처리기는 이를 반영하지 않으므로 PG 거래 기록을 확인할 담당자와 처리 기준을 정해야 한다. [토스 웹훅 이벤트](https://docs.tosspayments.com/reference/using-api/webhook-events)
 
+## 실제 Google OAuth 후속 검증
+
+- 기준 소스는 `b60e7c1`이다. 기존 무료 시험 프로젝트 `BibleNote-PR23-Preflight`(`fsqejppktravkgcqcdkx`)의 공개 키만 사용하여 이 PC의 `localhost`에 앱을 띄웠다. Chromium에서 원래 로그인 버튼이 해당 프로젝트의 승인 엔드포인트로 요청하며, `redirect_to`와 S256 PKCE를 정확히 구성하는 것을 확인했다. 실제 Supabase의 승인 엔드포인트는 Google 비활성으로 HTTP 400을 반환했다. Google 동의·콜백·앱 세션은 **HOLD**다.
+- 시작 시 Auth 사용자·세션·초대·관리자·연구 행·Storage 객체는 각각 0, 앱의 `signup_enabled`는 `false`였다. Supabase Auth 자체의 신규 가입 설정은 허용 상태였으며, BibleNote 가입은 DB의 초대 검사로 제어된다. 이번 설정 준비 동안 시험 계정이나 자료를 생성하지 않았다.
+
+### Captain 설정 화면
+
+| 화면 | 설정 |
+| --- | --- |
+| Google Auth Platform → Branding | 비운영 Google 프로젝트에서 시험 앱 이름과 사용자 지원 이메일, 개발자 연락처를 지정한다. |
+| Google Auth Platform → Audience | `External` 및 `Testing`을 선택하고, 실험에 사용할 Google 계정 A와 B를 모두 `Test users`에 등록한다. B는 첫 시도에서 BibleNote 앱 내부 초대만 받지 않은 상태여야 한다. |
+| Google Auth Platform → Data Access | `openid`, `https://www.googleapis.com/auth/userinfo.email`, `https://www.googleapis.com/auth/userinfo.profile`만 사용한다. |
+| Google Auth Platform → Clients → Create client | `Web application`. Authorized JavaScript origins는 `http://localhost:4173`. Authorized redirect URIs는 `https://fsqejppktravkgcqcdkx.supabase.co/auth/v1/callback`이다. |
+| 시험 Supabase → Authentication → Providers → Google | Google 제공자를 켜고 Client ID와 Client Secret을 콘솔 사이에서 직접 옮겨 저장한다. 비밀키는 시험 Supabase의 Google 설정에만 입력한다. |
+| 시험 Supabase → Authentication → URL Configuration | Site URL과 Redirect URLs에 `http://localhost:4173/biblenote/`를 설정한다. 로컬 앱은 `http://localhost:4173/biblenote/?sync=preview`에서 열고 **설정 → 개인 클라우드 동기화 → Google 로 로그인**을 사용한다. |
+
+[Google 동의 화면](https://developers.google.com/workspace/guides/configure-oauth-consent) · [Google 클라이언트 설정](https://developers.google.com/workspace/guides/create-credentials) · [Supabase Google 설정](https://supabase.com/docs/guides/auth/social-sign-in/auth-google) · [Supabase 앱 복귀 주소 설정](https://supabase.com/docs/guides/auth/redirect-urls)
+
+### 설정 완료 후 실행할 검증
+
+1. 시험 프로젝트에서만 초대 가능 시간을 열고 A만 초대한다. Google 동의 화면을 통과한 B의 첫 시도가 앱 초대에서 차단되는지 확인한다. Auth 계정·세션과 허용 목록이 추가되지 않았음을 확인한다. A는 초대를 한 번 사용해 가입하고 FREE 상태를 확인한다.
+2. A를 시험 ADMIN으로 지정하고 B를 초대한 뒤, B는 독립 브라우저 프로필에서 가입한다. B는 일반 멤버로 유지한다. 두 계정의 실제 OAuth 세션으로 관리자 화면·RPC 접근과 해당 계정의 이용 상태를 확인한다. 한 계정에서 FREE, TRIAL, 기간 만료, PREMIUM 갱신을 차례로 확인한다.
+3. 각 계정에 서로 다른 합성 노트와 합성 PNG 한 개씩을 만들고 동기화한다. 양쪽의 독립된 세션에서 상대 자료가 보이지 않는지 확인하고, 이미지 바이트와 연구 기록 소유자 집계를 대조한다.
+4. A의 로그아웃과 같은 계정 재로그인을 확인한다. A 자료가 남은 전용 시험 프로필에서 B로 로그인해 계정 변경 경고를 확인하고 **로그아웃 (아무것도 보내지 않음)**을 선택한다. B의 클라우드 자료·이미지가 이전과 같은지 확인한다.
+5. 신규 가입을 닫고 시험용 브라우저에서 로그아웃한다. 남은 합성 이미지는 Storage API를 통해 먼저 정리한다. 시험에 사용한 계정의 Auth·세션·권한·초대·합성 기록과 로컬 시험 프로필을 정리한 뒤 수량만 확인한다. Google의 비밀번호·비밀키·인증 코드·세션 토큰은 결과에 남기지 않는다.
+
 ## 운영 절차
 
 | 업무 | 절차 |
