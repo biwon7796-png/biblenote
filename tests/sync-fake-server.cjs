@@ -145,10 +145,11 @@ function start(port = 54321, plans = null) {
         if (req.method === 'POST' && !auth) {
           calls.uploads++;
           if (cut.up > 0) return cut.up--, req.socket.destroy();
-          if (owner !== user || !/^[0-9a-f]{32}$/.test(id) || usage(user) >= cap) return send(400, { statusCode: '403', error: 'Unauthorized', message: 'new row violates row-level security policy' });
+          if (owner !== user || !/^[0-9a-f]{32}$/.test(id)) return send(400, { statusCode: '403', error: 'Unauthorized', message: 'new row violates row-level security policy' });
           if (!MIME.includes(req.headers['content-type'])) return send(400, { statusCode: '415', error: 'invalid_mime_type', message: 'mime type not supported' });
           if (buf.length > 10485760) return send(413, { statusCode: '413', error: 'Payload too large', message: 'The object exceeded the maximum allowed size' });
           if (objects.has(key)) return send(409, { statusCode: '409', error: 'Duplicate', message: 'The resource already exists' });
+          if (usage(user) + buf.length > cap) return send(500, { statusCode: '500', error: 'DatabaseError', message: 'database error, code: 23514', code: 'DatabaseError' });
           objects.set(key, { buf, type: req.headers['content-type'], created: new Date().toISOString() });
           return send(200, { Key: `bn-images/${key}` });
         }

@@ -216,6 +216,10 @@ export function imageStorage(uid: string) {
       if (r.ok) return 'ok';
       const t = await r.clone().text().catch(() => '');
       if (r.status === 409 || /Duplicate|already exists|KeyAlreadyExists|ResourceAlreadyExists/i.test(t)) return 'exists';
+      // Hosted Storage masks quota trigger messages and returns only the check-violation SQLSTATE.
+      if (r.status === 500 && t.includes('DatabaseError') && /\b23514\b/.test(t)) {
+        throw new StorageFail('quota', '그림 크기 또는 클라우드 저장 한도를 확인해 주세요');
+      }
       return fail(r, '그림 올리기');
     },
     /** 받기 (인증 필요) — 없으면 null */

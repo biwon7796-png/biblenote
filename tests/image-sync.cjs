@@ -583,7 +583,7 @@ const waitFig = async (p, title, pred, what) =>
     await reopen(tab);
     await syncNow(tab);
     const f = await meta(tab, 'sync:ifail');
-    assert(f?.[X.id]?.reason === 'denied' && (await imgs(tab))[X.id], JSON.stringify(f));
+    assert(f?.[X.id]?.reason === 'quota' && (await imgs(tab))[X.id], JSON.stringify(f));
     await ctl('/__test/cap?bytes=943718400');
     await openSettings(tab);
     await tab.click('[data-testid="sync-images-retry"]');
