@@ -129,7 +129,8 @@ async function authed(call: (tok: string) => Promise<Response>, expectedUser?: s
   return r;
 }
 export type RpcName = 'bn_pull' | 'bn_push' | 'bn_wipe' | 'bn_image_usage'
-  | 'bn_cloud_status' | 'bn_cloud_admin_list' | 'bn_cloud_invite' | 'bn_cloud_set_plan';
+  | 'bn_cloud_status' | 'bn_cloud_admin_list' | 'bn_cloud_invite' | 'bn_cloud_set_plan'
+  | 'bn_plans' | 'bn_pay_create_order' | 'bn_pay_orders' | 'bn_pay_cancel_order' | 'bn_pay_admin_summary';
 /** 로그인한 사용자 권한으로 RPC 호출 */
 export async function rpc<T>(fn: RpcName, body: unknown, expectedUser?: string): Promise<T> {
   const r = await authed((tok) => fetch(`${SYNC_URL}/rest/v1/rpc/${fn}`, { method: 'POST', headers: { apikey: ANON, Authorization: `Bearer ${tok}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body), cache: 'no-store' }), expectedUser);
@@ -141,11 +142,40 @@ export async function rpc<T>(fn: RpcName, body: unknown, expectedUser?: string):
     if (error.message === 'bn_admin_required') throw new Error('관리자 권한이 필요합니다');
     if (error.message === 'bn_invite_invalid') throw new Error('초대 주소나 기한을 확인해 주세요. 이미 가입한 계정은 목록에서 관리합니다');
     if (error.message === 'bn_plan_invalid' || error.code === '23514') throw new Error('이용 기간과 저장 한도를 확인해 주세요');
+    const pay = error.message && PAY_ERRORS[error.message];
+    if (pay) throw new Error(pay);
     if (r.status === 403) throw new NotAllowed();
     throw new Error(`동기화 서버 오류 (${r.status})`);
   }
   if (r.status === 204) return undefined as T;
   return (await r.json()) as T;
+}
+
+export const PAY_ERRORS: Record<string, string> = {
+  bn_payments_disabled: '지금은 결제를 받지 않습니다',
+  bn_plan_unavailable: '판매 중인 이용권이 아닙니다',
+  bn_account_not_allowed: '이 계정은 아직 이용권을 구매할 수 없습니다',
+  bn_too_many_pending: '결제 대기 중인 주문이 많습니다. 결제 내역에서 정리해 주세요',
+  bn_idempotency_conflict: '주문 요청이 겹쳤습니다. 다시 시도해 주세요',
+  bn_order_not_cancelable: '취소할 수 없는 주문입니다',
+  bn_order_not_refundable: '환불할 수 없는 주문입니다',
+  bn_amount_mismatch: '결제 금액이 주문 금액과 달라 승인하지 않았습니다',
+  bn_order_not_payable: '결제할 수 없는 주문입니다 (만료·취소·실패)',
+  bn_order_forbidden: '주문을 찾을 수 없습니다',
+  bn_order_not_found: '주문을 찾을 수 없습니다',
+  bn_order_already_paid: '이미 결제된 주문입니다',
+  bn_provider_mismatch: '결제 방식 설정이 바뀌었습니다. 새로 주문해 주세요',
+  payment_failed: '결제가 승인되지 않았습니다',
+  refund_failed: '결제 대행사 환불 요청이 실패했습니다',
+  payments_disabled: '결제 서버가 꺼져 있습니다',
+};
+
+/** 결제 Edge Function (supabase/functions/payments) — 금액·승인 판단은 모두 서버 */
+export async function payCall<T>(path: string, body: unknown, expectedUser?: string): Promise<T> {
+  const r = await authed((tok) => fetch(`${SYNC_URL}/functions/v1/payments${path}`, { method: 'POST', headers: { apikey: ANON, Authorization: `Bearer ${tok}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body), cache: 'no-store' }), expectedUser);
+  const j = await r.json().catch(() => ({})) as { error?: string };
+  if (!r.ok) throw new Error((j.error && PAY_ERRORS[j.error]) || `결제 서버 오류 (${r.status})`);
+  return j as T;
 }
 
 /**

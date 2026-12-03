@@ -1,6 +1,8 @@
 import { useState, type FormEvent } from 'react';
 import { imageStorage, rpc, type StoredObject } from '../sync/client';
 import { exportCloudImage, exportCloudText, type AdminCloud, type CloudProfile } from '../sync/cloudPlans';
+import { payPreview } from '../sync/commerce';
+import { Commerce } from './Commerce';
 
 const MIB = 1024 ** 2;
 const usage = (used: number, limit: number) => `${(used / MIB).toFixed(1)} / ${(limit / MIB).toFixed(1)} MiB`;
@@ -42,6 +44,7 @@ export function CloudAccess({ profile, checkPlan, toast }: { profile: CloudProfi
         </button></li>)}
       </ul> : <p className="sheet-note">클라우드에 저장된 그림이 없습니다.</p>)}
       {profile.is_admin && <CloudAdmin uid={uid} toast={toast} />}
+      {payPreview() && <Commerce profile={profile} checkPlan={checkPlan} toast={toast} />}
     </div>
   );
 }
