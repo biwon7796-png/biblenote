@@ -80,6 +80,18 @@ function putFigure(el: Element, f: HTMLElement) {
     el.remove();
   } else at.replaceWith(f);
 }
+/**
+ * 원본 문서의 `<figure><img|svg><figcaption>` → 그림 캡션.
+ * 그림이 하나뿐인 figure 의 캡션 글자를 그림 캡션으로 옮기고 원래 자리에서는 뺀다 (글자를 두 번 두지 않음 · 없으면 '').
+ */
+function takeCaption(el: Element): string {
+  const f = el.closest('figure:not([data-bn-image])');
+  const c = f?.querySelector(':scope > figcaption');
+  if (!f || !c || f.querySelectorAll('img, svg').length - f.querySelectorAll('svg img, svg svg').length !== 1) return '';
+  const t = (c.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 1000);
+  c.remove();
+  return t;
+}
 const isIcon = (el: Element) => {
   const n = (v: string | null) => parseFloat(v ?? '') || 0;
   const w = n(el.getAttribute('width'));
@@ -117,7 +129,7 @@ export async function prepareMedia(html: string, opts: { renderMermaid: boolean 
       const r = await importSvg(s.outerHTML, diagram ? 'diagram' : 'image');
       const title = s.querySelector(':scope > title')?.textContent?.trim() ?? '';
       const alt = r.labels.length ? `${diagram ? '다이어그램' : '그림'}: ${r.labels.join(', ')}`.slice(0, 1000) : title;
-      putFigure(s, fig(doc, { id: r.id, w: r.w, h: r.h, kind: r.kind, alt, title: title.slice(0, 300) }));
+      putFigure(s, fig(doc, { id: r.id, w: r.w, h: r.h, kind: r.kind, alt, title: title.slice(0, 300), caption: takeCaption(s) }));
       if (diagram) out.diagrams++;
       else out.images++;
     } catch (e) {
@@ -147,7 +159,7 @@ export async function prepareMedia(html: string, opts: { renderMermaid: boolean 
     if (data) {
       try {
         const r = await importImage(data);
-        putFigure(holder, fig(doc, { id: r.id, w: r.w, h: r.h, kind: r.kind, alt, title }));
+        putFigure(holder, fig(doc, { id: r.id, w: r.w, h: r.h, kind: r.kind, alt, title, caption: takeCaption(holder) }));
         out.images++;
       } catch (e) {
         holder.remove();
@@ -159,7 +171,7 @@ export async function prepareMedia(html: string, opts: { renderMermaid: boolean 
     const ext = safeExt(src);
     if (ext) {
       // 외부 주소: 자동으로 접속하지 않는다 — 자리 표시만 (편집기에서 고른 뒤 ‘가져오기’)
-      putFigure(holder, fig(doc, { ext, alt, title }));
+      putFigure(holder, fig(doc, { ext, alt, title, caption: takeCaption(holder) }));
       out.ext++;
       continue;
     }

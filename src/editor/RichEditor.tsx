@@ -42,6 +42,10 @@ interface EditorProps {
   onChange: (patch: { body: string; rich: string }) => void;
   onActivate: (ed: Editor) => void;
   onRelease: (ed: Editor) => void;
+  /** 붙여넣을 때 처음 고르는 방식 (기본: 원본 서식). 붙인 뒤 방식 단추로 바꿀 수 있다 */
+  pasteMode?: Exclude<PasteMode, 'text'>;
+  /** 편집 영역 이름 (화면 읽기 프로그램 · 기본: 연구 노트 내용) */
+  label?: string;
 }
 
 /** 편집기 DOM 에 붙은 Tiptap 편집기 (붙여넣기 처리기는 처음 한 번 만들어지므로 그때의 변수 대신 이것을 쓴다) */
@@ -142,13 +146,14 @@ export const RichEditor = forwardRef<RichEditorHandle, EditorProps>(function Ric
           return true;
         }
         const from = view.state.selection.from;
+        const mode = cb.current.pasteMode ?? 'keep';
         pasting.current = true;
         try {
-          view.pasteHTML(cleanPastedHtml(src.html, 'keep'), event);
+          view.pasteHTML(cleanPastedHtml(src.html, mode), event);
         } finally {
           pasting.current = false;
         }
-        rememberPaste(view, from, src.html, text, 'keep', src.kind);
+        rememberPaste(view, from, src.html, text, mode, src.kind);
         return true;
       },
       // 그림 파일 끌어 놓기 (편집기 안에서 그림을 옮기는 것은 기본 동작)
@@ -165,7 +170,7 @@ export const RichEditor = forwardRef<RichEditorHandle, EditorProps>(function Ric
         class: 'study-body rt',
         role: 'textbox',
         'aria-multiline': 'true',
-        'aria-label': '연구 노트 내용',
+        'aria-label': p.label ?? '연구 노트 내용',
         spellcheck: 'false',
         lang: 'ko',
       },
@@ -215,14 +220,15 @@ export const RichEditor = forwardRef<RichEditorHandle, EditorProps>(function Ric
     }
     if (editor.isDestroyed) return;
     const from = view.state.selection.from;
+    const mode = cb.current.pasteMode ?? 'keep';
     pasting.current = true;
     try {
-      view.pasteHTML(cleanPastedHtml(prep.html, 'keep'));
+      view.pasteHTML(cleanPastedHtml(prep.html, mode));
     } finally {
       pasting.current = false;
     }
     notify(editor, '');
-    rememberPaste(view, from, prep.html, text, 'keep', kind, { plain: htmlToPlain(prep.html), notes: prep.notes, raw: html, mermaid: prep.mermaid, rendered: prep.mermaidRendered });
+    rememberPaste(view, from, prep.html, text, mode, kind, { plain: htmlToPlain(prep.html), notes: prep.notes, raw: html, mermaid: prep.mermaid, rendered: prep.mermaidRendered });
   }
   /** 붙여넣은 범위와 붙여넣기 방식 단추 위치를 기억한다 */
   function rememberPaste(view: Editor['view'], from: number, html: string, text: string, mode: PasteMode, kind: PasteSource, media?: NonNullable<typeof pasted>['media']) {
