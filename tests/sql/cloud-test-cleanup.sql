@@ -11,7 +11,7 @@
 --      Supabase 는 storage.objects 를 SQL 로 직접 지우는 것을 막는다. STEP A 결과 e2e_objects 가 0 이어야 STEP B 를 실행한다.
 --   2. STEP B 는 한 트랜잭션으로 실행한다.
 --
--- 예상 결과 (STEP C): 모든 값 0, signup_enabled=false.
+-- 예상 결과 (STEP C): 모든 값 0, signup_enabled=false, capacity.text_limit=314572800, image_limit=943718400.
 -- ============================================================================
 
 -- ── STEP A · 남은 시험 자산 확인 (읽기 전용) ───────────────────────────────
@@ -34,7 +34,8 @@ do $$begin
   end if;
 end$$;
 
-update bn_private.cloud_capacity set signup_enabled = false where singleton;
+-- cloud-test-credential-bootstrap.sql 이 줄인 프로젝트 전체 한도를 마이그레이션 기본값으로 되돌린다
+update bn_private.cloud_capacity set signup_enabled = false, text_limit = 314572800, image_limit = 943718400 where singleton;
 delete from bn_private.invites where email like 'bn-e2e-%@example.test';
 -- 기록 삭제 시 사용량 트리거가 계정·프로젝트 사용량을 줄인다
 delete from public.bn_records where user_id in (select id from auth.users where email like 'bn-e2e-%@example.test');
