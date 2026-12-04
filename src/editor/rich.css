@@ -62,7 +62,7 @@
   position: relative; z-index: 5;
   display: flex; flex-direction: column; gap: 3px;
   margin: 0 -8px; padding: 5px 6px;
-  background: color-mix(in srgb, var(--paper-2) 94%, #fff); border: 1px solid var(--rule); border-radius: 10px;
+  background: color-mix(in srgb, var(--paper-2) 94%, var(--field, #fff)); border: 1px solid var(--rule); border-radius: 10px;
   font-family: var(--serif); color: var(--ink-2);
 }
 .rt-row { display: flex; align-items: center; gap: 1px; flex-wrap: wrap; }
@@ -74,7 +74,7 @@
   font-size: 14px; line-height: 1;
 }
 .rt-btn:disabled { color: var(--faint); cursor: default; }
-.rt-btn[aria-pressed='true'], .rt-btn[aria-expanded='true'] { background: rgba(70, 52, 30, 0.1); color: var(--ink); }
+.rt-btn[aria-pressed='true'], .rt-btn[aria-expanded='true'] { background: rgba(var(--tint), 0.1); color: var(--ink); }
 .rt-btn svg { width: 17px; height: 17px; }
 .rt-btn .rt-glyph { font-size: 15px; font-weight: 600; }
 .rt-swatch-bar { position: absolute; left: 7px; right: 7px; bottom: 4px; height: 3px; border-radius: 2px; }
@@ -100,13 +100,13 @@
 .rt.rt-painting, .rt-painting { cursor: copy; }
 .rt-painting ::selection { background: color-mix(in srgb, var(--brand) 22%, transparent); }
 /* 밑줄 색 견본 */
-.rt-sw.line { background: #fffdf8; box-shadow: inset 0 0 0 1px var(--rule-strong); position: relative; }
+.rt-sw.line { background: var(--surface); box-shadow: inset 0 0 0 1px var(--rule-strong); position: relative; }
 .rt-sw.line::after { content: ''; position: absolute; left: 7px; right: 7px; bottom: 8px; height: 3px; border-radius: 2px; background: var(--sw-line); }
-.rt-sw.line.on { box-shadow: 0 0 0 2px #fffdf8, 0 0 0 3.5px var(--ink-2); }
+.rt-sw.line.on { box-shadow: 0 0 0 2px var(--surface), 0 0 0 3.5px var(--ink-2); }
 /* 붙여넣기 방식 */
 .rt-paste {
   position: absolute; z-index: 6; display: flex; flex-wrap: wrap; align-items: center; gap: 2px; padding: 3px; box-sizing: border-box;
-  background: #fffdf8; border: 1px solid var(--rule-strong); border-radius: 9px; box-shadow: 0 4px 16px rgba(40, 30, 20, 0.14);
+  background: var(--surface); border: 1px solid var(--rule-strong); border-radius: 9px; box-shadow: 0 4px 16px rgba(40, 30, 20, 0.14);
   font-family: var(--serif); font-size: 12.5px; max-width: calc(100% - 4px);
 }
 .rt-paste button { border: 0; background: none; color: var(--ink-2); padding: 4px 8px; border-radius: 6px; font: inherit; cursor: pointer; white-space: nowrap; }
@@ -121,8 +121,8 @@
   background: var(--sw); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.1);
   display: grid; place-items: center; font-size: 13px; font-weight: 600; color: var(--sw-ink, transparent);
 }
-.rt-sw.on { box-shadow: 0 0 0 2px #fffdf8, 0 0 0 3.5px var(--ink-2); }
-.rt-sw.none { background: #fffdf8; color: var(--ink-2); box-shadow: inset 0 0 0 1px var(--rule-strong); }
+.rt-sw.on { box-shadow: 0 0 0 2px var(--surface), 0 0 0 3.5px var(--ink-2); }
+.rt-sw.none { background: var(--surface); color: var(--ink-2); box-shadow: inset 0 0 0 1px var(--rule-strong); }
 .rt-custom { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
 .rt-custom input[type='color'] { width: 34px; height: 26px; padding: 0; border: 1px solid var(--rule-strong); border-radius: 6px; background: none; cursor: pointer; }
 .rt-menu { display: grid; grid-template-columns: repeat(4, var(--rt-tb-h)); gap: 2px; }
@@ -130,7 +130,7 @@
 .rt-menu-wide button { text-align: start; border: 0; background: none; padding: 6px 6px; border-radius: 6px; font: inherit; color: inherit; cursor: pointer; }
 
 @media (hover: hover) {
-  .rt-btn:hover:not(:disabled), .rt-select:hover, .rt-menu-wide button:hover { background-color: rgba(70, 52, 30, 0.06); }
+  .rt-btn:hover:not(:disabled), .rt-select:hover, .rt-menu-wide button:hover { background-color: rgba(var(--tint), 0.06); }
 }
 
 /* 인쇄: 서식 그대로, 화면 전용 요소는 숨김 */
@@ -216,17 +216,17 @@
 .rt-tbtn { border: 0; background: none; border-radius: 6px; padding: 4px 7px; font: inherit; font-size: 12.5px; color: var(--ink-2); cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; gap: 4px; }
 .rt-tbtn:disabled { color: var(--faint); cursor: default; }
 .rt-tbtn.danger { color: var(--brand); }
-.rt-tbtn[aria-expanded='true'] { background: rgba(70, 52, 30, 0.1); }
+.rt-tbtn[aria-expanded='true'] { background: rgba(var(--tint), 0.1); }
 .rt-cell-sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; box-shadow: inset 0 0 0 1px var(--rule-strong); }
 .rt-spacing { display: flex; gap: 10px; }
 .rt-spacing label { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--ink-2); }
-.rt-spacing select { font: inherit; font-size: 13px; padding: 3px 4px; border: 1px solid var(--rule-strong); border-radius: 6px; background: #fffdf8; color: var(--ink); }
+.rt-spacing select { font: inherit; font-size: 13px; padding: 3px 4px; border: 1px solid var(--rule-strong); border-radius: 6px; background: var(--surface); color: var(--ink); }
 .rt-insert { display: flex; flex-wrap: wrap; gap: 2px; }
 .rt-insert button { text-align: start; border: 0; background: none; padding: 6px 8px; border-radius: 6px; font: inherit; color: inherit; cursor: pointer; }
-@media (hover: hover) { .rt-insert button:hover { background-color: rgba(70, 52, 30, 0.06); } }
+@media (hover: hover) { .rt-insert button:hover { background-color: rgba(var(--tint), 0.06); } }
 .rt-paste-kind { font-size: 11.5px; color: var(--muted); padding: 0 6px; white-space: nowrap; }
 @media (hover: hover) {
-  .rt-tbtn:hover:not(:disabled) { background: rgba(70, 52, 30, 0.06); }
+  .rt-tbtn:hover:not(:disabled) { background: rgba(var(--tint), 0.06); }
 }
 
 /* ── 인쇄: 표는 용지 너비 안 · 머리글 되풀이 · 줄 단위로 나눔 · 열이 많으면 글자를 줄임 ── */
@@ -259,7 +259,7 @@
 /* 원본 크기(너비 지정 없음): 그림 자신의 크기, 본문보다 크면 본문 너비 */
 .rt figure[data-bn-image]:not([style]) { width: fit-content; }
 .rt figure[data-bn-image]:not([style]) img { width: auto; }
-.rt figure[data-bn-image][data-kind='diagram'] img { box-shadow: inset 0 0 0 1px var(--rule, rgba(70, 52, 30, 0.12)); }
+.rt figure[data-bn-image][data-kind='diagram'] img { box-shadow: inset 0 0 0 1px var(--rule, rgba(var(--tint), 0.12)); }
 .rt figure[data-bn-image] figcaption {
   margin-top: 0.35em; font-size: 0.86em; line-height: 1.5; color: var(--muted, #7a7268); text-align: center;
   word-break: keep-all; overflow-wrap: break-word;
@@ -271,7 +271,7 @@
 /* 이 기기에 파일이 없는 그림 (다른 기기에서 만든 노트 · 원본 없는 백업) */
 .rt figure.bn-missing img { display: none; }
 .rt figure.bn-missing::before, .rt figure[data-ext]:not([data-img])::before {
-  display: block; box-sizing: border-box; min-height: 64px; padding: 14px 16px; border: 1.5px dashed var(--rule-strong, rgba(70, 52, 30, 0.24));
+  display: block; box-sizing: border-box; min-height: 64px; padding: 14px 16px; border: 1.5px dashed var(--rule-strong, rgba(var(--tint), 0.24));
   border-radius: 8px; color: var(--muted, #7a7268); font-size: 13px; line-height: 1.55; text-align: center; white-space: pre-wrap; word-break: break-all;
   background: color-mix(in srgb, var(--paper-2, #f6f0e3) 70%, transparent);
 }
@@ -292,7 +292,7 @@
 .ProseMirror .bn-fig-wrap.selected > figure { outline: 2px solid var(--brand, #9e1f1c); outline-offset: 3px; border-radius: 4px; }
 .ProseMirror .bn-fig-handle {
   display: none; position: absolute; right: -9px; bottom: -9px; width: 18px; height: 18px; border-radius: 5px; cursor: nwse-resize; touch-action: none;
-  background: #fffdf8; border: 2px solid var(--brand, #9e1f1c); box-sizing: border-box; z-index: 2;
+  background: var(--surface); border: 2px solid var(--brand, #9e1f1c); box-sizing: border-box; z-index: 2;
 }
 .ProseMirror .bn-fig-wrap.selected .bn-fig-handle { display: block; }
 .ProseMirror .bn-fig-wrap.resizing > figure::after {
@@ -303,32 +303,32 @@
 /* 그림 도구 줄 */
 .bn-imgbar {
   position: absolute; z-index: 7; box-sizing: border-box; max-width: calc(100% - 4px); padding: 4px;
-  background: #fffdf8; border: 1px solid var(--rule-strong); border-radius: 10px; box-shadow: 0 6px 20px rgba(40, 30, 20, 0.16);
+  background: var(--surface); border: 1px solid var(--rule-strong); border-radius: 10px; box-shadow: 0 6px 20px rgba(40, 30, 20, 0.16);
   font-family: var(--serif); font-size: 12.5px; color: var(--ink-2);
 }
 .bn-imgbar-row { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; }
 .bn-imgbar-sep { width: 1px; height: 18px; margin: 0 3px; background: var(--rule-strong); }
 .bn-imgbar-size { display: inline-flex; align-items: center; gap: 4px; padding: 0 4px; }
 .bn-imgbar-size span { color: var(--muted); }
-.bn-imgbar select { font: inherit; font-size: 12.5px; padding: 3px 4px; border: 1px solid var(--rule-strong); border-radius: 6px; background: #fff; color: var(--ink-2); max-width: 150px; }
+.bn-imgbar select { font: inherit; font-size: 12.5px; padding: 3px 4px; border: 1px solid var(--rule-strong); border-radius: 6px; background: var(--field, #fff); color: var(--ink-2); max-width: 150px; }
 .bn-ib { border: 0; background: none; color: inherit; padding: 0; width: 30px; height: 30px; border-radius: 7px; cursor: pointer; display: inline-grid; place-items: center; font: inherit; }
 .bn-ib svg { width: 18px; height: 18px; }
 .bn-ib.txt { width: auto; padding: 0 8px; white-space: nowrap; }
 .bn-ib.strong { color: var(--brand); font-weight: 600; }
-.bn-ib.danger { color: #9e1f1c; }
-.bn-ib[aria-pressed='true'], .bn-ib[aria-expanded='true'] { background: rgba(70, 52, 30, 0.1); color: var(--ink); }
+.bn-ib.danger { color: var(--danger, #9e1f1c); }
+.bn-ib[aria-pressed='true'], .bn-ib[aria-expanded='true'] { background: rgba(var(--tint), 0.1); color: var(--ink); }
 .bn-imgbar-info { display: grid; gap: 6px; padding: 8px 4px 2px; width: min(420px, calc(100vw - 48px)); }
 .bn-imgbar-info label { display: grid; grid-template-columns: 82px 1fr; align-items: start; gap: 6px; }
 .bn-imgbar-info label span { padding-top: 5px; color: var(--muted); font-size: 12px; }
 .bn-imgbar-info input, .bn-imgbar-info textarea {
-  font: inherit; font-size: 13px; padding: 5px 7px; border: 1px solid var(--rule-strong); border-radius: 6px; background: #fff; color: var(--ink); min-width: 0; resize: vertical;
+  font: inherit; font-size: 13px; padding: 5px 7px; border: 1px solid var(--rule-strong); border-radius: 6px; background: var(--field, #fff); color: var(--ink); min-width: 0; resize: vertical;
 }
 .bn-imgbar-note { margin: 2px 0 0; font-size: 11.5px; color: var(--muted); word-break: break-all; }
 
 /* 알림 (그림 넣는 중 · 결과 · 넣지 못한 까닭) */
 .bn-notice {
   position: sticky; bottom: 8px; z-index: 6; display: flex; align-items: flex-start; gap: 8px; margin-top: 8px; padding: 8px 10px;
-  background: #fffdf8; border: 1px solid var(--rule-strong); border-left: 3px solid var(--brand); border-radius: 8px; box-shadow: 0 4px 14px rgba(40, 30, 20, 0.12);
+  background: var(--surface); border: 1px solid var(--rule-strong); border-left: 3px solid var(--brand); border-radius: 8px; box-shadow: 0 4px 14px rgba(40, 30, 20, 0.12);
   font-family: var(--serif); font-size: 12.5px; line-height: 1.5; color: var(--ink-2); white-space: pre-line;
 }
 .bn-notice button { margin-left: auto; border: 0; background: none; color: var(--muted); cursor: pointer; padding: 0 2px; font: inherit; }
@@ -356,8 +356,8 @@
 }
 .bn-mmd h3 { margin: 0 0 6px; font-size: 16px; color: var(--ink); }
 .bn-mmd-note { margin: 0 0 10px; font-size: 12.5px; line-height: 1.55; color: var(--muted); }
-.bn-mmd-code { width: 100%; box-sizing: border-box; min-height: 180px; font: 13px/1.5 ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace; padding: 10px; border: 1px solid var(--rule-strong); border-radius: 8px; background: #fffdf8; color: var(--ink); resize: vertical; }
-.bn-mmd-err { white-space: pre-wrap; color: #9e1f1c; font-size: 12.5px; margin: 8px 0 0; }
+.bn-mmd-code { width: 100%; box-sizing: border-box; min-height: 180px; font: 13px/1.5 ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace; padding: 10px; border: 1px solid var(--rule-strong); border-radius: 8px; background: var(--surface); color: var(--ink); resize: vertical; }
+.bn-mmd-err { white-space: pre-wrap; color: var(--danger, #9e1f1c); font-size: 12.5px; margin: 8px 0 0; }
 .bn-mmd-preview { display: block; max-width: 100%; margin: 10px auto 0; background: #fff; border: 1px solid var(--rule); border-radius: 6px; }
 .bn-mmd-btns { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; flex-wrap: wrap; }
 

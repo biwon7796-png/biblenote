@@ -4,6 +4,17 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#FBF8F1" />
+    <!-- 읽기 테마: 앱이 그려지기 전에 이 기기에서 고른 테마를 적용 (깜빡임 방지 · src/theme.ts) -->
+    <script>
+      try {
+        var t = localStorage.getItem('biblenote:theme');
+        var m = { white: '#FFFFFF', paper: '#FBF8F1', sepia: '#EDE0CA', sage: '#E4EBE2', dark: '#181818' }[t];
+        if (m) {
+          document.documentElement.setAttribute('data-theme', t);
+          document.querySelector('meta[name="theme-color"]').setAttribute('content', m);
+        }
+      } catch (e) {}
+    </script>
     <meta name="description" content="BibleNote(바이블노트) — 읽을수록 완성되는 나만의 성경책" />
     <link rel="icon" href="/icons/favicon-32.png" type="image/png" sizes="32x32" />
     <link rel="icon" href="/icons/favicon-16.png" type="image/png" sizes="16x16" />

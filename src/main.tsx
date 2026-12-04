@@ -5,6 +5,7 @@ import '@fontsource/noto-serif-kr/600.css';
 import './styles/app.css';
 import './styles/print.css';
 import './styles/research.css';
+import './styles/themes.css';
 import App from './App';
 import { installImageHydrator } from './editor/images';
 
