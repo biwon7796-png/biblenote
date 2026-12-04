@@ -484,3 +484,5 @@ cloudflared tunnel --url http://localhost:4173  # 출력의 https://<무작위>.
 - 정리 원칙: 중요 연구 자료의 별도 백업 확인 후 실기기 계정 정리. 독립적으로 안전한 합성 시험 자산 정리만 수행 가능. 임시 터널은 백업 접근에 필요한 동안만 유지한다. 상용 출시 승인 아님.
 
 - **합성 시험 자산 정리 실행 및 독립 검증:** 기존 `cloud-test-cleanup.sql` STEP B 사용. 결과 Auth 1(실기기만), 합성 계정 0, 관리자 0, 세션 1, 초대 0, 활성 연구 노트 3(보존), 이미지 0, 가입 닫힘, 프로젝트 한도 기본값 유지. 실기기 계정과 터널·Redirect URL 정리는 연구 노트 백업 및 삭제 승인 확인까지 HOLD. Claude 환경 임시 비밀번호·GPG 개인키 폐기는 해당 실행 환경에서 별도 확인 필요.
+
+- **실기기 계정 정리 (Captain 명시 승인):** `cloud-test-device-signup.sql` STEP 3 실행. 사전 확인 Auth 1, 활성 연구 기록 3, Storage 0. 삭제 후 독립 조회: Auth·세션·identity·허용 목록·관리자·초대·연구 기록·Storage 모두 0, 가입 닫힘, 프로젝트 한도 기본값 유지. Desktop Commander로 시험 전용 Cloudflare 터널 및 Vite preview 프로세스만 종료; 4173 리스너 0, 해당 터널 프로세스 0 확인. 로컬 소스와 빌드는 재사용을 위해 보존. 임시 Redirect URL 제거는 현재 연결 도구에 Auth 설정 변경 기능이 없어 Captain 대시보드 조작 필요. 기기 비공개 창 닫기 및 Claude 환경 임시 자격 증명 폐기 미확인. DoD-01 전체 HOLD(실제 태블릿 및 미확인 개별 증거), 운영 배포 없음.
