@@ -300,6 +300,7 @@ PC 에서 `VITE_SUPABASE_URL=https://qbvzoucgtbigjlemlwqn.supabase.co VITE_SUPAB
 로그인은 Captain 의 Google 시험 사용자(초대된 계정)로 하고, 그 주소를 시험 프로젝트 Auth 의 Redirect URL 에 넣어야 한다(시험 프로젝트 설정 변경 — Captain 승인).
 주의: `http://<PC 주소>` 는 보안 출처가 아니어서 휴대폰 브라우저가 `crypto.subtle`(동기화 엔진의 변경 판정)을 주지 않는다 → **HTTPS 로 열리는 시험용 주소가 필요하다.**
 시험 서버 빌드를 HTTPS 로 올릴 곳(비운영 경로 · 무료)은 배포 결정이므로 **Captain 결정 (HOLD)**. 결정 전에는 ③ 을 시작할 수 없다.
+→ **2026-12-04 결정: Cloudflare 임시 HTTPS 터널.** 위 `--host`·`http://<PC 주소>` 방식은 쓰지 않는다. 준비·위험·정리는 **11-4** 를 따른다 (아래 1–5 단계는 11-4 체크리스트로 대체).
 각 기기는 **비공개 창**을 쓰고, 평소 연구 자료가 든 브라우저에서는 하지 않는다.
 
 1. **PC**: 비공개 창 → 설정 → 개인 클라우드 동기화 → 시험 계정 로그인 → 동기화 시작. 창세기 1장에 새 연구 노트 `[합성] DoD-01 PC` 를 만들고, 표 하나(2×2)와 히브리어 `בְּרֵאשִׁית` · 헬라어 `λόγος` 한 줄, 굵게 한 단어를 넣는다 → ‘지금 동기화’.
@@ -362,3 +363,80 @@ FREE 그림 올리기 차단 · 다른 계정 폴더 그림 차단 · 로그인 
 
 **DoD-01 판정 (2026-12-04):** ① 모의 서버 **PASS** · ② 실제 Supabase + 브라우저 **PASS (22/22)** · ③ 실제 PC·휴대폰·태블릿 **HOLD** (HTTPS 시험 주소 결정 필요) → 전체 **HOLD**.
 **시험 서버 상태:** 합성 기록은 `bn_wipe` 로 지움(삭제 표시만 남음) · 그림 0 · 가입 닫힘 · 프로젝트 한도 기본값 · 시험 계정 4명 유지(실기기 시험 재사용 예정) · user-a/b TRIAL(2026-12-06 만료). 최종 정리는 `tests/sql/cloud-test-cleanup.sql`.
+
+### 11-4. 실기기 시험 환경 — Cloudflare 임시 HTTPS 터널 (2026-12-04 · Captain 결정)
+
+**구성:** Captain PC 의 `vite preview`(시험 서버용 빌드, `localhost` 만) ← `cloudflared` 임시 터널 → `https://<무작위>.trycloudflare.com/biblenote/` ← PC·휴대폰·태블릿.
+운영 Supabase · 운영 사이트(GitHub Pages) · 운영 빌드는 건드리지 않는다. Cloudflare 계정·도메인 불필요(무료 quick tunnel), Supabase 시험 프로젝트도 무료 그대로.
+**재사용:** 22/22 를 통과한 같은 커밋의 앱 · 시험 프로젝트 `qbvzoucgtbigjlemlwqn` · 공개(publishable) 키뿐. 비밀 키는 PC 에도 빌드에도 없다.
+**코드 변경(1줄):** `vite.config.ts` — `BN_TUNNEL=1` 일 때만 `vite preview` 가 `*.trycloudflare.com` Host 를 받는다. 기본값은 지금처럼 로컬 주소만(그 외 403) · 운영 빌드 무관. (확인: 플래그 있음 → 터널 Host 200 · 다른 Host 403 / 플래그 없음 → 터널 Host 403)
+
+#### A. PC 준비 (Windows PowerShell · Captain)
+
+```powershell
+git clone -b claude/commerce https://github.com/biwon7796-png/biblenote.git bn-device; cd bn-device   # 이미 있으면: git pull
+npm ci
+$env:VITE_SUPABASE_URL="https://qbvzoucgtbigjlemlwqn.supabase.co"
+$env:VITE_SUPABASE_ANON_KEY="sb_publishable_sVkMuIBoyTlF5pj6_ELXiA_sQRWPleH"   # 공개 키(시험 프로젝트)
+$env:BASE_PATH="/biblenote/"
+npx vite build --outDir dist-device
+$env:BN_TUNNEL="1"
+npx vite preview --outDir dist-device --port 4173 --strictPort        # --host 쓰지 않음 · dev 서버 쓰지 않음
+```
+새 PowerShell 창:
+```powershell
+winget install --id Cloudflare.cloudflared      # 처음 한 번
+cloudflared tunnel --url http://localhost:4173  # 출력의 https://<무작위>.trycloudflare.com 을 적어 둔다
+```
+확인: PC 브라우저 비공개 창에서 `https://<무작위>.trycloudflare.com/biblenote/?sync=preview` 가 열리고 설정에 ‘개인 클라우드 동기화’ 가 보이면 준비 끝.
+터널 주소는 실행할 때마다 바뀐다 → 끊겼다가 다시 켜면 B-1 을 새 주소로 다시 한다.
+
+#### B. 시험 프로젝트에만 하는 인증 설정 (Captain · 시험 끝나면 되돌림)
+
+1. Supabase 대시보드 → **BibleNote-Cloud-Test(qbvzoucgtbigjlemlwqn)** → Authentication → URL Configuration → Redirect URLs 에
+   `https://<무작위>.trycloudflare.com/biblenote/` **정확히 그 주소 하나**만 추가 (`*.trycloudflare.com` 같은 와일드카드 금지 — 남의 터널로 로그인 코드가 넘어갈 수 있다). Site URL 은 바꾸지 않는다.
+2. Google OAuth 클라이언트는 이미 Supabase 콜백(`…supabase.co/auth/v1/callback`)으로 등록돼 있어 바꿀 것 없음. 동의 화면이 ‘테스트’ 상태면 시험 Google 계정이 테스트 사용자 목록에 있어야 한다.
+3. 시험 Google 계정 1개 가입 허용: `tests/sql/cloud-test-device-signup.sql` 의 `__DEVICE_EMAIL__` 을 그 이메일로 바꿔(실행 창에서만, 저장소·채팅에 남기지 않음) **STEP 1** 실행
+   → PC 에서 그 계정으로 첫 로그인 → **곧바로 STEP 2** 실행(가입 닫기 · 남은 초대 삭제 · 결과 `signup_enabled=false`, `plan=FREE`).
+   첫 로그인이 실패해도 STEP 2 는 반드시 실행한다. (로컬 PostgreSQL 에서 미리 확인: 잘못된·합성·기존 이메일 거절, 초대된 Google 가입 1건만 통과 후 다른 가입 거절, 그림 남으면 STEP 3 멈춤, STEP 3 은 그 계정만 삭제)
+4. 시험 환경(Claude)이 공식 관리 함수 `bn_cloud_set_plan` 으로 그 계정을 **TRIAL(시험 당일까지 · 기본 한도)** 로 바꾼다 — 관리자 지정은 새로 하지 않음(기존 bn-e2e-admin 사용). FREE 는 읽기만 되어 쓰기 시험이 안 된다.
+
+#### C. 외부 접근 위험 검토
+
+| 위험 | 판단 · 대책 |
+|---|---|
+| 터널 주소는 공개 인터넷 주소다 (인증 없음) | 주소는 무작위 · 공유 금지. 열리는 것은 정적 앱 파일뿐이고 그 안의 비밀은 **공개 키** 하나(운영 사이트와 같은 성격). 시험 중에만 켜고 끝나면 `Ctrl+C`. |
+| 누군가 그 주소로 앱을 열고 로그인 시도 | 시험 프로젝트는 가입 닫힘(STEP 2 이후) + 초대 게이트 + RLS → 남의 자료를 볼 수도, 새로 가입할 수도 없다. 가입이 열린 시간은 STEP 1–2 사이 몇 분, 그것도 초대된 이메일 1개만. |
+| PC 의 다른 것이 노출 | 터널은 `localhost:4173` 하나만 전달. `vite preview` 는 빌드 결과 폴더만 제공(dev 서버·소스·`.env` 미제공). `--host` 를 쓰지 않아 같은 Wi-Fi 에도 열리지 않음. `BN_TUNNEL` 은 이 창에서만 켬. |
+| TLS 가 Cloudflare 에서 끝남 (Cloudflare 가 내용을 볼 수 있음) | 합성 자료(`[합성]`)만 사용 · 실제 연구 자료 금지. 로그인 토큰은 Supabase 와 직접 HTTPS(터널 경유 아님). |
+| 로그인 코드가 다른 주소로 감 | Redirect URL 은 정확한 터널 주소 하나 · 와일드카드 금지 · 시험 뒤 삭제. 앱은 PKCE 를 써서 코드만으로는 세션을 못 만든다. |
+| 기기에 시험 앱·서비스 워커·세션이 남음 | 비공개 창/탭 사용. 끝나면 각 기기에서 그 사이트 데이터 삭제(비공개 창 닫기). 터널 주소가 사라져 남은 앱도 다시 열리지 않는다. |
+| 비용 | quick tunnel 무료 · 계정 불필요. Supabase 시험 프로젝트 무료 그대로(사용량 수 MB 미만). |
+
+#### D. 실기기 검증 체크리스트 (합성 자료만 · 각 항목 PASS/FAIL 과 화면 1장)
+
+모든 기기: **비공개 창** → `https://<무작위>.trycloudflare.com/biblenote/?sync=preview` → 설정 → 개인 클라우드 동기화 → Google 시험 계정 로그인 → 동기화 시작. 평소 연구 자료가 든 브라우저·기기 프로필은 쓰지 않는다.
+
+| # | 기기 | 할 일 | PASS 조건 |
+|---|---|---|---|
+| D1 | PC | 창세기 1장에 연구 노트 `[합성] DoD-01 실기기` — 2×2 표, `בְּרֵאשִׁית`, `λόγος`, **굵게** 한 단어 → ‘지금 동기화’ | 동기화 완료 표시 · 오류 없음 |
+| D2 | 휴대폰 | 로그인·동기화 → 창세기 1장 연구 노트 | 그 노트가 **한 번만** · 제목·표·원어(오른쪽→왼쪽 포함)·굵게 그대로 |
+| D3 | 휴대폰 | 노트 끝에 `휴대폰 고침` 추가 → 동기화 | 완료 표시 |
+| D4 | 태블릿 | 로그인·동기화 | `휴대폰 고침` 이 보임 · 중복 없음 |
+| D5 | 태블릿 | 비행기 모드 → `태블릿 오프라인` 추가 → 상태 확인 → 비행기 모드 해제 | ‘오프라인’ 표시 → 해제 뒤 자동 전송(또는 ‘지금 동기화’로 전송), 내용 유지 |
+| D6 | PC | ‘지금 동기화’ | `휴대폰 고침` · `태블릿 오프라인` 모두 보임 · 표·원어 그대로 |
+| D7 | PC | 로그아웃 → 다시 로그인 → 동기화 | 내용 그대로 · 중복 없음 |
+| D8 | 휴대폰 | 앱 새로고침(또는 탭 닫았다 열기) | 내용 그대로 |
+| D9 | PC | 그 노트 삭제 → 동기화 → 휴대폰·태블릿 동기화 | 세 기기 모두에서 사라짐 |
+| D10 | PC | 설정 → ‘클라우드 자료 삭제’ | 완료 · 다른 기기에 ‘클라우드가 지워짐’ 안내 |
+
+(계정 격리 — 다른 계정에서 안 보임 — 는 ②에서 실제 서버로 통과. 실기기로도 보려면 두 번째 Google 시험 계정이 필요하므로 선택 항목.)
+결과는 표 그대로 `D1 PASS … D10 PASS` 와 화면 사진으로 돌려준다. **D1–D9 가 모두 PASS 여야 ③ PASS** → 그때만 DoD-01 전체 PASS.
+
+#### E. 시험 종료 정리 (순서대로)
+
+1. 앱: D10 ‘클라우드 자료 삭제’(기록·그림을 앱이 지움) → 세 기기 비공개 창 닫기(사이트 데이터·서비스 워커 함께 사라짐).
+2. PC: 터널 창 `Ctrl+C` → preview 창 `Ctrl+C` → `Remove-Item Env:BN_TUNNEL` (또는 창 닫기). `dist-device` 폴더 삭제(선택).
+3. Supabase 시험 프로젝트: Redirect URLs 에서 터널 주소 삭제 · `cloud-test-device-signup.sql` **STEP 3** (그 계정·초대 삭제, 가입 닫힘 확인).
+4. bn-e2e 합성 계정·시험 자산 최종 정리가 필요하면 `cloud-test-cleanup.sql`(STEP A→B→C). 시험 환경은 임시 자격 증명(`creds.json`)·임시 GPG 키를 폐기한다.
+5. 결과를 이 절에 기록(체크리스트 결과 · 정리 확인 값).

@@ -17,6 +17,9 @@ const isMermaidChunk = (ids: string[]) => ids.length > 0 && ids.every((id) => ME
 export default defineConfig({
   base,
   define: { __APP_VERSION__: JSON.stringify(process.env.npm_package_version ?? '0.1.0') },
+  // 실기기 시험용 임시 HTTPS 터널(Cloudflare quick tunnel)로 `vite preview` 를 열 때만 (BN_TUNNEL=1).
+  // 기본값(로컬 주소만 허용)과 운영 빌드에는 영향 없음 — docs/SYNC.md 11-4
+  preview: process.env.BN_TUNNEL === '1' ? { allowedHosts: ['.trycloudflare.com'] } : {},
   build: {
     rollupOptions: {
       output: {
