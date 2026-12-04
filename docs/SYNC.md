@@ -317,3 +317,19 @@ PC 에서 `VITE_SUPABASE_URL=https://qbvzoucgtbigjlemlwqn.supabase.co VITE_SUPAB
 - 확인한 권한 (읽기 전용, 시험 서버): `service_role` 은 RLS 우회는 되지만 `bn_allowed_users` 수정 · `bn_private` 접근 · `bn_cloud_set_plan` 실행 권한이 **없다**.
   → 비밀 키만으로는 시험 계정을 TRIAL 로 바꿀 수 없다. 4명 모두 FREE(읽기 전용)라 DoD-01 의 쓰기 동기화를 하려면 **관리자 1명 지정 SQL**(`tests/sql/cloud-test-admin-grant.sql`, `bn_private.admins` 1행 · 비밀값 없음)을 Captain 이 대시보드 SQL Editor 에서 실행해야 한다. 그 뒤 이용 상태는 시험 관리자로 앱의 `bn_cloud_set_plan` 을 불러 바꾼다(실제 관리 경로 검증 겸).
 - 주의 (실패 자산): 네트워크 비밀은 그 호스트로 가는 **모든** 요청에 들어간다 → 브라우저 E2E 전에 반드시 지운다. 지우지 않으면 앱 요청의 공개 키 자리가 비밀 키로 바뀐다. 시험 프로젝트에 전용 비밀 키를 새로 만들어 쓰고, 끝나면 그 키를 대시보드에서 삭제한다.
+
+### 11-2. 인증 오류 원인과 실제 서버 HTTP 검증 (2026-12-04)
+
+**401 원인 (키 문제 아님):** Node 기본 `fetch` 는 `HTTPS_PROXY` 를 쓰지 않고 직접 연결한다 → 프록시가 비밀 키를 넣을 기회가 없음.
+읽기 전용 점검: 대상 호스트 = 시험 프로젝트(`qbvzoucgtbigjlemlwqn.supabase.co`) 일치 · 네트워크 비밀 머리글 `apikey` · `curl`(프록시 경유)은 자리표시값이 무엇이든 관리 API 200(올바른 계정) → 프록시 전달 정상 · 접두사 문제 없음 · `sb_secret_` 키는 `apikey` 머리글만으로 Auth Admin API 호환.
+`NODE_USE_ENV_PROXY=1` 로 Node 도 200. **재사용 자산:** Node 스크립트가 프록시 주입 비밀을 써야 하면 `NODE_USE_ENV_PROXY=1`, 공개 키로만 확인할 요청은 기본 `fetch`(직접 연결)로 분리한다.
+
+**로그인 준비 완료:** Auth Admin API 로 기존 합성 계정 4명(새로 만들지 않음) 이메일 확인 후 임시 비밀번호 설정(200×4), 공개 키 직접 로그인 200×4. 비밀번호는 저장소 밖 0600 파일만.
+
+**실제 서버 HTTP 검증 13/13 PASS** (공개 키 + 각 계정 세션, 직접 연결 — 비밀 키 없음):
+실제 비밀번호 로그인 · FREE 상태 서버 판정(읽기 O · 쓰기 X) · FREE `bn_pull` 허용 · FREE `bn_push` 거절(`bn_plan_read_only`) · 표 직접 쓰기 차단 ·
+일반 사용자의 관리자 목록 · 자기 플랜 올리기 · 초대 만들기 차단(`bn_admin_required`) · 허용 목록 자기 행만 · 다른 계정 기록 0 ·
+FREE 그림 올리기 차단 · 다른 계정 폴더 그림 차단 · 로그인 없이 `bn_pull` 차단. 끝난 뒤 기록 0 · 그림 0 · 세션 0 · 초대 0 · 가입 닫힘.
+
+**브라우저 E2E 전제조건 (확인됨):** Chromium 요청은 프록시를 지나므로 네트워크 비밀이 들어가고, Supabase 가 `401 Forbidden use of secret API key in browser` 로 거절한다.
+→ `SYNC_REAL=1` 브라우저 시험 전에 **네트워크 비밀을 지워야 한다** (Captain, 환경 설정). 또 4명 모두 FREE 라 쓰기 동기화를 하려면 `tests/sql/cloud-test-admin-grant.sql` (Captain, SQL Editor) 이 먼저 필요하다.
