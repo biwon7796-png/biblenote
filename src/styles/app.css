@@ -461,6 +461,8 @@ button { font: inherit; color: inherit; }
 .sync-dot.s-error { background: #b2463a; }
 .sync-sec .btn-row { margin-top: 12px; }
 .sync-sec .check { margin-top: 10px; }
+/* 쓰기 중지(구독 만료 등)로 막힌 동기화 단추가 눌리는 것처럼 보이지 않게 */
+.sync-sec .btn:disabled { opacity: 0.45; cursor: not-allowed; }
 .sync-state.s-synced { color: #3d7049; }
 .sync-state.s-error, .sync-err { color: #a33d32; }
 .sync-state.s-conflict, .sync-state.s-account, .sync-state.s-expired, .sync-state.s-consent { color: #a85a24; }
