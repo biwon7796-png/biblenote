@@ -161,6 +161,7 @@ async function relogin(p, user = 'user-a') {
 
 (async () => {
   const server = REAL ? null : await fake.start(54321);
+  if (REAL) await backend.prepare();
   const browser = await chromium.launch();
   const errors = [];
   const external = [];
@@ -605,7 +606,8 @@ async function relogin(p, user = 'user-a') {
     await openSettings(tab);
     const m = await tab.locator('.sync-warn').innerText();
     await tab.locator('.sync-sec').screenshot({ path: path.join(OUT, 'tablet-account.png') });
-    assert(m.includes('user-a@example.test') && m.includes('새 계정과 합치기'), m);
+    // 안내에 나오는 이전 계정 주소: 가짜 서버는 user-a@example.test, 실제 서버는 시험 계정 이메일
+    assert(m.includes(REAL ? backend.email('user-a') : 'user-a@example.test') && m.includes('새 계정과 합치기'), m);
     assert(!(await ctl('/__test/dump')).rows.some((r) => r.user_id === 'user-b'), 'sent to user-b without asking');
     await tab.click('.sync-warn button:has-text("로그아웃 (아무것도 보내지 않음)")');
     await tab.waitForSelector('.sync-sec button:has-text("Google 로 로그인")');
