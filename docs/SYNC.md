@@ -440,3 +440,10 @@ cloudflared tunnel --url http://localhost:4173  # 출력의 https://<무작위>.
 3. Supabase 시험 프로젝트: Redirect URLs 에서 터널 주소 삭제 · `cloud-test-device-signup.sql` **STEP 3** (그 계정·초대 삭제, 가입 닫힘 확인).
 4. bn-e2e 합성 계정·시험 자산 최종 정리가 필요하면 `cloud-test-cleanup.sql`(STEP A→B→C). 시험 환경은 임시 자격 증명(`creds.json`)·임시 GPG 키를 폐기한다.
 5. 결과를 이 절에 기록(체크리스트 결과 · 정리 확인 값).
+
+#### F. 진행 기록 (2026-12-04)
+
+- Captain: 터널·Redirect URL 준비 → `cloud-test-device-signup.sql` STEP 1 → Google 첫 로그인 성공 → STEP 2 (ChatGPT 확인: account_exists=true · signup_enabled=false · device_invites=0 · plan=FREE).
+- 시험 환경: 기존 시험 관리자(bn-e2e-admin, 관리자 지정 반복 없음)로 로그인해 공식 관리 함수 `bn_cloud_set_plan` 으로 실기기 시험 계정 1개(합성 계정이 아닌 유일한 계정 · 이메일은 기록하지 않음)를 **TRIAL, 2026-12-06 15:00 UTC 자동 만료** 로 전환. 한도는 그 계정의 기존 값 그대로(글 25 MiB · 그림 100 MiB · 파일 10 MiB).
+- 전환 검증 8/8: TRIAL·쓰기 허용 · 만료 시각 · 한도 유지 · 관리자 아님 · 다른 계정 4명 변화 없음 · 프로젝트 전체 한도·사용량 변화 없음 · 가입 닫힘 · 남은 초대 0. 관리자 세션은 끝에 로그아웃.
+- 다음: Captain 실기기 체크리스트 D1–D10 → 결과로 ③ 판정.
