@@ -201,7 +201,8 @@ async function relogin(p, user = 'user-a') {
     assert(none === 0 && (await plain.locator('[data-testid="sync-dot"]').count()) === 0 && plain.cloud.length === 0, `plain ${none} ${plain.cloud.length}`);
     await plain.goto(URL + '?sync=preview');
     await plain.waitForSelector('.verse');
-    assert(!(await plain.evaluate(() => location.search.includes('sync='))), '주소에 sync= 남음');
+    // 켜진 기기의 주소창에는 sync=preview 가 남는다 (다른 기기로 그 주소를 옮겨도 켜지도록 — 실기기 결함 2026-12-04)
+    assert(await plain.evaluate(() => new URLSearchParams(location.search).get('sync') === 'preview'), '켜진 기기 주소에 sync=preview 없음');
     await openSettings(plain);
     assert(await plain.locator('.sync-sec button:has-text("Google 로 로그인")').count(), 'preview 켜도 메뉴 없음');
     await closeSettings(plain);
@@ -214,6 +215,44 @@ async function relogin(p, user = 'user-a') {
     assert(off === 0 && plain.cloud.length === 0, `off ${off} · 요청 ${plain.cloud.length}`);
     await plain.ctx.close();
     return '켜기 전 · 끈 뒤 메뉴 0 · 클라우드 요청 0';
+  });
+
+  await check('모바일 동기화 영역 — 켜진 PC 주소창의 주소를 그대로 연 휴대폰·태블릿(미리 켜 두지 않은 새 기기)에 ‘개인 클라우드 동기화’ 가 표시 설정 다음에 보임 · 변형 주소도 켜짐 · 매개변수 없는 주소는 지금처럼 숨김', async () => {
+    // 실기기 결함(2026-12-04): 앱이 주소창에서 ?sync=preview 를 지워, PC 에서 옮긴 주소로 연 휴대폰에는 메뉴가 없었다
+    const pc = await mk('preview-pc', { viewport: { width: 1280, height: 800 } }, false);
+    await pc.goto(URL + '?sync=preview');
+    await pc.waitForSelector('.verse');
+    const shared = await pc.evaluate(() => location.href);
+    await pc.ctx.close();
+    const heads = async (p) => {
+      await p.click('button[aria-label="설정"]');
+      await p.waitForSelector('.sheet[aria-label="설정"]');
+      await p.waitForTimeout(400);
+      return p.locator('.sheet h3').allTextContents();
+    };
+    const out = [];
+    for (const [name, dev, addr] of [
+      ['phone-shared', devices['iPhone 13'], shared],
+      ['android-shared', devices['Pixel 7'], shared],
+      ['tablet-shared', devices['iPad (gen 7)'], shared],
+      ['phone-variant', devices['Pixel 7'], URL + '?sync=Preview.'],
+    ]) {
+      const p = await mk(name, dev, false);
+      await p.goto(addr);
+      await p.waitForSelector('.verse');
+      const h = await heads(p);
+      const i = h.indexOf('표시');
+      assert(i >= 0 && h[i + 1] === '개인 클라우드 동기화' && h[i + 2] === '백업과 복원', `${name}: ${h.join(' / ')}`);
+      assert(await p.locator('.sync-sec button:has-text("Google 로 로그인")').isVisible(), `${name}: 로그인 단추 안 보임`);
+      assert(p.cloud.length === 0, `${name}: 로그인 전 클라우드 요청 ${p.cloud.length}`);
+      out.push(name);
+      await p.ctx.close();
+    }
+    const bare = await mk('phone-bare', devices['iPhone 13'], false);
+    const hb = await heads(bare);
+    assert(!hb.includes('개인 클라우드 동기화') && !(await bare.evaluate(() => location.search.includes('sync='))), `bare: ${hb.join(' / ')}`);
+    await bare.ctx.close();
+    return `주소 ${new globalThis.URL(shared).search} · 표시됨 ${out.join(', ')} · 매개변수 없는 휴대폰은 숨김`;
   });
 
   await check('로그인하지 않으면 기존 방식 그대로 — 클라우드 요청 0 · 상단 표시 없음 · 설정에 ‘Google 로 로그인’ 과 보내는 범위 안내', async () => {

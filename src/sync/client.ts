@@ -18,14 +18,21 @@ const PREVIEW = 'biblenote:sync-preview';
 function readPreview(): boolean {
   try {
     const url = new URL(location.href);
-    const q = url.searchParams.get('sync');
+    const raw = url.searchParams.get('sync');
+    // 메신저·손 입력으로 붙은 대소문자·끝 문장부호는 무시 (`Preview`, `preview.`)
+    const q = raw?.trim().toLowerCase().replace(/[^a-z]+$/, '');
     if (q === 'preview') localStorage.setItem(PREVIEW, 'on');
     if (q === 'off') localStorage.removeItem(PREVIEW);
-    if (q) {
-      url.searchParams.delete('sync');
+    const on = localStorage.getItem(PREVIEW) === 'on';
+    // 켜진 기기의 주소창에는 ?sync=preview 를 남겨 둔다 — 그 주소(로그인에서 돌아온 뒤 포함)를 휴대폰·태블릿에서 열어도 켜진다.
+    // 꺼진 기기 · `?sync=off` 직후에는 지운다. 메뉴를 보이게 할 뿐이고 서버는 허용 목록 · 초대 · RLS 로 따로 막는다.
+    const want = on ? 'preview' : null;
+    if (raw !== want) {
+      if (want) url.searchParams.set('sync', want);
+      else url.searchParams.delete('sync');
       history.replaceState(history.state, '', url.pathname + url.search + url.hash);
     }
-    return localStorage.getItem(PREVIEW) === 'on';
+    return on;
   } catch {
     return false;
   }
