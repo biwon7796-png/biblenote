@@ -486,3 +486,21 @@ cloudflared tunnel --url http://localhost:4173  # 출력의 https://<무작위>.
 - **합성 시험 자산 정리 실행 및 독립 검증:** 기존 `cloud-test-cleanup.sql` STEP B 사용. 결과 Auth 1(실기기만), 합성 계정 0, 관리자 0, 세션 1, 초대 0, 활성 연구 노트 3(보존), 이미지 0, 가입 닫힘, 프로젝트 한도 기본값 유지. 실기기 계정과 터널·Redirect URL 정리는 연구 노트 백업 및 삭제 승인 확인까지 HOLD. Claude 환경 임시 비밀번호·GPG 개인키 폐기는 해당 실행 환경에서 별도 확인 필요.
 
 - **실기기 계정 정리 (Captain 명시 승인):** `cloud-test-device-signup.sql` STEP 3 실행. 사전 확인 Auth 1, 활성 연구 기록 3, Storage 0. 삭제 후 독립 조회: Auth·세션·identity·허용 목록·관리자·초대·연구 기록·Storage 모두 0, 가입 닫힘, 프로젝트 한도 기본값 유지. Desktop Commander로 시험 전용 Cloudflare 터널 및 Vite preview 프로세스만 종료; 4173 리스너 0, 해당 터널 프로세스 0 확인. 로컬 소스와 빌드는 재사용을 위해 보존. 임시 Redirect URL 제거는 현재 연결 도구에 Auth 설정 변경 기능이 없어 Captain 대시보드 조작 필요. 기기 비공개 창 닫기 및 Claude 환경 임시 자격 증명 폐기 미확인. DoD-01 전체 HOLD(실제 태블릿 및 미확인 개별 증거), 운영 배포 없음.
+
+#### I. 최종 정리 확인 및 다음 단계 준비 (2026-12-04 · Claude 실행 환경)
+
+- **Captain/ChatGPT 보고 (위 H 이후):** 모든 시험 계정·자료·관리자·세션 삭제 및 서버 상태 검증, 임시 터널·로컬 시험 서버 종료, 시험 프로젝트 Redirect URL 에서 터널 주소 제거 — Captain 완료.
+- **Claude 환경 독립 확인 (읽기 전용, 비밀값 출력 없음):** 폐기 직전 보관 자격 증명으로 합성 계정 4개 비밀번호 로그인 → 4개 모두 `invalid_credentials` (계정 삭제와 일치). 공개 키만으로 관리·상태 함수 호출 → 401.
+- **Claude 환경 임시 자격 증명 폐기:** `creds.json`(시험 비밀번호) · 임시 GPG 키링(개인키·폐기 인증서 포함) · 공개키 사본을 `shred` 후 삭제, 부트스트랩 SQL 작업 사본 삭제. gpg-agent · vite preview · cloudflared 프로세스 0. 실행 환경·저장소(작업 트리·Git 기록)에서 `sb_secret_` 키 · PGP 개인키 패턴 0. 네트워크 비밀은 11-3 에서 이미 제거·확인. 로컬 검증용 PostgreSQL 은 중지(로컬 전용, 시험 DB 삭제).
+- **남은 Captain 선택 사항:** 시험 프로젝트의 Supabase secret key(default)는 Captain 이 지우지 않기로 함 — 이제 쓰는 곳이 없으므로 필요하면 대시보드에서 폐기 가능. 각 기기 비공개 창 닫기(사이트 데이터·서비스 워커 함께 제거).
+- **시험 프로젝트 상태:** 시험 계정·자료 0, 가입 닫힘, 프로젝트 한도 기본값. 실제 서버 E2E 를 다시 돌리려면 새 합성 계정 준비가 필요하다(이전 계정은 삭제됨 — 새로 만들지는 Captain 결정).
+
+**DoD-01 판정 (변경 없음):** ① 모의 서버 **PASS** · ② 실제 Supabase + 브라우저 **PASS** · ③ 실제 기기 — PC·스마트폰 **부분 PASS (Captain 보고)** · 실제 태블릿 **HOLD** (D4 및 태블릿 D5·D6·D9·D10 미실행) → **DoD-01 전체 HOLD.** 완료 기준(11 머리말 · 11-4 D 의 ‘D1–D9 모두 PASS’)은 바꾸지 않는다.
+태블릿 시험을 할 때 재사용: 11-4 A(빌드 `5cd5d44` 이후 · `BN_TUNNEL=1` · quick tunnel) → B(정확한 Redirect URL · `cloud-test-device-signup.sql` STEP 1→첫 로그인→STEP 2 · 관리 함수로 TRIAL) → D 체크리스트(태블릿 항목 + 표·원어·굵게·중복 개별 증거와 기기별 화면) → E 정리.
+
+**다음 상용화 품질 검증으로 넘길 재사용 자산**
+- 자동 시험: `tests/sync.cjs`(모의 23항목 · `SYNC_REAL=1` 로 실제 서버) · `tests/sync-real-backend.cjs`(실행 전 점검 `prepare()` · 계정별 `bn_wipe`) · `image-sync` 24 · `cloud-plans` · `commerce`(로컬 PostgreSQL) · `editor-format` · `research-paste` · `ai-import` · `editor`.
+- 시험 서버 SQL: `cloud-test-signup-gate.sql` · `cloud-test-credential-bootstrap.sql`(ChatGPT 안전 검사로 차단된 이력 — 같은 SQL 우회 실행 금지) · `cloud-test-admin-grant.sql` · `cloud-test-device-signup.sql` · `cloud-test-cleanup.sql` · `rls-check.sql` · `storage-rls-check.sql`.
+- 실기기 절차: 11-4 (터널 · 위험 검토 · 체크리스트 · 정리).
+- 교훈: 모의 통과만으로 완료 판정하지 않는다(실제 서버가 남은 상태 결함을, 실기기가 주소 매개변수 결함을 드러냄) · 실기기 확인 대상은 ‘사용자가 실제로 여는 주소’ 그대로 시험한다 · 비밀값은 프록시 주입/암호화 전달만, 끝나면 폐기 확인.
+- 상용 출시 승인 아님 · 운영 배포 없음 · 결제 마이그레이션 미적용(운영).
