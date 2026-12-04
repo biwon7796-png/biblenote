@@ -298,6 +298,29 @@ async function relogin(p, user = 'user-a') {
     return '표 · 원어 화면 표시 확인';
   });
 
+  // DoD-01 (Captain approved 2026-12-04): actual physical devices are a separate
+  // acceptance gate. Browser emulation, including SYNC_REAL=1, cannot pass that gate.
+  await check('DoD-01 — 세 브라우저에서 동일 연구 노트 본문·원어·표 표시 및 내용 일치', async () => {
+    const expected = (await all(desk, 'studyNotes')).find((x) => x.id === 'sy-p1');
+    assert(expected && expected.rich.includes(HEB) && expected.rich.includes(GRK), 'source missing');
+    for (const [name, p] of Object.entries({ desk, phone, tab })) {
+      await syncNow(p);
+      const matches = (await all(p, 'studyNotes')).filter((x) => x.id === expected.id);
+      assert(matches.length === 1, name + ': missing or duplicate');
+      assert(matches[0].title === expected.title && matches[0].body === expected.body && matches[0].rich === expected.rich, name + ': content mismatch');
+      if (!(await p.locator('.study').count())) await p.click('button[aria-label="연구 노트"]');
+      await p.waitForFunction(({ title, heb, grk }) => [...document.querySelectorAll('.study-entry')].some((entry) => {
+        const input = entry.querySelector('input');
+        const table = entry.querySelector('table');
+        return input && input.value === title && table && table.innerText.includes(grk) &&
+          table.innerText.includes('en archē') && entry.innerText.includes(heb) &&
+          table.getBoundingClientRect().width > 0 && table.getBoundingClientRect().height > 0;
+      }), { title: expected.title, heb: HEB, grk: GRK });
+      await p.screenshot({ path: path.join(OUT, 'dod01-' + name + '.png') });
+    }
+    return '세 브라우저 본문 표시 확인 — 실제 기기 확인 별도';
+  });
+
   await check('오프라인에서 쓴 기록 → 상태 ‘오프라인’ · 기기에 저장 → 다시 연결되면 자동으로 보냄', async () => {
     await phone.ctx.setOffline(true);
     await phone.waitForFunction(() => document.querySelector('[data-testid="sync-dot"]')?.dataset.status === 'offline');
