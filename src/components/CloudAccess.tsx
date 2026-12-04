@@ -1,6 +1,9 @@
 import { useState, type FormEvent } from 'react';
+import { downloadBackup } from '../data/backup';
 import { imageStorage, rpc, type StoredObject } from '../sync/client';
 import { exportCloudImage, exportCloudText, type AdminCloud, type CloudProfile } from '../sync/cloudPlans';
+import { payPreview } from '../sync/commerce';
+import { Commerce } from './Commerce';
 
 const MIB = 1024 ** 2;
 const usage = (used: number, limit: number) => `${(used / MIB).toFixed(1)} / ${(limit / MIB).toFixed(1)} MiB`;
@@ -28,7 +31,18 @@ export function CloudAccess({ profile, checkPlan, toast }: { profile: CloudProfi
         <br />연구 데이터 {usage(profile.text_bytes, profile.text_limit)} · 그림 {usage(profile.image_bytes, profile.image_limit)}
         <br />그림 한 개 최대 {(profile.file_limit / MIB).toFixed(1)} MiB
       </p>
-      {!profile.can_write && <p className="sheet-note">이 기기에서 계속 연구할 수 있습니다. 이용 권한이 다시 활성화되면 동기화를 재개할 수 있습니다.</p>}
+      {profile.status === 'EXPIRED' ? (
+        // 사용자 연구 자산 보호 원칙 (docs/COMMERCE.md §0) — Captain 승인 문구
+        <div className="sync-warn" role="status" data-testid="plan-ended">
+          <b>구독이 종료되었습니다.</b> 기존 연구 자료는 안전하게 보존됩니다. 로컬에서 계속 연구하고 자료를 백업할 수 있습니다.
+          새로운 클라우드 업로드 및 자동 동기화는 중단됩니다.
+          <div className="btn-row">
+            <button className="btn" type="button" disabled={working} onClick={() => void run(async () => { await downloadBackup(false); toast('이 기기 자료를 백업 파일로 저장했습니다'); })}>
+              이 기기 자료 백업
+            </button>
+          </div>
+        </div>
+      ) : !profile.can_write && <p className="sheet-note">이 기기에서 계속 연구할 수 있습니다. 이용 권한이 다시 활성화되면 동기화를 재개할 수 있습니다.</p>}
       <div className="btn-row">
         <button className="btn" type="button" disabled={working} onClick={() => void run(checkPlan)}>이용 상태 새로고침</button>
         {profile.can_read && <>
@@ -42,6 +56,7 @@ export function CloudAccess({ profile, checkPlan, toast }: { profile: CloudProfi
         </button></li>)}
       </ul> : <p className="sheet-note">클라우드에 저장된 그림이 없습니다.</p>)}
       {profile.is_admin && <CloudAdmin uid={uid} toast={toast} />}
+      {payPreview() && <Commerce profile={profile} checkPlan={checkPlan} toast={toast} />}
     </div>
   );
 }

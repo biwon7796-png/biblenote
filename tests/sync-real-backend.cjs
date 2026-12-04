@@ -59,6 +59,17 @@ function create() {
     await p.waitForSelector('.verse');
   }
   /** 서버 쪽 상태 — 각 시험 계정으로 bn_pull (RLS 그대로) */
+  /** 시작 전 점검: 같은 시험 서버를 다시 쓸 때 이전 실행의 ‘클라우드 자료 삭제’ 표시(meta)만 남아 있어야 한다.
+   *  그 표시는 이번 실행의 서버 줄 수에서 뺀다 (이번 실행 중 새로 생긴 표시는 rev 가 커서 그대로 센다). 자료가 남아 있으면 멈춘다. */
+  const baseline = {};
+  async function prepare() {
+    for (const user of ['user-a', 'user-b']) {
+      const rows = await rowsOf(user);
+      const data = rows.filter((r) => r.kind !== 'meta');
+      if (data.length) throw new Error(`시험 서버에 ${user} 자료 ${data.length}줄이 남아 있음 — 먼저 정리`);
+      baseline[user] = Math.max(0, ...rows.map((r) => r.rev));
+    }
+  }
   async function rowsOf(user) {
     if (!reads[user] || reads[user].exp < Date.now() + 120000) {
       const j = await signIn(user);
@@ -84,7 +95,7 @@ function create() {
       for (const p of pages) if (!p.isClosed()) await idb(p, (cur, all) => cur && { ...cur, expires_at: 0, ...(all ? { refresh_token: 'revoked-by-test' } : {}) }, all);
       return { ok: true };
     }
-    if (u.pathname === '/__test/dump') return { rows: [...(await rowsOf('user-a')), ...(await rowsOf('user-b'))], calls: { ...calls } };
+    if (u.pathname === '/__test/dump') return { rows: [...(await rowsOf('user-a')), ...(await rowsOf('user-b'))].filter((r) => !(r.kind === 'meta' && r.rev <= (baseline[r.user_id] ?? 0))), calls: { ...calls } };
     throw new Error(`알 수 없는 조작 ${q}`);
   }
   /** 기기(브라우저 문맥) 등록: 장애 흉내 · 보낸 항목 수 세기 */
@@ -97,6 +108,6 @@ function create() {
       if (res && res.ok()) calls.pushedItems += JSON.parse(req.postData() || '{"items":[]}').items.length;
     });
   }
-  return { base: BASE, ctl, login, register };
+  return { base: BASE, ctl, login, register, prepare, email: (user) => creds[user].email };
 }
 module.exports = { create };

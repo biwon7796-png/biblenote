@@ -161,6 +161,7 @@ async function relogin(p, user = 'user-a') {
 
 (async () => {
   const server = REAL ? null : await fake.start(54321);
+  if (REAL) await backend.prepare();
   const browser = await chromium.launch();
   const errors = [];
   const external = [];
@@ -200,7 +201,8 @@ async function relogin(p, user = 'user-a') {
     assert(none === 0 && (await plain.locator('[data-testid="sync-dot"]').count()) === 0 && plain.cloud.length === 0, `plain ${none} ${plain.cloud.length}`);
     await plain.goto(URL + '?sync=preview');
     await plain.waitForSelector('.verse');
-    assert(!(await plain.evaluate(() => location.search.includes('sync='))), '주소에 sync= 남음');
+    // 켜진 기기의 주소창에는 sync=preview 가 남는다 (다른 기기로 그 주소를 옮겨도 켜지도록 — 실기기 결함 2026-12-04)
+    assert(await plain.evaluate(() => new URLSearchParams(location.search).get('sync') === 'preview'), '켜진 기기 주소에 sync=preview 없음');
     await openSettings(plain);
     assert(await plain.locator('.sync-sec button:has-text("Google 로 로그인")').count(), 'preview 켜도 메뉴 없음');
     await closeSettings(plain);
@@ -213,6 +215,44 @@ async function relogin(p, user = 'user-a') {
     assert(off === 0 && plain.cloud.length === 0, `off ${off} · 요청 ${plain.cloud.length}`);
     await plain.ctx.close();
     return '켜기 전 · 끈 뒤 메뉴 0 · 클라우드 요청 0';
+  });
+
+  await check('모바일 동기화 영역 — 켜진 PC 주소창의 주소를 그대로 연 휴대폰·태블릿(미리 켜 두지 않은 새 기기)에 ‘개인 클라우드 동기화’ 가 표시 설정 다음에 보임 · 변형 주소도 켜짐 · 매개변수 없는 주소는 지금처럼 숨김', async () => {
+    // 실기기 결함(2026-12-04): 앱이 주소창에서 ?sync=preview 를 지워, PC 에서 옮긴 주소로 연 휴대폰에는 메뉴가 없었다
+    const pc = await mk('preview-pc', { viewport: { width: 1280, height: 800 } }, false);
+    await pc.goto(URL + '?sync=preview');
+    await pc.waitForSelector('.verse');
+    const shared = await pc.evaluate(() => location.href);
+    await pc.ctx.close();
+    const heads = async (p) => {
+      await p.click('button[aria-label="설정"]');
+      await p.waitForSelector('.sheet[aria-label="설정"]');
+      await p.waitForTimeout(400);
+      return p.locator('.sheet h3').allTextContents();
+    };
+    const out = [];
+    for (const [name, dev, addr] of [
+      ['phone-shared', devices['iPhone 13'], shared],
+      ['android-shared', devices['Pixel 7'], shared],
+      ['tablet-shared', devices['iPad (gen 7)'], shared],
+      ['phone-variant', devices['Pixel 7'], URL + '?sync=Preview.'],
+    ]) {
+      const p = await mk(name, dev, false);
+      await p.goto(addr);
+      await p.waitForSelector('.verse');
+      const h = await heads(p);
+      const i = h.indexOf('표시');
+      assert(i >= 0 && h[i + 1] === '개인 클라우드 동기화' && h[i + 2] === '백업과 복원', `${name}: ${h.join(' / ')}`);
+      assert(await p.locator('.sync-sec button:has-text("Google 로 로그인")').isVisible(), `${name}: 로그인 단추 안 보임`);
+      assert(p.cloud.length === 0, `${name}: 로그인 전 클라우드 요청 ${p.cloud.length}`);
+      out.push(name);
+      await p.ctx.close();
+    }
+    const bare = await mk('phone-bare', devices['iPhone 13'], false);
+    const hb = await heads(bare);
+    assert(!hb.includes('개인 클라우드 동기화') && !(await bare.evaluate(() => location.search.includes('sync='))), `bare: ${hb.join(' / ')}`);
+    await bare.ctx.close();
+    return `주소 ${new globalThis.URL(shared).search} · 표시됨 ${out.join(', ')} · 매개변수 없는 휴대폰은 숨김`;
   });
 
   await check('로그인하지 않으면 기존 방식 그대로 — 클라우드 요청 0 · 상단 표시 없음 · 설정에 ‘Google 로 로그인’ 과 보내는 범위 안내', async () => {
@@ -296,6 +336,117 @@ async function relogin(p, user = 'user-a') {
     // 컴퓨터 화면에서 표 · 원어가 실제로 보임
     await desk.waitForFunction((h) => [...document.querySelectorAll('.study-entry table')].some((t) => t.innerText.includes('en archē')) && document.body.innerText.includes(h), HEB);
     return '표 · 원어 화면 표시 확인';
+  });
+
+  // DoD-01 (Captain approved 2026-12-04): actual physical devices are a separate
+  // acceptance gate. Browser emulation, including SYNC_REAL=1, cannot pass that gate.
+  // DoD-01 시험용 긴 합성 연구 노트 (AI 연구 결과 모양: 제목 · 문단 · 원어 · 표 · 목록 · 서식이 수십 개)
+  const longAi = () => {
+    const parts = ['<h1 dir="auto">[합성] AI 연구 결과 — 창세기 1장과 요한복음 1장</h1>'];
+    const plain = ['[합성] AI 연구 결과 — 창세기 1장과 요한복음 1장'];
+    for (let i = 1; i <= 40; i++) {
+      parts.push(`<h2 dir="auto">${i}. [합성] 소주제 ${i}</h2>`);
+      const para = `[합성] ${i}번째 해설 — 히브리어 ${HEB} 와 헬라어 ${GRK} 를 비교한다. `.repeat(6);
+      parts.push(`<p dir="auto"><strong>요점 ${i}</strong> <em>강조</em> <span style="color: #305EA8">${para}</span></p>`);
+      plain.push(`${i}. [합성] 소주제 ${i}`, `요점 ${i} 강조 ${para}`);
+      if (i % 5 === 0) {
+        parts.push(`<table><tbody><tr><th><p dir="auto">원어</p></th><th><p dir="auto">음역</p></th><th><p dir="auto">번호</p></th></tr><tr><td><p dir="auto">${GRK}</p></td><td><p dir="auto">en archē ${i}</p></td><td><p dir="auto">${i}</p></td></tr><tr><td><p dir="auto">${HEB}</p></td><td><p dir="auto">bereshit ${i}</p></td><td><p dir="auto">${i + 100}</p></td></tr></tbody></table>`);
+        plain.push(`원어 음역 번호 ${GRK} en archē ${i} ${i} ${HEB} bereshit ${i} ${i + 100}`);
+      }
+      if (i % 4 === 0) {
+        parts.push(`<ul><li dir="auto"><p dir="auto">[합성] 적용 ${i}-가</p></li><li dir="auto"><p dir="auto">[합성] 적용 ${i}-나</p></li></ul>`);
+        plain.push(`• [합성] 적용 ${i}-가`, `• [합성] 적용 ${i}-나`);
+      }
+    }
+    parts.push('<p dir="auto">[합성] 끝 표시 — 마지막 문단</p>');
+    plain.push('[합성] 끝 표시 — 마지막 문단');
+    return study('sy-ai', '[합성] AI 연구 결과 (긴 노트)', { rich: parts.join(''), body: plain.join('\n'), updatedAt: '2026-12-01T02:00:00.000Z' });
+  };
+
+  await check('DoD-01 — 긴 AI 연구 노트 · 원어 · 표 · 서식: 세 기기 + 새 기기에서 누락·손상·중복 없이 표시 · 내용 일치', async () => {
+    // 비교 원칙: 앱 편집기를 거치지 않고 넣은 원본 rich 는 받는 기기에서 보안상 정제(sanitizeRich)되어 저장되므로
+    // 원본과 바이트가 다를 수 있다 (설계). 그래서 제목 · 일반 텍스트 본문은 글자 그대로, 받는 기기끼리 저장본 동일,
+    // 모든 기기 화면 문서(블록 · 서식 · 표 칸 · 글자 순서) 동일, 잘못 겹친 HTML(<p><table>) 없음, 핵심 내용 포함을 확인한다.
+    const ai = longAi();
+    assert(Buffer.byteLength(ai.rich) > 50000, 'long note too short ' + Buffer.byteLength(ai.rich));
+    await put(desk, 'studyNotes', [ai]);
+    await desk.reload(); // IndexedDB 에 직접 넣은 시험 자료를 앱 화면이 다시 읽도록 (다른 시험 준비와 같은 방식)
+    await desk.waitForSelector('.verse');
+    await settled(desk, ['synced', 'conflict', 'pending']);
+    await syncNow(desk);
+    const notes = { 'sy-p1': { origin: 'phone' }, 'sy-ai': { origin: 'desk' } };
+    for (const [id, n] of Object.entries(notes)) {
+      n.src = (await all(n.origin === 'phone' ? phone : desk, 'studyNotes')).find((x) => x.id === id);
+      assert(n.src && n.src.rich.includes(HEB) && n.src.rich.includes(GRK), id + ': source missing');
+      n.stored = {};
+      n.screen = {};
+    }
+    const SCREEN = (entry) => {
+      const body = entry.querySelector('.ProseMirror') ?? entry.querySelector('.rt');
+      const KEEP = /^(H1|H2|H3|P|STRONG|EM|U|S|TABLE|TR|TH|TD|UL|OL|LI|BLOCKQUOTE)$/;
+      const out = [];
+      const walk = (n) => {
+        if (n.nodeType === 3) { const t = n.nodeValue.trim(); if (t) out.push(JSON.stringify(t)); return; }
+        if (n.nodeType !== 1) return;
+        const tag = n.tagName === 'SPAN' && n.style.color ? 'COLOR' : n.tagName;
+        const keep = KEEP.test(tag) || tag === 'COLOR';
+        if (keep) out.push('<' + tag + '>');
+        for (const c of n.childNodes) walk(c);
+        if (keep) out.push('</' + tag + '>');
+      };
+      walk(body);
+      return out.join('').replace(/<P><\/P>/g, '');
+    };
+    const inspect = async (name, p, shot) => {
+      for (const [id, n] of Object.entries(notes)) {
+        const matches = (await all(p, 'studyNotes')).filter((x) => x.id === id);
+        assert(matches.length === 1, `${name} ${id}: missing or duplicate (${matches.length})`);
+        const m = matches[0];
+        assert(m.title === n.src.title && m.body === n.src.body, `${name} ${id}: title/body mismatch`);
+        for (const part of [HEB, GRK, 'en archē', '<strong>', 'color: #305EA8', '<table', '<li']) assert(m.rich.includes(part), `${name} ${id}: rich lacks ${part}`);
+        assert(!/<p[^>]*>\s*<table/.test(m.rich), `${name} ${id}: malformed <p><table> nesting`);
+        if (id === 'sy-ai') assert((m.rich.match(/<table/g) ?? []).length === 8 && m.rich.includes('[합성] 끝 표시'), `${name}: long note truncated`);
+        n.stored[name] = m.rich;
+      }
+      const opened = !(await p.locator('.study').count());
+      if (opened) await p.click('button[aria-label="연구 노트"]');
+      for (const [id, n] of Object.entries(notes)) {
+        const handle = await p.waitForFunction(({ title, heb, grk }) => [...document.querySelectorAll('.study-entry')].find((entry) => {
+          const input = entry.querySelector('input');
+          const table = entry.querySelector('table');
+          return input && input.value === title && table && table.innerText.includes(grk) &&
+            table.innerText.includes('en archē') && entry.innerText.includes(heb) &&
+            table.getBoundingClientRect().width > 0 && table.getBoundingClientRect().height > 0;
+        }) ?? null, { title: n.src.title, heb: HEB, grk: GRK });
+        n.screen[name] = await handle.evaluate(SCREEN);
+        if (id === 'sy-p1' && shot) await handle.evaluate((e) => e.scrollIntoView()), await p.screenshot({ path: path.join(OUT, 'dod01-' + name + '.png') });
+      }
+      if (opened) {
+        const close = p.locator('.study button[aria-label="연구 노트 닫기"]');
+        if (await close.count()) await close.first().click();
+        else await p.click('button[aria-label="연구 노트"]');
+        await p.locator('.study').waitFor({ state: 'detached' });
+      }
+    };
+    for (const [name, p] of Object.entries({ desk, phone, tab })) {
+      await syncNow(p);
+      await inspect(name, p, true);
+    }
+    // 새 기기: 이 계정으로 처음 로그인하는 컴퓨터 — 서버에서 받은 자료만으로 같은 화면
+    const fresh = await mk('newpc', { viewport: { width: 1280, height: 800 } });
+    await login(fresh, 'user-a');
+    await settled(fresh);
+    await inspect('newpc', fresh, true);
+    await fresh.ctx.close();
+    for (const [id, n] of Object.entries(notes)) {
+      const receivers = Object.keys(n.stored).filter((k) => k !== n.origin);
+      assert(receivers.every((k) => n.stored[k] === n.stored[receivers[0]]), `${id}: receivers stored different rich`);
+      const screens = Object.values(n.screen);
+      assert(screens.every((x) => x === screens[0]), `${id}: screen documents differ ` + JSON.stringify(Object.fromEntries(Object.entries(n.screen).map(([k, v]) => [k, v.length]))));
+    }
+    const { rows } = await ctl('/__test/dump');
+    for (const id of Object.keys(notes)) assert(rows.filter((r) => r.kind === 'study' && r.id === id).length === 1, id + ': server duplicate');
+    return `긴 노트 ${Math.round(Buffer.byteLength(notes['sy-ai'].src.rich) / 1024)}KB · 표 8 · 4개 브라우저(PC · 휴대폰 · 태블릿 · 새 PC) 화면 문서 동일 · 중복 0 — 실제 기기 확인 별도`;
   });
 
   await check('오프라인에서 쓴 기록 → 상태 ‘오프라인’ · 기기에 저장 → 다시 연결되면 자동으로 보냄', async () => {
@@ -458,7 +609,7 @@ async function relogin(p, user = 'user-a') {
     await openSettings(desk);
     await desk.click('.sync-sec button:has-text("지금 동기화")');
     await desk.waitForFunction(() => document.querySelector('[data-testid="sync-dot"]')?.dataset.status === 'expired');
-    assert(await desk.locator('.sync-sec button:has-text("다시 로그인")').count(), 'no relogin');
+    assert(await desk.locator('.sync-sec button:has-text("다시 로그인")').waitFor().then(() => true, () => false), 'no relogin'); // 상태 점이 먼저 바뀌고 설정 화면이 뒤따라 그려진다
     assert((await all(desk, 'notes')).some((n) => n.id === 'sy-n3'), 'local');
     await relogin(desk);
     await settled(desk);
@@ -468,7 +619,7 @@ async function relogin(p, user = 'user-a') {
       await p.reload();
       await p.waitForFunction(() => document.querySelector('[data-testid="sync-dot"]')?.dataset.status === 'expired');
       await openSettings(p);
-      assert(await p.locator('.sync-sec button:has-text("다시 로그인")').count(), 'no relogin button');
+      assert(await p.locator('.sync-sec button:has-text("다시 로그인")').waitFor().then(() => true, () => false), 'no relogin button');
       await relogin(p);
       await settled(p);
     }
@@ -494,7 +645,8 @@ async function relogin(p, user = 'user-a') {
     await openSettings(tab);
     const m = await tab.locator('.sync-warn').innerText();
     await tab.locator('.sync-sec').screenshot({ path: path.join(OUT, 'tablet-account.png') });
-    assert(m.includes('user-a@example.test') && m.includes('새 계정과 합치기'), m);
+    // 안내에 나오는 이전 계정 주소: 가짜 서버는 user-a@example.test, 실제 서버는 시험 계정 이메일
+    assert(m.includes(REAL ? backend.email('user-a') : 'user-a@example.test') && m.includes('새 계정과 합치기'), m);
     assert(!(await ctl('/__test/dump')).rows.some((r) => r.user_id === 'user-b'), 'sent to user-b without asking');
     await tab.click('.sync-warn button:has-text("로그아웃 (아무것도 보내지 않음)")');
     await tab.waitForSelector('.sync-sec button:has-text("Google 로 로그인")');
