@@ -192,16 +192,21 @@ export const DEFAULT_SETTINGS: Settings = {
   guide: { auto: true, seen: [] },
 };
 
-/** 연구 식별 색 — 차분한 파스텔. 번호 글자는 같은 색의 짙은 톤(CSS)으로 대비를 확보한다 */
+/**
+ * 연구 식별 색. `hex` 는 저장되는 색 ID(예전 파스텔 값 — 바꾸지 않는다: 기존 노트 · 백업 · 동기화 호환),
+ * `paint` 는 화면에 칠하는 색(선명한 기준색). 화면은 이 기준색 하나에서 강도만 달리해 쓴다 (research.css):
+ * 색 고르기 단추 = 기준색 그대로, 본문 강조 배경 = 연하게, 괄호 · 연결선 · 연결점 · 왼쪽 막대 = 중간.
+ * 색만으로 구별하지 않도록 연구 번호는 그대로 둔다.
+ */
 export const RESEARCH_COLORS = [
-  { hex: '#8DB0DC', name: '하늘' },
-  { hex: '#9BC88E', name: '연두' },
-  { hex: '#B39CD9', name: '라벤더' },
-  { hex: '#E3AE78', name: '살구' },
-  { hex: '#D896A6', name: '장미' },
-  { hex: '#7FBDB4', name: '청록' },
-  { hex: '#D2BA62', name: '겨자' },
-  { hex: '#98A4BE', name: '회청' },
+  { hex: '#8DB0DC', paint: '#3978C5', name: '파랑' },
+  { hex: '#9BC88E', paint: '#32965D', name: '초록' },
+  { hex: '#B39CD9', paint: '#8957C7', name: '보라' },
+  { hex: '#E3AE78', paint: '#D98232', name: '주황' },
+  { hex: '#D896A6', paint: '#CE5276', name: '장미' },
+  { hex: '#7FBDB4', paint: '#218F95', name: '청록' },
+  { hex: '#D2BA62', paint: '#C5A02E', name: '금색' },
+  { hex: '#98A4BE', paint: '#64748B', name: '회청' },
 ] as const;
 
 export const chapterKey = (r: ChapterRef) => `${r.translationId}:${r.book}:${r.chapter}`;

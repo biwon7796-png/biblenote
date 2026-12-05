@@ -253,7 +253,7 @@ const fmt = (g) => `괄호 ${g.vis}쌍 · 출발 (${Math.round(g.x1)}, ${Math.ro
       const g = await geometry(p);
       assert(Math.abs(g.x1 - a.x1) < 0.5 && Math.abs(g.y1 - a.y1) < 0.5, '위치 바뀜');
       if (t === 'dark') await p.screenshot({ path: path.join(OUT, 'pc-dark.png') });
-      return `stroke ${g.stroke} (--curve ${g.curveVar})`;
+      return `stroke ${g.stroke}`;
     });
   }
   await check('연결 범위가 화면 밖이면 곡선 · 괄호를 그리지 않고 원래 왼쪽 막대로', async () => {

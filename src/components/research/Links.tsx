@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { StudyNote } from '../../types';
 import { richForPrint } from '../../editor/format';
-import { numText } from '../../lib/refs';
+import { numText, paint } from '../../lib/refs';
 
 /** 활성 강조 상자가 절 상자보다 왼쪽으로 더 칠해지는 폭 — research.css `.verse.v-active` box-shadow 와 같은 값 */
 const HL_LEFT = 6;
@@ -20,7 +20,7 @@ const ARM = 7;
  * 강조 상자 오른쪽 바깥 → 연구 제목 연결점으로 가므로 본문 · 필기 위를 지나지 않는다.
  * 좌표는 모두 그때그때 실제 상자 크기에서 계산한다 (글자 크기 · 줄 간격 · 필기 줄바꿈 · 패널 너비 · 스크롤 · 테마와 무관).
  */
-export function CurveOverlay({ activeId, version }: { activeId: string | null; version: unknown }) {
+export function CurveOverlay({ activeId, color, version }: { activeId: string | null; color?: string; version: unknown }) {
   const [geo, setGeo] = useState<{ x1: number; y1: number; x2: number; y2: number } | null>(null);
   const [brackets, setBrackets] = useState<{ lx: number; la: number; rx: number; top: number; bottom: number }[]>([]);
   useEffect(() => {
@@ -98,7 +98,7 @@ export function CurveOverlay({ activeId, version }: { activeId: string | null; v
   const { x1, y1, x2, y2 } = geo;
   const dx = Math.max(12, (x2 - x1) * 0.5);
   return (
-    <svg className="curve-overlay" aria-hidden="true" data-curve={activeId ?? ''}>
+    <svg className="curve-overlay" aria-hidden="true" data-curve={activeId ?? ''} style={color ? { ['--rc' as string]: color } : undefined}>
       {brackets.map((b, i) => (
         <g key={i}>
           <path className="bracket left" d={`M ${b.lx + b.la} ${b.top} H ${b.lx} V ${b.bottom} H ${b.lx + b.la}`} />
@@ -193,7 +193,7 @@ export function AnnotationCard(p: {
   const html = richForPrint(p.note.rich);
   const id = `annot-${p.note.id}`;
   return (
-    <section className={`annot ${p.open ? 'open' : ''}`} style={{ ['--rc' as string]: p.color }} data-annot={p.note.id}>
+    <section className={`annot ${p.open ? 'open' : ''}`} style={{ ['--rc' as string]: paint(p.color) }} data-annot={p.note.id}>
       <button type="button" className="annot-head" aria-expanded={p.open} aria-controls={id} onClick={p.onToggle}>
         <span className="annot-book" aria-hidden="true">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round">

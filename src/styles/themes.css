@@ -100,6 +100,7 @@
     --v-active: rgba(230, 190, 110, 0.14);
     --sel-bg: rgba(130, 150, 230, 0.2);
     --curve: #e0857f;
+    --rc-wash: 20%;
     --inv: 1;
     color-scheme: dark;
   }
