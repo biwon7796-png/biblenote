@@ -4,6 +4,7 @@
  */
 import {
   dedupeRanges,
+  formatRange,
   type BookName,
   type Resource,
   type ScriptureRange,
@@ -235,6 +236,13 @@ async function fromReader(o: Obj, name: string, books: BookName[]): Promise<Cand
   const ov = Array.isArray(o.overview) ? (o.overview as unknown[]).filter((x): x is string => typeof x === 'string') : [];
   if (ov.length) sections.push({ title: '개관', kind: 'overview', text: ov.join('\n\n'), refs: passage });
   if (s(o.centralMessage)) sections.push({ title: '중심 메시지', kind: 'overview', text: s(o.centralMessage)!, refs: passage });
+  const keyVerses = Array.isArray(o.keyVerses) ? o.keyVerses : [];
+  const keyRefs = dedupeRanges(keyVerses.flatMap((entry): ScriptureRange[] => {
+    if (typeof entry === 'string') return parseRefs(entry, books);
+    if (typeof entry !== 'number' || !Number.isInteger(entry) || entry < 1 || !passage[0]) return [];
+    return [{ book: passage[0].book, c1: passage[0].c1, v1: entry }];
+  }));
+  if (keyRefs.length) sections.push({ title: '핵심 구절', kind: 'section', text: keyRefs.map((ref) => formatRange(ref, books)).join('\n'), refs: keyRefs });
   for (const sec of arr(o.sections)) {
     const refs: ScriptureRange[] = book && Number.isInteger(p.chapter) && Number.isInteger(sec.v1) ? [{ book, c1: p.chapter as number, v1: sec.v1 as number, ...(Number.isInteger(sec.v2) ? { v2: sec.v2 as number } : {}) }] : [];
     const paras = Array.isArray(sec.paragraphs) ? (sec.paragraphs as unknown[]).filter((x): x is string => typeof x === 'string') : s(sec.text) ? [s(sec.text)!] : [];
@@ -263,7 +271,7 @@ async function fromReader(o: Obj, name: string, books: BookName[]): Promise<Cand
       refs: passage,
       crossRefs: dedupeRanges(links.flatMap((l) => parseRefs(s(l.ref) ?? '', books))),
       lemmas: cards.flatMap((x) => [s(x.lemma), s(x.form)].filter((v): v is string => !!v)),
-      topics: [],
+      topics: Array.isArray(o.topics) ? o.topics.filter((topic): topic is string => typeof topic === 'string') : [],
       version: s(o.version),
       authority: {
         professionalStatus: s(o.professionalStatus),

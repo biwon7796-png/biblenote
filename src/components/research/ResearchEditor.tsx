@@ -1,10 +1,11 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useId, useRef, useState } from 'react';
 import type { Editor } from '@tiptap/react';
 import { RESEARCH_COLORS, type StudyNote, type StudySource } from '../../types';
 import type { StudyPatch } from '../../data/useStudyNotes';
 import type { RichEditorHandle } from '../../editor/RichEditor';
 import { Popover } from '../Popover';
 import { numText } from '../../lib/refs';
+import { RESEARCH_TAG_SUGGESTIONS } from '../../lib/researchTags';
 import '../../editor/rich.css';
 
 import { loadEditor, loadedEditor } from '../../editor/load';
@@ -49,6 +50,7 @@ export function ResearchEditor(p: Props) {
   const [editor, setEditor] = useState<Editor | null>(null);
   const [menu, setMenu] = useState<HTMLElement | null>(null);
   const [tagDraft, setTagDraft] = useState('');
+  const tagSuggestions = useId();
   const title = useRef<HTMLInputElement>(null);
   const body = useRef<RichEditorHandle | null>(null);
   // 편집기(지연 로딩)가 아직 열리지 않았을 때 Enter → 열리는 즉시 본문으로 커서를 옮긴다
@@ -211,6 +213,7 @@ export function ResearchEditor(p: Props) {
             value={tagDraft}
             placeholder="+ 태그"
             aria-label="태그 추가"
+            list={tagSuggestions}
             onChange={(e) => setTagDraft(e.target.value)}
             onKeyDown={(e) => {
               if ((e.key === 'Enter' || e.key === ',') && !e.nativeEvent.isComposing) {
@@ -220,6 +223,9 @@ export function ResearchEditor(p: Props) {
             }}
             onBlur={addTag}
           />
+          <datalist id={tagSuggestions}>
+            {RESEARCH_TAG_SUGGESTIONS.filter((tag) => !p.note.tags?.includes(tag)).map((tag) => <option key={tag} value={tag} />)}
+          </datalist>
         </div>
         {Mod ? (
           <Mod.RichToolbar editor={editor} />

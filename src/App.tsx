@@ -44,6 +44,7 @@ import type { VerseRef } from './types';
 import { getSection } from './library/store';
 // 연구 모드 전용 화면은 연구 모드에 들어갈 때 불러온다 (첫 화면 용량 유지)
 const ResearchList = lazy(() => import('./components/research/ResearchList').then((m) => ({ default: m.ResearchList })));
+const ResearchHistory = lazy(() => import('./components/research/ResearchHistory'));
 // 설교 준비 모드는 그 모드에 들어갈 때 불러온다
 const sermonUI = () => import('./sermon/SermonUI');
 const SermonSidebar = lazy(() => sermonUI().then((m) => ({ default: m.SermonSidebar })));
@@ -205,10 +206,10 @@ export default function App() {
   const chapters = useMemo(() => (index ? flatChapters(index) : []), [index]);
   const pos = chapters.findIndex((c) => ref && chapterKey(c) === key);
   const go = useCallback(
-    (r: ChapterRef) => {
+    (r: ChapterRef, scrollY = 0) => {
       flushSaves();
       window.getSelection()?.removeAllRanges();
-      update({ last: { ...r, scrollY: 0 } }, true); // 장 이동은 바로 기록
+      update({ last: { ...r, scrollY } }, true); // 장 이동은 바로 기록
       setRef(r);
     },
     [update],
@@ -692,6 +693,9 @@ export default function App() {
   const [sermonPrintOpen, setSermonPrintOpen] = useState(false);
   const [sermonPrinting, setSermonPrinting] = useState<SermonPrintOpts | null>(null);
   const [pendingVerse, setPendingVerse] = useState<{ key: string; verse: number } | null>(null);
+  const [historyFor, setHistoryFor] = useState<string | null>(null);
+  const [historyReturn, setHistoryReturn] = useState<{ chapter: ChapterRef; scrollY: number } | null>(null);
+  const historyScroll = useRef(0);
   const [sermonW, setSermonW] = useState({ list: 0, work: 0 });
   const smListW = sermonW.list || s.sermonPanels.list || Math.round(Math.min(420, Math.max(250, window.innerWidth * 0.25)));
   const smWorkW = sermonW.work || s.sermonPanels.work || Math.round(Math.min(760, Math.max(380, window.innerWidth * 0.4)));
@@ -732,6 +736,27 @@ export default function App() {
     if (chapterKey(target) !== key) go(target);
     setPendingVerse({ key: chapterKey(target), verse: first.verse });
     if (!wide) setSermonSheet(false);
+  };
+  const showHistory = !pure && mode !== 'sermon';
+  const historyOpen = showHistory && historyFor === key;
+  const toggleHistory = () => {
+    if (!historyOpen) historyScroll.current = window.scrollY;
+    setHistoryFor(historyOpen ? null : key);
+  };
+  const goHistoryVerse = (target: VerseRef) => {
+    if (!ref) return;
+    setHistoryReturn({ chapter: ref, scrollY: historyScroll.current });
+    setHistoryFor(null);
+    goRefs([target]);
+  };
+  const returnToHistoryLocation = () => {
+    if (!historyReturn) return;
+    const { chapter, scrollY } = historyReturn;
+    setHistoryReturn(null);
+    setHistoryFor(null);
+    setPendingVerse(null);
+    if (chapterKey(chapter) === key) window.scrollTo(0, scrollY);
+    else go(chapter, scrollY);
   };
   const addMaterial = (m: Omit<Material, 'id' | 'createdAt'>) => {
     if (!activeSermon) return toast('먼저 설교를 고르거나 새로 만드세요');
@@ -1287,6 +1312,23 @@ export default function App() {
                       다른 번역본 ↗
                     </button>
                   )}
+                  {showHistory && ref && <div className="research-history">
+                    <button type="button" className="rh-trigger" aria-expanded={historyOpen} aria-controls="research-history-content" onClick={toggleHistory}>연구 기록</button>
+                    {historyReturn && <button type="button" className="rh-trigger" onClick={returnToHistoryLocation}>이전 연구 위치로 돌아가기</button>}
+                    <div id="research-history-content" hidden={!historyOpen}>
+                      {historyOpen && <Suspense fallback={<p role="status">연구 기록 불러오는 중…</p>}>
+                        <ResearchHistory key={key} chapter={ref} label={label} index={index} verses={text.verses.map((v) => v.v)}
+                          notes={chapterStudies.filter((note) => !isEmptyStudy(note))} resources={lib.forChapter(ref.book, ref.chapter).linked}
+                          notesForChapter={study.forChapter} onVerse={goHistoryVerse}
+                          onNote={(note, fromConnection) => {
+                            if (fromConnection) setHistoryReturn({ chapter: ref, scrollY: historyScroll.current });
+                            setHistoryFor(null);
+                            activate(note.id, { scroll: true });
+                          }}
+                          onResource={(id) => openLibrary(id)} />
+                      </Suspense>}
+                    </div>
+                  </div>}
                 </>
               }
               rootRef={rootRef}
