@@ -269,7 +269,7 @@ main(동기화 #16 · #18) 병합 · 도구 모음 사진 아이콘 추가 뒤 �
 - **별도 작업으로 남김**: 약 1000px 폭에서 위쪽 도구줄의 마지막 보기 모드 단추가 도구 아이콘과 겹친다(1100px 이상은 정상).
 - **HOLD 유지**: 실제 기기 검증과 실제 색각 이상 사용자 확인.
 
-## 6-7. Binder 2단계 — Markdown 가져오기 · 내보내기 (PR #37 · Draft, 운영 반영 전)
+## 6-7. Binder 2단계 — Markdown 가져오기 · 내보내기 (PR #37)
 
 원칙: **지식을 자유롭게 가져오고, 평생 축적하며, 언제든 다시 가지고 나갈 수 있다.** 설계 · 보존 범위 · 손실 목록은 [BINDER-PLAN.md](BINDER-PLAN.md) 2단계 절.
 
@@ -289,7 +289,13 @@ main(동기화 #16 · #18) 병합 · 도구 모음 사진 아이콘 추가 뒤 �
   - 새 `markdown` **36/36** (최종 빌드 `index-C-XwCFos.js`) — 손실 기록: 성경 주소가 앱 표기로 바뀜(같은 본문), 형광펜 · 글자색 · 밑줄(HTML) 알림.
   - 회귀(커밋 16d42bb 빌드 · 세 가지 빌드): e2e 32 · editor 29 · marks 27 · research 42 · sermon 55 · library 36 · selection 14 · explore 23 · guide 14 · sermon-print 11 · editor-format 19 · research-paste 23 · images 35 · ai-import 15 · chatgpt-diagram 15 · tts 21 · ideas 35 · research-history 10 · general-research 21 · orig-fonts 11 · sync 24 · image-sync 24 — **537/537**. 그 뒤 바뀐 것은 Markdown 내보내기 글자 이스케이프 · 합친 파일 제목 단계뿐(새 코드만 사용)이고 최종 빌드에서 markdown 36/36 다시 확인.
   - PWA 갱신(main 28d61dd 빌드 → 최종 빌드, 같은 격리 프로필): **11/11**(새 서비스 워커 · 이전 번들 제거 · IndexedDB 완전 일치 · 오프라인) + 이전 판 자료(직접 쓴 개요 · 관련 본문 연결 · 연구 노트) Markdown 내보내기 **5/5**, 내보낸 뒤 원본 그대로.
-- **바꾸지 않은 것**: 운영 DB · Supabase · 결제 · 가입 정책 · 동기화 대상.
+- **최신 main 통합** (PR #35 연결선 · 색 체계, #38 기록 · 통합 커밋 `ca90027`)
+  - 충돌 3곳: `App.tsx` · `ResearchList.tsx` 는 양쪽 유지(연구 색 `paint()` + Markdown 고르기), `HANDOFF.md` 는 PR #35 기록을 6-6 그대로 두고 이 절을 6-7 로.
+  - `research.css` · `SermonUI.tsx` 는 자동 병합(PR #35 괄호 · 연결선 · 색 규칙 그대로).
+  - ZIP 가져오기 안전 보강: 실제로 푼 크기로 상한(항목 50MB · 전체 200MB, 크기를 속인 압축 폭탄은 상한에서 중단), 위험 경로(`..` · 절대 · 드라이브 · `\` · 제어 문자) 건너뜀, 로컬 헤더 확인, 같은 이름 그림이 여러 폴더에 있으면 이름만으로 고르지 않고 알림. 내보낼 때 같은 파일 이름은 `… (2).md`.
+  - 통합 빌드 로컬 시험 **750/750**: markdown 38 · research-colors 17 · curve-link 16 · theme 15 · visual-qa 44 · sermon-edit 84 · e2e 32 · editor 29 · marks 27 · research 42 · sermon 55 · library 36 · selection 14 · explore 23 · guide 14 · sermon-print 11 · editor-format 19 · research-paste 23 · images 35 · ai-import 15 · chatgpt-diagram 15 · tts 21 · ideas 35 · research-history 10 · general-research 21 · orig-fonts 11 · sync 24 · image-sync 24.
+  - PWA 갱신(main `a3ac40e` 빌드 → 통합 빌드, 저장 색 ID 가 있는 연구 노트 포함): **11/11** · 이전 판 자료 Markdown 내보내기 **5/5**.
+- **바꾸지 않은 것**: 운영 DB · Supabase 인증 · 가입 · 결제 정책 · 동기화 대상 · 저장 색 ID · 전문 연구 승인 표시.
 - **HOLD 유지**: 실제 태블릿, 실제 기기 한글 IME, 운영 클라우드 동기화 검증. 이번 시험은 휴대폰 크기 에뮬레이션.
 - **남은 위험**
   - 성경 주소는 적힌 대로가 아니라 앱 표기로 나간다(뜻은 같음). 앱이 읽지 못하는 주소 표기는 가져올 때 알리고 연결하지 않는다.
@@ -301,7 +307,7 @@ main(동기화 #16 · #18) 병합 · 도구 모음 사진 아이콘 추가 뒤 �
 
 정상 운영 단계. **새로운 대규모 기능 확장은 당분간 중단한다.**
 
-1. Binder Stage 2(Markdown 가져오기 · 내보내기)는 PR #37 Draft — Captain 검토 · 승인 뒤 병합 · 운영 반영, 운영 주소에서 `markdown` 시험과 PWA 갱신 확인(6-7). 그 다음 Stage 3 통합 내보내기.
+1. Binder Stage 2(Markdown 가져오기 · 내보내기)는 PR #37 — Captain 승인으로 병합 · 운영 반영(6-7). 다음은 Stage 3 통합 내보내기 준비.
 2. 향후 통합 내보내기와 클라우드 동기화 단계에서는 아이디어 노트뿐 아니라 아래 자료의 보존과 이동 가능성도 함께 검토한다.
    - 직접 쓴 장 개요(서재 `lib:` · `origin`)
    - 관련 본문 연결(`xref:`)
