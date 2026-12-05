@@ -299,7 +299,7 @@ main(동기화 #16 · #18) 병합 · 도구 모음 사진 아이콘 추가 뒤 �
   - visual-qa 44 · guide 14 · e2e 32 · curve-link 16 · research-colors 17 · research 42 = **165/165**
 - **바꾸지 않은 것**: 운영 DB · Supabase · 사용자 저장 자료 · 결제 · 가입 정책.
 
-## 6-8. Binder 2단계 — Markdown 가져오기 · 내보내기 (PR #37)
+## 6-8. Binder 2단계 — Markdown 가져오기 · 내보내기 (PR #37 · 2026-12-05 운영 반영)
 
 원칙: **지식을 자유롭게 가져오고, 평생 축적하며, 언제든 다시 가지고 나갈 수 있다.** 설계 · 보존 범위 · 손실 목록은 [BINDER-PLAN.md](BINDER-PLAN.md) 2단계 절.
 
@@ -326,7 +326,41 @@ main(동기화 #16 · #18) 병합 · 도구 모음 사진 아이콘 추가 뒤 �
   - 통합 빌드 로컬 시험 **750/750**: markdown 38 · research-colors 17 · curve-link 16 · theme 15 · visual-qa 44 · sermon-edit 84 · e2e 32 · editor 29 · marks 27 · research 42 · sermon 55 · library 36 · selection 14 · explore 23 · guide 14 · sermon-print 11 · editor-format 19 · research-paste 23 · images 35 · ai-import 15 · chatgpt-diagram 15 · tts 21 · ideas 35 · research-history 10 · general-research 21 · orig-fonts 11 · sync 24 · image-sync 24.
   - PWA 갱신(main `a3ac40e` 빌드 → 통합 빌드, 저장 색 ID 가 있는 연구 노트 포함): **11/11** · 이전 판 자료 Markdown 내보내기 **5/5**.
 - **바꾸지 않은 것**: 운영 DB · Supabase 인증 · 가입 · 결제 정책 · 동기화 대상 · 저장 색 ID · 전문 연구 승인 표시.
-- **HOLD 유지**: 실제 태블릿, 실제 기기 한글 IME, 운영 클라우드 동기화 검증. 이번 시험은 휴대폰 크기 에뮬레이션.
+- **운영 배포** (Captain 승인)
+  - 병합 직전 정합성: PR head는 최신 main(`dd12b98`)을 포함했고 충돌은 없었다. 통합 커밋 `bfbf4e3`에서 같은 빌드 시험이 모두 통과했다.
+  - 병합 시점 head는 `2a8bd73`이었다. `bfbf4e3` 뒤에 들어온 커밋은 문서(`HANDOFF.md` · `BINDER-PLAN.md`)만 바꿨다. 코드는 시험한 것과 같다.
+  - PR #37 병합 `425a1af`, GitHub Pages 실행 47531144057 성공.
+  - 운영 진입 번들: `index-BFx4zIjl.js` → `index-eejn-0GD.js`.
+- **운영 주소 확인** (격리 브라우저 · 합성 자료만, 운영 DB · Supabase 쓰기 없음)
+  - **Markdown · ZIP 가져오기 · 내보내기**: `markdown` **38/38**.
+    - 가져오기: .md 파일, Obsidian ZIP(하위 폴더 · `![[그림]]`), Notion, AI 답변 붙여넣기.
+    - ZIP 안전: 압축 폭탄, 위험 경로.
+    - 위험 HTML 차단.
+    - 내보내기: 한 개, 여러 개(ZIP · 합치기), 그림 3방식.
+    - 내보낸 ZIP 다시 가져오기, JSON 백업 호환, 오프라인, 300개 대량 처리.
+  - **회귀**: e2e 32 · visual-qa 44 · guide 14 · curve-link 16 · research-colors 17 · research 42 · research-history 10 · general-research 21 · ideas 35 · library 36 · sermon 55 · sermon-edit 84 · selection 14 · marks 27 · editor 29 · explore 23 · theme 15.
+  - markdown 포함 합계 **552/552**.
+- **운영 PWA 갱신 · 기존 사용자 자료 보존** (같은 격리 프로필)
+  - 병합 전, 이전 운영 판(`index-BFx4zIjl.js`)에 합성 자료를 넣었다.
+    - 연구 노트 2(서식 · 히브리어), 밑줄 1, 형광펜 1, 필기 1, 관련 본문 연결 1, 설교 1, 아이디어 노트 1.
+    - 연구 서재 '직접 작성' 개요 1은 이전 판 화면에서 만들었다.
+    - 이전 판 화면에 모두 보이는지 확인했다(7/7).
+  - `sw-update` before → 배포 → after **11/11**: 새 서비스 워커 활성화, 이전 진입 번들 캐시 제거, IndexedDB 4개 저장소 완전 일치, 오프라인에서 새 판 열림, 콘솔 오류 0.
+  - 새 판에서 같은 자료가 모두 보인다.
+  - 이전 판 자료 4종(연구 노트 · 설교 · 아이디어 · 서재 개요)을 Markdown으로 내보냈다. `underlines` · `notes` · `studyNotes`는 내보내기 뒤에도 완전히 같다.
+  - `meta`에서는 두 키가 달라졌다. 둘 다 사용자 내용이 아니다.
+    - `settings`: 시험이 보기 모드와 패널을 바꾸며 저장된 화면 설정이다.
+    - 합성 아이디어의 `chars`: 시드에 일부러 틀린 값(22)을 넣었고, 앱 규칙(공백 제외 18)으로 다시 계산됐다.
+  - `chars` 재계산 원인은 아이디어 노트 Stage 1의 동작이다(PR #31, 이번 변경 아님). 패널을 닫으면 열었던 노트를 `flush`로 다시 저장하고, 이때 파생 값(`snippet` · `chars`)을 다시 계산한다. `updatedAt`은 그대로다.
+  - 앱이 만든 값과 같은 `chars`로 넣은 아이디어는 운영 판에서 열기 → 내보내기 → 닫기 뒤에도 머리와 본문이 완전히 같았다.
+- **HOLD** (구분해 남김 · 이번에 검증하지 않음)
+  - **실제 기기**: 실제 휴대폰 · 태블릿, 실제 기기 한글 IME 입력. 이번 시험은 브라우저 에뮬레이션(320 · 390 · 820 · 1440)이다.
+  - **외부 서비스 · 계정**
+    - 운영 클라우드 동기화(Supabase)를 실제 계정으로 확인하지 않았다. 동기화 대상은 바꾸지 않았다.
+    - 실제 Google 로그인도 확인하지 않았다.
+  - **실제 외부 파일**: 실제 사용자의 Notion · Obsidian 최신 내보내기 파일은 쓰지 않았다. 합성 파일(현재 알려진 형식)로만 시험했다.
+  - **규모**: 수천 개 · 수백 MB ZIP. 실측은 300개 · 372KB(힙 40MB)까지만 했다. 상한은 항목 50MB · 전체 200MB · 글 하나 5MB다.
+  - **이전 기록 (이번 변경과 무관, 그대로 남음)**: 6-5절 후속 경미 결함 두 건(연구 서재 Escape 닫기 간헐 실패, 주석 모드 선택 상자 간격), 6-6절 실제 색각 이상 사용자 확인.
 - **남은 위험**
   - 성경 주소는 적힌 대로가 아니라 앱 표기로 나간다(뜻은 같음). 앱이 읽지 못하는 주소 표기는 가져올 때 알리고 연결하지 않는다.
   - Notion 은 내보내기 형식이 자주 바뀐다 — 지금은 속성 줄 · 32자리 id 이름 · 상대 경로 그림을 읽는다(데이터베이스 CSV 는 대상 아님).
@@ -337,7 +371,7 @@ main(동기화 #16 · #18) 병합 · 도구 모음 사진 아이콘 추가 뒤 �
 
 정상 운영 단계. **새로운 대규모 기능 확장은 당분간 중단한다.**
 
-1. Binder Stage 2(Markdown 가져오기 · 내보내기)는 PR #37 — Captain 승인으로 병합 · 운영 반영(6-8). 다음은 Stage 3 통합 내보내기 준비.
+1. Binder Stage 2(Markdown 가져오기 · 내보내기)는 PR #37로 병합 · 운영 반영을 마쳤다(6-8, 운영 552/552 · PWA 갱신 11/11). 남은 HOLD는 6-8절에 구분해 두었다. 다음은 Stage 3 통합 내보내기 준비.
 2. 향후 통합 내보내기와 클라우드 동기화 단계에서는 아이디어 노트뿐 아니라 아래 자료의 보존과 이동 가능성도 함께 검토한다.
    - 직접 쓴 장 개요(서재 `lib:` · `origin`)
    - 관련 본문 연결(`xref:`)
