@@ -416,7 +416,7 @@ button { font: inherit; color: inherit; }
 }
 @media (max-width: 380px) {
   .tb-title { font-size: 15px; }
-  .icon-btn { width: 33px; }
+  .icon-btn { width: 31px; }
   .tb-brand { margin-right: 4px; padding-right: 0; border-right: 0; }
   .tb-logo { height: 22px; }
 }
@@ -426,13 +426,16 @@ button { font: inherit; color: inherit; }
 }
 @media (max-width: 420px) {
   .tb-brand { display: none; }
+  /* 아이디어 노트 단추가 더해져도 장 제목이 잘리지 않게 단추 사이 틈을 없앤다 */
+  .tb-tools { gap: 0; }
+  .icon-btn { width: 32px; }
 }
 .set-help .btn { width: 100%; justify-content: center; }
 /* 아주 좁은 화면: 장 제목·도구가 우선, 로고는 설정 → 정보에서 */
 @media (max-width: 340px) {
   .tb-brand { display: none; }
-  .icon-btn { width: 31px; }
-  .tb-title { padding: 6px 4px; margin-left: -4px; gap: 3px; font-size: 14px; }
+  .icon-btn { width: 29px; }
+  .tb-title { padding: 6px 2px; margin-left: -2px; gap: 3px; font-size: 13.5px; }
   .tb-title svg { display: none; }
 }
 

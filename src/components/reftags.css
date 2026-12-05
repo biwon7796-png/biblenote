@@ -1,0 +1,23 @@
+/* 성경 주소로 절 고르기 · 태그 칸 — 설교 작업실과 아이디어 노트가 함께 쓴다 (components/RefTags.tsx) */
+.popover.sm-pick { z-index: 60; width: min(340px, calc(100vw - 16px)); padding: 12px; }
+.sm-pick-form { display: flex; flex-direction: column; gap: 8px; }
+.sm-pick-title { font-size: 13.5px; color: var(--ink); }
+.sm-pick-row { display: flex; gap: 6px; }
+.sm-pick-row input {
+  flex: 1; min-width: 0; border: 1px solid var(--rule-strong); border-radius: 8px; padding: 6px 8px;
+  background: var(--surface); color: var(--ink); font: inherit; font-size: 16px;
+}
+.sm-pick-row .sm-btn { white-space: nowrap; }
+.sm-pick-err { margin: 0; font-size: 12.5px; color: var(--danger, #b3261e); }
+.sm-pick-hint { margin: 0; font-size: 12px; color: var(--muted); line-height: 1.5; }
+.sm-pick-go {
+  border: 1px solid var(--brand); background: var(--brand); color: var(--on-brand); border-radius: 8px;
+  padding: 5px 10px; font: inherit; font-size: 13px; cursor: pointer; white-space: nowrap;
+}
+.sm-pick-go:disabled { background: color-mix(in srgb, var(--brand) 35%, var(--surface)); border-color: transparent; cursor: default; }
+/* 태그: 이름을 누르면 고치기 */
+.sm-tags { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
+.sm-tags .rx-tag-input { border: 0; background: none; width: 6em; }
+.sm-tags .chip-on .sm-tag-name { padding: 0; color: inherit; font-size: inherit; }
+.sm-tags .chip-on.editing { border-color: var(--brand); color: var(--brand); }
+.sm-tag-add { border: 0; background: none; padding: 2px; font: inherit; font-size: 12.5px; color: var(--brand); cursor: pointer; }
