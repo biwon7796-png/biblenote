@@ -269,7 +269,37 @@ main(동기화 #16 · #18) 병합 · 도구 모음 사진 아이콘 추가 뒤 �
 - **별도 작업으로 남김**: 약 1000px 폭에서 위쪽 도구줄의 마지막 보기 모드 단추가 도구 아이콘과 겹친다(1100px 이상은 정상).
 - **HOLD 유지**: 실제 기기 검증과 실제 색각 이상 사용자 확인.
 
-## 6-7. Binder 2단계 — Markdown 가져오기 · 내보내기 (PR #37)
+## 6-7. 위쪽 도구줄 반응형 정리 (PR #36 · 2026-12-05 운영 반영)
+
+- **문제**
+  - 1000–1279px에서는 로고, 장 제목, 장 이동, 보기 모드, 도구 단추를 한 줄에 모두 놓았다.
+  - 그래서 마지막 모드 단추(설교 준비)가 도구 아이콘에 겹쳤다. 이전 측정으로는 1000px에서 75px였다.
+  - 장 제목도 잘렸다.
+  - 주석 모드는 보조 단추가 넓어 1100px 아래에서 가로 스크롤이 생겼고, 1440px에서도 제목이 잘렸다.
+- **변경** (`src/styles/research.css`, CSS만)
+  - ≤1279px: 보기 모드 줄을 머리 아래 둘째 줄로 내렸다. 예전에는 ≤999px에만 이렇게 했다.
+  - 1280–1599px 주석 모드: 둘째 줄을 쓴다(`:root:has(.annot-filter)`).
+  - 1280–1439px: 모드 단추는 짧은 이름(읽기 · 연구 · 주석 · 설교)을 쓴다. 긴 이름은 `title`에 남는다.
+  - 단추 제거나 동작 변경은 없다. `wide`(≥1000px) 패널 배치도 그대로다.
+- **폭 검사** (Playwright, 195경우)
+  - 폭: 1000 · 1024 · 1050 · 1100 · 1180 · 1279 · 1280 · 1360 · 1439 · 1440 · 1599 · 1600 · 1920
+  - 모드: 읽기 · 순수 읽기 · 연구 · 주석 · 설교
+  - 제목: 창세기 1장 · 데살로니가전서 5장 · 시편 119편
+  - 확인 항목: 겹침 없음, 모드 줄 안 넘침 없음, 가로 스크롤 없음, 제목 안 잘림
+  - 결과: 수정 전 88건 실패, 수정 후 0건. 한 줄 배치일 때 도구 단추와의 최소 간격은 81px다.
+- **최신 main 정합성**
+  - PR #35(d4a93f0)와 인수인계 기록(#38)을 병합했고 충돌은 없었다.
+  - PR #35의 `research.css` 변경(연결선 · 색 체계)은 그대로 남아 있다.
+  - 같은 빌드 결과: curve-link 16/16, research-colors 17/17, research 42/42, visual-qa 44/44, guide 14/14, e2e 32/32.
+- **운영 배포**
+  - PR #36 병합 `b6b5ecf`, GitHub Pages 실행 47528974296 성공.
+  - 운영 진입 번들: `index-Fzig6mhX.js` → `index-BFx4zIjl.js`.
+- **운영 주소 확인** (격리 브라우저 · 합성 자료만, 운영 DB 쓰기 없음)
+  - 폭 검사 195/195
+  - visual-qa 44 · guide 14 · e2e 32 · curve-link 16 · research-colors 17 · research 42 = **165/165**
+- **바꾸지 않은 것**: 운영 DB · Supabase · 사용자 저장 자료 · 결제 · 가입 정책.
+
+## 6-8. Binder 2단계 — Markdown 가져오기 · 내보내기 (PR #37)
 
 원칙: **지식을 자유롭게 가져오고, 평생 축적하며, 언제든 다시 가지고 나갈 수 있다.** 설계 · 보존 범위 · 손실 목록은 [BINDER-PLAN.md](BINDER-PLAN.md) 2단계 절.
 
@@ -290,7 +320,7 @@ main(동기화 #16 · #18) 병합 · 도구 모음 사진 아이콘 추가 뒤 �
   - 회귀(커밋 16d42bb 빌드 · 세 가지 빌드): e2e 32 · editor 29 · marks 27 · research 42 · sermon 55 · library 36 · selection 14 · explore 23 · guide 14 · sermon-print 11 · editor-format 19 · research-paste 23 · images 35 · ai-import 15 · chatgpt-diagram 15 · tts 21 · ideas 35 · research-history 10 · general-research 21 · orig-fonts 11 · sync 24 · image-sync 24 — **537/537**. 그 뒤 바뀐 것은 Markdown 내보내기 글자 이스케이프 · 합친 파일 제목 단계뿐(새 코드만 사용)이고 최종 빌드에서 markdown 36/36 다시 확인.
   - PWA 갱신(main 28d61dd 빌드 → 최종 빌드, 같은 격리 프로필): **11/11**(새 서비스 워커 · 이전 번들 제거 · IndexedDB 완전 일치 · 오프라인) + 이전 판 자료(직접 쓴 개요 · 관련 본문 연결 · 연구 노트) Markdown 내보내기 **5/5**, 내보낸 뒤 원본 그대로.
 - **최신 main 통합** (PR #35 연결선 · 색 체계, #38 기록 · 통합 커밋 `ca90027`)
-  - 충돌 3곳: `App.tsx` · `ResearchList.tsx` 는 양쪽 유지(연구 색 `paint()` + Markdown 고르기), `HANDOFF.md` 는 PR #35 기록을 6-6 그대로 두고 이 절을 6-7 로.
+  - 충돌 3곳: `App.tsx` · `ResearchList.tsx` 는 양쪽 유지(연구 색 `paint()` + Markdown 고르기), `HANDOFF.md` 는 PR #35 기록을 6-6 그대로 두고 이 절을 뒤로. 이어서 main 의 PR #36(위쪽 도구줄 · 6-7) · #39 기록이 들어와 이 절은 6-8 이 되었다(기존 기록 삭제 없음).
   - `research.css` · `SermonUI.tsx` 는 자동 병합(PR #35 괄호 · 연결선 · 색 규칙 그대로).
   - ZIP 가져오기 안전 보강: 실제로 푼 크기로 상한(항목 50MB · 전체 200MB, 크기를 속인 압축 폭탄은 상한에서 중단), 위험 경로(`..` · 절대 · 드라이브 · `\` · 제어 문자) 건너뜀, 로컬 헤더 확인, 같은 이름 그림이 여러 폴더에 있으면 이름만으로 고르지 않고 알림. 내보낼 때 같은 파일 이름은 `… (2).md`.
   - 통합 빌드 로컬 시험 **750/750**: markdown 38 · research-colors 17 · curve-link 16 · theme 15 · visual-qa 44 · sermon-edit 84 · e2e 32 · editor 29 · marks 27 · research 42 · sermon 55 · library 36 · selection 14 · explore 23 · guide 14 · sermon-print 11 · editor-format 19 · research-paste 23 · images 35 · ai-import 15 · chatgpt-diagram 15 · tts 21 · ideas 35 · research-history 10 · general-research 21 · orig-fonts 11 · sync 24 · image-sync 24.
@@ -307,12 +337,12 @@ main(동기화 #16 · #18) 병합 · 도구 모음 사진 아이콘 추가 뒤 �
 
 정상 운영 단계. **새로운 대규모 기능 확장은 당분간 중단한다.**
 
-1. Binder Stage 2(Markdown 가져오기 · 내보내기)는 PR #37 — Captain 승인으로 병합 · 운영 반영(6-7). 다음은 Stage 3 통합 내보내기 준비.
+1. Binder Stage 2(Markdown 가져오기 · 내보내기)는 PR #37 — Captain 승인으로 병합 · 운영 반영(6-8). 다음은 Stage 3 통합 내보내기 준비.
 2. 향후 통합 내보내기와 클라우드 동기화 단계에서는 아이디어 노트뿐 아니라 아래 자료의 보존과 이동 가능성도 함께 검토한다.
    - 직접 쓴 장 개요(서재 `lib:` · `origin`)
    - 관련 본문 연결(`xref:`)
    - 연구 서재 자료
 3. 후속 경미한 결함 두 건(6-5절)은 작은 수정 PR로 처리한다.
-4. 약 1000px 위쪽 도구줄 겹침(6-6절)은 별도 작은 PR로 처리한다.
+4. ~~약 1000px 위쪽 도구줄 겹침(6-6절)~~ → PR #36에서 해결했다(6-7절).
 
 새 작업은 최신 main에서 새 브랜치로 시작하고, 운영 배포 전 이 문서 4절의 시험을 같은 빌드에서 돌린다.
