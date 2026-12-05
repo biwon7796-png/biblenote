@@ -128,10 +128,11 @@ function mdText(s: string) {
     .trim();
 }
 
-export async function fromMarkdown(name: string, text: string, books: BookName[], typeHint?: string, file?: File): Promise<Candidate> {
+/** over: 직접 작성 칸처럼 사용자가 따로 준 값(제목 · 성경 범위 · 출처)이 있을 때 그것을 앞세운다 */
+export async function fromMarkdown(name: string, text: string, books: BookName[], typeHint?: string, file?: File, over?: Partial<Resource> & { source?: Resource['source'] }): Promise<Candidate> {
   const { meta, body } = frontMatter(text);
   const sections: Section[] = [];
-  let title = one(meta.title);
+  let title = over?.title || one(meta.title);
   let cur: { title?: string; lines: string[] } = { lines: [] };
   const flush = () => {
     const t = mdText(cur.lines.join('\n'));
@@ -159,6 +160,7 @@ export async function fromMarkdown(name: string, text: string, books: BookName[]
       topics: list(meta.topics ?? meta['주제']),
       biblio: meta.publisher || meta.year ? { publisher: one(meta.publisher), year: one(meta.year) } : undefined,
       source: { kind: 'file', name, size: file?.size ?? text.length, mime: 'text/markdown' },
+      ...over,
     },
     sections.filter((s) => s.text || s.title),
     books,

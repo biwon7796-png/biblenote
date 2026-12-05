@@ -22,7 +22,7 @@ import {
   type TypeGroup,
 } from './model';
 import { judge, parseRefs, sha256, STATUS_LABEL, type ImportStatus } from './parse';
-import { importFile, fromExcerpt, fromJson, fromUrl, type Candidate, type OcrPackage } from './importers';
+import { importFile, fromExcerpt, fromJson, fromMarkdown, fromUrl, type Candidate, type OcrPackage } from './importers';
 import { findOriginal, getSections, putFile, searchSections, sessionFiles, storageEstimate, type Hit } from './store';
 import { ResourceBadges, ResourceReader, type ExcerptCtx } from './LibraryParts';
 import type { LibraryStore } from './useLibrary';
@@ -704,8 +704,13 @@ function ImportDialog(p: { lib: LibraryStore; books: BookName[]; toast: (m: stri
   };
   const addWritten = async () => {
     if (!wr.title.trim() && !wr.text.trim()) return;
-    const c = await fromExcerpt({ title: wr.title.trim() || '나의 연구', author: wr.author, text: wr.text, refs: wr.refs, type: typeHint || 'personal' }, p.books);
+    // AI 답변처럼 Markdown 으로 쓴(붙여넣은) 글은 기존 Markdown 가져오기로 읽는다 — 제목(#)은 단락 제목, 기호(** · | · -)는 걷는다
+    const { looksMarkdown } = await import('../editor/paste');
+    const c = looksMarkdown(wr.text)
+      ? await fromMarkdown(wr.title.trim() || '나의 연구', wr.text, p.books, typeHint || 'personal', undefined, { ...(wr.title.trim() ? { title: wr.title.trim() } : {}), ...(wr.refs.trim() ? { refs: parseRefs(wr.refs, p.books) } : {}), source: { kind: 'manual' } })
+      : await fromExcerpt({ title: wr.title.trim() || '나의 연구', author: wr.author, text: wr.text, refs: wr.refs, type: typeHint || 'personal' }, p.books);
     c.resource.source = { kind: 'manual' };
+    if (wr.author.trim()) c.resource.author = wr.author.trim();
     if (!wr.author.trim()) c.resource.author = undefined;
     c.resource.rights = 'private';
     addCandidates([c]);
