@@ -325,6 +325,10 @@ main(동기화 #16 · #18) 병합 · 도구 모음 사진 아이콘 추가 뒤 �
   - ZIP 가져오기 안전 보강: 실제로 푼 크기로 상한(항목 50MB · 전체 200MB, 크기를 속인 압축 폭탄은 상한에서 중단), 위험 경로(`..` · 절대 · 드라이브 · `\` · 제어 문자) 건너뜀, 로컬 헤더 확인, 같은 이름 그림이 여러 폴더에 있으면 이름만으로 고르지 않고 알림. 내보낼 때 같은 파일 이름은 `… (2).md`.
   - 통합 빌드 로컬 시험 **750/750**: markdown 38 · research-colors 17 · curve-link 16 · theme 15 · visual-qa 44 · sermon-edit 84 · e2e 32 · editor 29 · marks 27 · research 42 · sermon 55 · library 36 · selection 14 · explore 23 · guide 14 · sermon-print 11 · editor-format 19 · research-paste 23 · images 35 · ai-import 15 · chatgpt-diagram 15 · tts 21 · ideas 35 · research-history 10 · general-research 21 · orig-fonts 11 · sync 24 · image-sync 24.
   - PWA 갱신(main `a3ac40e` 빌드 → 통합 빌드, 저장 색 ID 가 있는 연구 노트 포함): **11/11** · 이전 판 자료 Markdown 내보내기 **5/5**.
+- **최종 통합** (main `dd12b98` = PR #36 위쪽 도구줄 · #39 기록 포함, 병합 커밋 `2a8bd73`)
+  - main 대비 `research.css` 변경은 한 줄 추가(`.rh-md`)뿐 — PR #35 괄호 · 연결선 · 색 규칙과 PR #36 도구줄 규칙 그대로.
+  - 같은 빌드 로컬 시험 다시 **750/750**(위 목록과 같은 28개) + 위쪽 도구줄 폭 검사(13폭 × 5모드 × 3장) **195/195**.
+  - PWA 갱신(main `dd12b98` 빌드 `index-vminsDS5.js` → 통합 빌드 `index-5mK1izdn.js`): **11/11** · 이전 판 자료 Markdown 내보내기 **5/5**.
 - **바꾸지 않은 것**: 운영 DB · Supabase 인증 · 가입 · 결제 정책 · 동기화 대상 · 저장 색 ID · 전문 연구 승인 표시.
 - **운영 배포** (Captain 승인)
   - 병합 직전 정합성: PR head는 최신 main(`dd12b98`)을 포함했고 충돌은 없었다. 통합 커밋 `bfbf4e3`에서 같은 빌드 시험이 모두 통과했다.
@@ -353,6 +357,10 @@ main(동기화 #16 · #18) 병합 · 도구 모음 사진 아이콘 추가 뒤 �
     - 합성 아이디어의 `chars`: 시드에 일부러 틀린 값(22)을 넣었고, 앱 규칙(공백 제외 18)으로 다시 계산됐다.
   - `chars` 재계산 원인은 아이디어 노트 Stage 1의 동작이다(PR #31, 이번 변경 아님). 패널을 닫으면 열었던 노트를 `flush`로 다시 저장하고, 이때 파생 값(`snippet` · `chars`)을 다시 계산한다. `updatedAt`은 그대로다.
   - 앱이 만든 값과 같은 `chars`로 넣은 아이디어는 운영 판에서 열기 → 내보내기 → 닫기 뒤에도 머리와 본문이 완전히 같았다.
+- **운영 주소 독립 재확인** (다른 세션 · 다른 격리 프로필, 같은 운영 판 `index-eejn-0GD.js`)
+  - markdown 38 · research-colors 17 · curve-link 16 · research 42 · visual-qa 44 · guide 14 · e2e 32 · ideas 35 · library 36 · theme 15 · research-history 10 · general-research 21 · editor 29 = **349/349**, 위쪽 도구줄 폭 검사 **195/195**.
+  - 더 오래된 운영 판(`index-DbjbH73O.js`, 운영 주소에서 합성 자료를 넣어 둔 격리 프로필) → 현재 운영 판 PWA 갱신 **11/11**, 이전 판 진입 번들 캐시에서 빠짐, 이전 판 자료 Markdown 내보내기 **5/5**(원본 그대로).
+  - **시험 코드 결함 1건 수정** (`tests/ideas.cjs`, 앱 코드 변경 없음): ‘손상 · 위험 값이 든 백업’ 검사가 바로 앞 복원의 ‘복원했습니다’ 알림이 아직 떠 있을 때 그것을 기다림 신호로 잘못 잡아, 복원이 끝나기 전에 읽는 경우가 있었다(운영 주소에서 3회 중 2회 34/35). 알림 대신 복원된 기록이 생길 때까지 기다리도록 고친 뒤 운영 35/35 × 3회, 로컬 35/35. 앱은 위험 값(스크립트 · `javascript:` 링크)을 매번 제거했다.
 - **HOLD** (구분해 남김 · 이번에 검증하지 않음)
   - **실제 기기**: 실제 휴대폰 · 태블릿, 실제 기기 한글 IME 입력. 이번 시험은 브라우저 에뮬레이션(320 · 390 · 820 · 1440)이다.
   - **외부 서비스 · 계정**
