@@ -1,10 +1,14 @@
 /* ─────────────────────────────────────────────────────────────
    BibleNote — 세 보기 모드 · 연구 연결
-   색의 뜻을 나눈다: 개인 밑줄/형광펜(본문 표시) · 연구 색(--rc, 파스텔) · 버건디(활성 연결·브랜드) · 옅은 남색(임시 선택)
+   색의 뜻을 나눈다: 개인 밑줄/형광펜(본문 표시) · 연구 색(--rc) · 버건디(브랜드) · 옅은 남색(임시 선택)
+   연구 색은 기준색(--rc) 하나에서 강도만 나눈다 — 색 단추: 그대로 · 배경: 연하게(--rc-wash) · 괄호/연결선/막대: 중간(기준색 + 짙은 글자색).
+   색만으로 구별하지 않는다 — 연구 번호를 늘 함께 보인다.
    ───────────────────────────────────────────────────────────── */
 :root {
   --sel-bg: rgba(120, 140, 210, 0.13);
   --curve: #8e2424;
+  --rc-wash: 13%;   /* 본문 강조 배경의 연구 색 비율 */
+  --rc-mid: 70%;    /* 괄호 · 연결선 · 막대의 연구 색 비율 (나머지는 --ink-deep) */
 }
 
 /* 긴 권 이름(예: 데살로니가전서 5장)도 좁은 화면에서 넘치지 않도록 장 제목이 줄어든다 */
@@ -66,28 +70,32 @@
   content: ''; position: absolute; right: 0.45rem; top: 50%; width: 4px; height: 4px; border-radius: 50%; background: var(--brand);
   transform: translateY(-50%);
 }
-.verse.v-active { background: var(--v-active, rgba(250, 232, 190, 0.38)); box-shadow: -6px 0 0 var(--v-active, rgba(250, 232, 190, 0.38)); }
-.verse.v-active::before { content: ''; position: absolute; left: -6px; top: 0; bottom: -0.12em; width: 2px; background: var(--curve); }
+.verse.v-active {
+  --hl: color-mix(in srgb, var(--rc, #c9a96a) var(--rc-wash), transparent);
+  background: var(--hl); box-shadow: -6px 0 0 var(--hl);
+}
+.verse.v-active::before { content: ''; position: absolute; left: -6px; top: 0; bottom: -0.12em; width: 2px; background: color-mix(in srgb, var(--rc, var(--curve)) var(--rc-mid), var(--ink-deep)); }
 .chapter.mode-study .verse { padding-right: 34px; }
 
 .vbars { position: absolute; left: 0; top: 0; bottom: 0; width: 0; pointer-events: none; }
 .vbar {
   position: absolute; top: 0; bottom: -0.12em; left: calc(-12px - var(--i) * 6px); width: 5px;
-  border-left: 3px solid var(--rc); opacity: 0.85;
+  border-left: 3px solid color-mix(in srgb, var(--rc) var(--rc-mid), var(--ink-deep)); opacity: 0.9;
 }
-.vbar.start { top: 0.5em; border-top: 2px solid var(--rc); border-top-left-radius: 4px; }
-.vbar.end { bottom: 0.5em; border-bottom: 2px solid var(--rc); border-bottom-left-radius: 4px; }
+.vbar.start { top: 0.5em; border-top: 2px solid color-mix(in srgb, var(--rc) var(--rc-mid), var(--ink-deep)); border-top-left-radius: 4px; }
+.vbar.end { bottom: 0.5em; border-bottom: 2px solid color-mix(in srgb, var(--rc) var(--rc-mid), var(--ink-deep)); border-bottom-left-radius: 4px; }
 .vbar.on { opacity: 1; border-left-width: 4px; }
 
 .vbadges { display: inline-flex; gap: 3px; vertical-align: 0.12em; margin: 0 0.35em 0 0.05em; white-space: nowrap; }
 .chapter:not(.mode-study):not(.mode-sermon) .vbadges { margin: 0 0 0 0.45em; }
 .vbadge {
   min-width: 2em; height: 1.45em; padding: 0 0.35em; border-radius: 5px;
-  border: 0; background: color-mix(in srgb, var(--rc, #ddd) 55%, var(--surface));
-  color: color-mix(in srgb, var(--rc, #888) 30%, var(--ink-deep)); font-size: calc(var(--fs) * 0.52); font-weight: 700; line-height: 1;
+  border: 0; background: color-mix(in srgb, var(--rc, #ddd) 24%, var(--surface));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rc, #ddd) 55%, transparent);
+  color: color-mix(in srgb, var(--rc, #888) 42%, var(--ink-deep)); font-size: calc(var(--fs) * 0.52); font-weight: 700; line-height: 1;
   font-family: var(--serif); cursor: pointer; font-variant-numeric: tabular-nums;
 }
-.vbadge.on { background: color-mix(in srgb, var(--rc) 55%, #3a2a22); color: #fff; }
+.vbadge.on { background: color-mix(in srgb, var(--rc) 62%, #1e1a16); box-shadow: none; color: #fff; }
 .vbadge.more { border-color: var(--rule-strong); background: var(--surface); color: var(--ink-2); }
 .vplus {
   position: absolute; right: 0; top: calc((var(--fs) * var(--lh) - 26px) / 2);
@@ -141,8 +149,9 @@
 
 .rx-num {
   flex: none; display: inline-grid; place-items: center; min-width: 26px; height: 20px; padding: 0 5px; border-radius: 5px;
-  border: 0; background: color-mix(in srgb, var(--rc) 55%, var(--surface));
-  color: color-mix(in srgb, var(--rc) 30%, var(--ink-deep)); font-size: 12px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums;
+  border: 0; background: color-mix(in srgb, var(--rc) 24%, var(--surface));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rc) 55%, transparent);
+  color: color-mix(in srgb, var(--rc) 42%, var(--ink-deep)); font-size: 12px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums;
 }
 .rx-num.dot { min-width: 10px; width: 10px; height: 10px; padding: 0; margin: 5px 6px 0 6px; background: var(--rc); }
 .rx-num.big { min-width: 30px; height: 22px; font-size: 13px; }
@@ -160,7 +169,7 @@
 .rx-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; margin-bottom: 8px; }
 .rx-ref {
   border: 0; border-radius: 6px; padding: 3px 9px; font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer;
-  background: color-mix(in srgb, var(--rc) 26%, var(--surface)); color: color-mix(in srgb, var(--rc) 40%, var(--ink));
+  background: color-mix(in srgb, var(--rc) 16%, var(--surface)); color: color-mix(in srgb, var(--rc) 42%, var(--ink-deep));
 }
 .rx-range-btn { font-size: 12.5px; }
 .rx-range-btn.on { color: var(--brand); font-weight: 600; }
@@ -207,8 +216,11 @@ body.rx-sheet-open { overflow: hidden; }
 /* 활성 연결 곡선 */
 .curve-overlay { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 20; }
 .curve-overlay path.bracket { stroke-width: 1.6; stroke-linejoin: round; }
-.curve-overlay path { fill: none; stroke: var(--curve); stroke-width: 1.8; stroke-linecap: round; }
-.curve-overlay circle { fill: var(--curve); }
+/* 곡선이 그려지는 동안 이 연구의 왼쪽 막대는 이어진 왼쪽 괄호가 대신한다 (다른 연구 막대는 그대로) */
+.chapter.curve-on .vbar.on, .chapter.curve-on .verse.v-active::before { visibility: hidden; }
+.curve-overlay { --line: color-mix(in srgb, var(--rc, var(--curve)) var(--rc-mid), var(--ink-deep)); }
+.curve-overlay path { fill: none; stroke: var(--line); stroke-width: 1.8; stroke-linecap: round; }
+.curve-overlay circle { fill: var(--line); }
 
 /* 선택 막대 */
 .sel-bar {
@@ -230,11 +242,11 @@ body.rx-sheet-open { overflow: hidden; }
 /* ── 주석 모드: 접이식 연구 노트 ── */
 .annots { margin: 0.35em 0 0.9em var(--gut); display: flex; flex-direction: column; gap: 6px; }
 .annots-top { margin: 0 0 1.6em; }
-.annot { border: 1px solid color-mix(in srgb, var(--rc) 40%, var(--rule)); border-left: 4px solid var(--rc); border-radius: 10px; background: color-mix(in srgb, var(--rc) 8%, var(--surface)); }
+.annot { border: 1px solid color-mix(in srgb, var(--rc) 35%, var(--rule)); border-left: 4px solid color-mix(in srgb, var(--rc) var(--rc-mid), var(--ink-deep)); border-radius: 10px; background: color-mix(in srgb, var(--rc) 8%, var(--surface)); }
 .annot-head, .vbadge, .vplus, .mode-btn, .rx-item-main { -webkit-tap-highlight-color: transparent; }
 .annot-head { user-select: none; -webkit-user-select: none; width: 100%; display: flex; align-items: center; gap: 8px; padding: 8px 12px; border: 0; background: none; text-align: left; cursor: pointer; font: inherit; color: var(--ink); }
-.annot-book { color: color-mix(in srgb, var(--rc) 45%, var(--ink)); display: inline-flex; }
-.annot-kicker { font-size: 13px; color: color-mix(in srgb, var(--rc) 35%, var(--ink)); white-space: nowrap; }
+.annot-book { color: color-mix(in srgb, var(--rc) 45%, var(--ink-deep)); display: inline-flex; }
+.annot-kicker { font-size: 13px; color: color-mix(in srgb, var(--rc) 40%, var(--ink-deep)); white-space: nowrap; }
 .annot-title { font-size: 15px; font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .annot-ref { font-size: 13px; color: var(--muted); white-space: nowrap; }
 .annot-chev { margin-left: auto; color: var(--muted); font-size: 15px; }

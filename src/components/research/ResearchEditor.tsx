@@ -4,7 +4,7 @@ import { RESEARCH_COLORS, type StudyNote, type StudySource } from '../../types';
 import type { StudyPatch } from '../../data/useStudyNotes';
 import type { RichEditorHandle } from '../../editor/RichEditor';
 import { Popover } from '../Popover';
-import { numText } from '../../lib/refs';
+import { numText, paint } from '../../lib/refs';
 import { RESEARCH_TAG_SUGGESTIONS } from '../../lib/researchTags';
 import '../../editor/rich.css';
 
@@ -93,7 +93,7 @@ export function ResearchEditor(p: Props) {
     <aside
       className={`rx-editor ${p.fullscreen ? 'fullscreen' : ''} ${p.overlay ? 'overlay' : ''}`}
       aria-label="연구 노트 편집"
-      style={{ ['--rc' as string]: p.color }}
+      style={{ ['--rc' as string]: paint(p.color) }}
       data-rx-editor={p.note.id}
     >
       <div className="rx-top">
@@ -169,7 +169,7 @@ export function ResearchEditor(p: Props) {
                 aria-label={`연구 색 ${c.name}`}
                 title={c.name}
                 className={`rx-color ${p.color === c.hex ? 'on' : ''}`}
-                style={{ ['--rc' as string]: c.hex }}
+                style={{ ['--rc' as string]: c.paint }}
                 onClick={() => p.onChange({ color: c.hex }, true)}
               />
             ))}

@@ -92,6 +92,11 @@ export function pickColor(chapterNotes: StudyNote[]): string {
   const used = new Set(chapterNotes.map((n) => n.color));
   return RESEARCH_COLORS.find((c) => !used.has(c.hex))?.hex ?? RESEARCH_COLORS[chapterNotes.length % RESEARCH_COLORS.length].hex;
 }
+/** 저장된 색 ID → 화면에 칠할 기준색 (모르는 값은 그대로) */
+export function paint(hex: string | undefined | null): string | undefined {
+  if (!hex) return undefined;
+  return RESEARCH_COLORS.find((c) => c.hex.toLowerCase() === hex.toLowerCase())?.paint ?? hex;
+}
 /** 색이 없는 예전 노트도 화면에서는 일정한 색으로 (id 기준 — 저장은 하지 않음) */
 export function colorOf(n: Pick<StudyNote, 'id' | 'color'>): string {
   if (n.color) return n.color;

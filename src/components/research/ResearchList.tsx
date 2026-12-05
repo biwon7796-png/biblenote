@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import type { StudyNote } from '../../types';
-import { colorOf, numText } from '../../lib/refs';
+import { colorOf, numText, paint } from '../../lib/refs';
 import { Popover } from '../Popover';
 
 export type ListScope = 'chapter' | 'all';
@@ -97,7 +97,7 @@ export function ResearchList(p: Props) {
         {list.slice(0, limit).map((n) => {
           const num = scope === 'chapter' ? p.numOf(n.id) : null;
           return (
-            <li key={n.id} className={`rx-item ${n.id === p.activeId ? 'on' : ''}`} style={{ ['--rc' as string]: colorOf(n) }} data-rx={n.id}>
+            <li key={n.id} className={`rx-item ${n.id === p.activeId ? 'on' : ''}`} style={{ ['--rc' as string]: paint(colorOf(n)) }} data-rx={n.id}>
               <button type="button" className="rx-item-main" onClick={() => p.onSelect(n)}>
                 <span className={`rx-num ${num ? '' : 'dot'}`} aria-hidden="true">
                   {numText(num)}
