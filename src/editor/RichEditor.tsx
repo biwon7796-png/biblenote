@@ -25,12 +25,15 @@ import { DEFAULT_SIZE, FONTS, HIGHLIGHTS, LINE_HEIGHTS, SIZES, SPACINGS, TEXT_CO
 import { NodeSelection } from '@tiptap/pm/state';
 import { Popover } from '../components/Popover';
 import { loadFonts, loadFontsIn } from './fonts';
-import { cleanPastedHtml, pickSource, textToHtml, type PasteMode, type PasteSource } from './paste';
+import { cleanPastedHtml, markdownSignals, pickSource, textToHtml, type PasteMode, type PasteSource } from './paste';
 import { applyFormat, captureFormat, type Painted } from './painter';
 import { BnImage } from './image-node';
 import { IMAGE_ACCEPT, ImageBar, MermaidDialog, imageFilesOf, insertImageFiles, notify, openMermaid } from './ImageTools';
 import { cleanDiagramText, hasDiagramCss, htmlToPlain, needsMedia, prepareMedia } from './media';
 import { mdToHtml } from './paste';
+
+/** 자동 변환하지 않고 ‘Markdown 변환’ 을 제안만 한 붙여넣기: weak = Markdown 신호가 하나뿐, ime = 키보드가 글자로 넣음 */
+type PasteOffer = 'weak' | 'ime';
 
 export interface RichEditorHandle {
   focus: () => void;
@@ -58,10 +61,12 @@ export const RichEditor = forwardRef<RichEditorHandle, EditorProps>(function Ric
   loadFontsIn(p.rich);
   // 마지막 붙여넣기 — 방식(원본 서식 · 서식 맞추기 · 텍스트만)을 바로 바꿀 수 있게 범위와 원본을 기억한다
   // media: 그림 · 다이어그램을 처리한 붙여넣기 (html 은 처리한 결과, plain 은 텍스트만 방식에 쓸 글자, raw 는 원래 HTML — Mermaid 코드로 되돌리기용)
-  const [pasted, setPasted] = useState<{ from: number; to: number; html: string; text: string; mode: PasteMode; kind: PasteSource; doc: unknown; x: number; y: number; media?: { plain: string; notes: string[]; raw: string; mermaid: number; rendered: boolean; rawText?: string; rawHtml?: string; types?: string[]; leaked?: number; failed?: boolean } } | null>(null);
+  const [pasted, setPasted] = useState<{ from: number; to: number; html: string; text: string; mode: PasteMode; kind: PasteSource; offer?: PasteOffer; doc: unknown; x: number; y: number; media?: { plain: string; notes: string[]; raw: string; mermaid: number; rendered: boolean; rawText?: string; rawHtml?: string; types?: string[]; leaked?: number; failed?: boolean } } | null>(null);
   const [notice, setNotice] = useState('');
   const [mermaidDlg, setMermaidDlg] = useState<{ code?: string; pos?: number } | null>(null);
   const pasting = useRef(false);
+  /** 마지막 글자 입력(키보드 · IME) 시각 — 막지 못한 키보드 붙여넣기를 뒤늦게 알아보는 데 쓴다 */
+  const typedAt = useRef(0);
   const wrapRef = useRef<HTMLDivElement>(null);
   const editor = useEditor({
     extensions: [
@@ -113,57 +118,41 @@ export const RichEditor = forwardRef<RichEditorHandle, EditorProps>(function Ric
     editorProps: {
       handlePaste: (view, event) => {
         const html = event.clipboardData?.getData('text/html') ?? '';
-        const raw = event.clipboardData?.getData('text/plain') ?? '';
         // Shift 를 누른 붙여넣기(텍스트만)·편집기 안 복사는 기본 동작 그대로
         if (pasting.current || (view as unknown as { input?: { shiftKey?: boolean } }).input?.shiftKey || /data-pm-slice/.test(html)) return false;
-        // 렌더링용 CSS 가 글자로 섞여 온 경우(일부 웹페이지 복사) 그 부분만 뺀다 — Mermaid 원본 코드가 함께 왔으면 그림은 그 코드로 그린다
-        const hasFence = /^\s*```\s*mermaid\b/im.test(raw);
-        // (Mermaid 코드가 있으면 그림 처리 단계에서 그 그림의 글자를 알고 정리하므로 여기서는 그대로 둔다)
-        const text = hasFence ? raw : cleanDiagramText(raw, false).text;
-        const clip = { rawText: raw, types: [...(event.clipboardData?.types ?? [])] };
-        // 1. 클립보드의 실제 그림 파일 (화면 캡처 · 이미지 복사). 글자가 함께 있는 HTML(Word 등은 선택 영역 그림을 덧붙임)이면 HTML 을 쓴다
-        const files = imageFilesOf(event.clipboardData);
-        const htmlText = html ? (new DOMParser().parseFromString(html, 'text/html').body.textContent ?? '').trim() : '';
-        if (files.length && !htmlText && !text.trim()) {
-          event.preventDefault();
-          void insertImageFiles(edOf(view), files);
-          return true;
-        }
-        // 2'. HTML 에는 그림 정보 없이 렌더링 CSS 글자만 왔는데 글자(text/plain)에 Mermaid 원본 코드가 있으면 → 원본 코드로 그린다
-        if (html && hasFence && !/<svg\b/i.test(html) && !/language-mermaid|\bmermaid\b[^>]*>\s*(graph|flowchart|sequenceDiagram)/i.test(html) && hasDiagramCss(htmlText)) {
-          event.preventDefault();
-          void pasteMedia(view, mdToHtml(text), text, 'markdown', true, { ...clip, raw: html });
-          return true;
-        }
-        // 2~4. 문서 속 그림 · SVG 다이어그램 · Mermaid 코드 → 저장한 뒤 붙여넣기 (비동기)
-        if (needsMedia(html, text)) {
-          event.preventDefault();
-          void pasteMedia(view, html || mdToHtml(text), text, html ? 'html' : 'markdown', true, clip);
-          return true;
-        }
-        // 구조를 더 잘 지키는 쪽: 구조 있는 HTML → 그대로, 아니면 Markdown 글자 → 문서 구조로, 둘 다 아니면 기본 동작
-        const src = pickSource(html, text);
-        if (!src) {
-          if (text === raw) return false;
-          // 새어 나온 CSS 를 뺀 글자로 기본 붙여넣기
-          pasting.current = true;
-          try {
-            view.pasteText(text);
-          } finally {
-            pasting.current = false;
+        return pasteClip(view, { html, raw: event.clipboardData?.getData('text/plain') ?? '', files: imageFilesOf(event.clipboardData), types: [...(event.clipboardData?.types ?? [])] }, event);
+      },
+      handleDOMEvents: {
+        /**
+         * 휴대폰 키보드(Gboard · 삼성 키보드)의 클립보드 칸 · 붙여넣기 제안은 paste 이벤트 없이 글자를 ‘입력’ 한다.
+         * 그 경우에도 같은 붙여넣기 처리를 거치게 한다 — 여러 줄 글자 입력은 타자로는 생기지 않으므로 붙여넣기로 본다.
+         * 막을 수 없는 입력(조합 중 글자)은 아래 transaction 감시가 뒤늦게 ‘Markdown 변환’ 을 제안한다.
+         */
+        beforeinput: (view, e) => {
+          const ev = e as InputEvent;
+          const t = ev.inputType;
+          if (/^(insertText|insertCompositionText|insertReplacementText|insertFromPaste)/.test(t)) typedAt.current = Date.now();
+          if (pasting.current || !ev.cancelable) return false;
+          if (t === 'insertFromPaste' || t === 'insertFromPasteAsQuotation') {
+            const dt = ev.dataTransfer;
+            if (!dt) return false;
+            const html = dt.getData('text/html');
+            if (/data-pm-slice/.test(html)) return false;
+            ev.preventDefault();
+            pasteClip(view, { html, raw: dt.getData('text/plain'), files: imageFilesOf(dt), types: [...dt.types] }, null, true);
+            return true;
           }
-          return true;
-        }
-        const from = view.state.selection.from;
-        const mode = cb.current.pasteMode ?? 'keep';
-        pasting.current = true;
-        try {
-          view.pasteHTML(cleanPastedHtml(src.html, mode), event);
-        } finally {
-          pasting.current = false;
-        }
-        rememberPaste(view, from, src.html, text, mode, src.kind);
-        return true;
+          // 조합 중(한글 IME 등)에는 막지 않는다 — 조합이 끝난 뒤 transaction 감시가 처리
+          if ((t === 'insertText' || t === 'insertReplacementText') && !view.composing) {
+            const text = ev.data ?? ev.dataTransfer?.getData('text/plain') ?? '';
+            // 줄바꿈 하나만(일부 키보드의 Enter)은 기본 동작 그대로 — 여러 줄 글자만 붙여넣기로 본다
+            if (!/\n/.test(text.trim())) return false;
+            ev.preventDefault();
+            pasteClip(view, { html: '', raw: text, files: [], types: ['text/plain'] }, null, true);
+            return true;
+          }
+          return false;
+        },
       },
       // 그림 파일 끌어 놓기 (편집기 안에서 그림을 옮기는 것은 기본 동작)
       handleDrop: (view, event, _slice, moved) => {
@@ -216,6 +205,66 @@ export const RichEditor = forwardRef<RichEditorHandle, EditorProps>(function Ric
     el.addEventListener('bn-mermaid', onMermaid);
     return () => (window.clearTimeout(t), el.removeEventListener('bn-notice', onNotice), el.removeEventListener('bn-mermaid', onMermaid));
   }, []);
+  /**
+   * 클립보드 내용 → 편집기 (paste 이벤트 · 키보드 붙여넣기 공통).
+   * 1. 그림 파일만 → 그림  2. 구조 있는 HTML → 정제해서  3. Markdown 글자 → 기존 변환기로 문서 구조
+   * 4. 일반 글자 → 문단 · 줄 그대로. Markdown 신호가 하나뿐이면 글자 그대로 두고 변환을 고를 수 있게 한다.
+   * force: 브라우저 기본 동작을 이미 막은 경우(키보드 붙여넣기) — 기본 동작에 맡기지 않고 직접 넣는다.
+   */
+  function pasteClip(view: Editor['view'], c: { html: string; raw: string; files: File[]; types: string[] }, event: ClipboardEvent | null, force = false): boolean {
+    const { html, raw, files } = c;
+    // 렌더링용 CSS 가 글자로 섞여 온 경우(일부 웹페이지 복사) 그 부분만 뺀다 — Mermaid 원본 코드가 함께 왔으면 그림은 그 코드로 그린다
+    const hasFence = /^\s*```\s*mermaid\b/im.test(raw);
+    // (Mermaid 코드가 있으면 그림 처리 단계에서 그 그림의 글자를 알고 정리하므로 여기서는 그대로 둔다)
+    const text = hasFence ? raw : cleanDiagramText(raw, false).text;
+    const clip = { rawText: raw, types: c.types };
+    // 1. 클립보드의 실제 그림 파일 (화면 캡처 · 이미지 복사). 글자가 함께 있는 HTML(Word 등은 선택 영역 그림을 덧붙임)이면 HTML 을 쓴다
+    const htmlText = html ? (new DOMParser().parseFromString(html, 'text/html').body.textContent ?? '').trim() : '';
+    if (files.length && !htmlText && !text.trim()) {
+      event?.preventDefault();
+      void insertImageFiles(edOf(view), files);
+      return true;
+    }
+    // 2'. HTML 에는 그림 정보 없이 렌더링 CSS 글자만 왔는데 글자(text/plain)에 Mermaid 원본 코드가 있으면 → 원본 코드로 그린다
+    if (html && hasFence && !/<svg\b/i.test(html) && !/language-mermaid|\bmermaid\b[^>]*>\s*(graph|flowchart|sequenceDiagram)/i.test(html) && hasDiagramCss(htmlText)) {
+      event?.preventDefault();
+      void pasteMedia(view, mdToHtml(text), text, 'markdown', true, { ...clip, raw: html });
+      return true;
+    }
+    // 2~4. 문서 속 그림 · SVG 다이어그램 · Mermaid 코드 → 저장한 뒤 붙여넣기 (비동기)
+    if (needsMedia(html, text)) {
+      event?.preventDefault();
+      void pasteMedia(view, html || mdToHtml(text), text, html ? 'html' : 'markdown', true, clip);
+      return true;
+    }
+    // 구조를 더 잘 지키는 쪽: 구조 있는 HTML → 그대로, 아니면 Markdown 글자 → 문서 구조로, 둘 다 아니면 글자 그대로
+    const src = pickSource(html, text);
+    if (!src) {
+      const weak = markdownSignals(text) === 1 && /\n/.test(text.trim());
+      if (text === raw && !force && !weak) return false;
+      // 새어 나온 CSS 를 뺀 글자 · 키보드 붙여넣기 · Markdown 일지 모르는 글자 → 문단 · 줄 그대로 넣고
+      const from = view.state.selection.from;
+      pasting.current = true;
+      try {
+        view.pasteText(text);
+      } finally {
+        pasting.current = false;
+      }
+      // Markdown 기호가 조금 보이면(예: ** 만) 바꾸지는 않고 ‘Markdown 변환’ 을 고를 수 있게 한다 (의도와 다르게 바뀌지 않도록)
+      if (weak) rememberPaste(view, from, mdToHtml(text), text, 'text', 'markdown', undefined, 'weak');
+      return true;
+    }
+    const from = view.state.selection.from;
+    const mode = cb.current.pasteMode ?? 'keep';
+    pasting.current = true;
+    try {
+      view.pasteHTML(cleanPastedHtml(src.html, mode), event ?? undefined);
+    } finally {
+      pasting.current = false;
+    }
+    rememberPaste(view, from, src.html, text, mode, src.kind);
+    return true;
+  }
   /** 그림이 든 붙여넣기: 그림을 먼저 저장하고(시간이 걸림) 그 결과를 붙여넣는다 */
   async function pasteMedia(view: Editor['view'], html: string, text: string, kind: PasteSource, renderMermaid = true, clip?: { rawText: string; types: string[]; raw?: string }) {
     const editor = edOf(view);
@@ -251,12 +300,37 @@ export const RichEditor = forwardRef<RichEditorHandle, EditorProps>(function Ric
     });
   }
   /** 붙여넣은 범위와 붙여넣기 방식 단추 위치를 기억한다 */
-  function rememberPaste(view: Editor['view'], from: number, html: string, text: string, mode: PasteMode, kind: PasteSource, media?: NonNullable<typeof pasted>['media']) {
-    const to = view.state.selection.to;
+  function rememberPaste(view: Editor['view'], from: number, html: string, text: string, mode: PasteMode, kind: PasteSource, media?: NonNullable<typeof pasted>['media'], offer?: PasteOffer, end?: number) {
+    const to = end ?? view.state.selection.to;
     const at = view.coordsAtPos(to);
     const box = wrapRef.current?.getBoundingClientRect();
-    setPasted({ from, to, html, text, mode, kind, media, doc: view.state.doc, x: box ? Math.max(0, Math.min(at.left - box.left, box.width - 430)) : 0, y: box ? at.bottom - box.top + 6 : 0 });
+    setPasted({ from, to, html, text, mode, kind, media, offer, doc: view.state.doc, x: box ? Math.max(0, Math.min(at.left - box.left, box.width - 430)) : 0, y: box ? at.bottom - box.top + 6 : 0 });
   }
+  // 막지 못한 키보드 붙여넣기(조합 중 글자로 들어온 여러 줄): 글자는 그대로 두고 ‘Markdown 변환’ 을 고를 수 있게 한다
+  useEffect(() => {
+    if (!editor) return;
+    const onTr = ({ transaction: tr }: { transaction: import('@tiptap/pm/state').Transaction }) => {
+      if (!tr.docChanged || pasting.current || tr.getMeta('history$') || tr.getMeta('paste') || tr.getMeta('uiEvent') || tr.getMeta('bnRepaste') || Date.now() - typedAt.current > 400) return;
+      let from = Infinity;
+      let to = -Infinity;
+      tr.mapping.maps.forEach((map, i) => {
+        const rest = tr.mapping.slice(i + 1);
+        map.forEach((_a, _b, s, e) => {
+          from = Math.min(from, rest.map(s, -1));
+          to = Math.max(to, rest.map(e, 1));
+        });
+      });
+      if (!(to > from)) return;
+      const text = tr.doc.textBetween(from, to, '\n');
+      if (text.length < 20 || !/\n/.test(text.trim()) || markdownSignals(text) < 1) return;
+      window.setTimeout(() => {
+        if (editor.isDestroyed || editor.state.doc !== tr.doc) return;
+        rememberPaste(editor.view, from, mdToHtml(text), text, 'text', 'markdown', undefined, 'ime', to);
+      }, 0);
+    };
+    editor.on('transaction', onTr);
+    return () => void editor.off('transaction', onTr);
+  }, [editor]);
   // 붙여넣은 뒤 다른 편집이 생기면 방식 단추를 걷는다
   useEffect(() => {
     if (!editor || !pasted) return;
@@ -268,8 +342,8 @@ export const RichEditor = forwardRef<RichEditorHandle, EditorProps>(function Ric
     if (!editor || !pasted) return;
     // 그림이 든 붙여넣기의 텍스트만: 그림은 제목 · 캡션 · 대체 텍스트 한 줄로 (렌더링 CSS 는 이미 빠짐)
     const html = mode === 'text' ? textToHtml(pasted.media ? pasted.media.plain : pasted.text) : cleanPastedHtml(pasted.html, mode);
-    editor.chain().focus().insertContentAt({ from: pasted.from, to: pasted.to }, html).run();
-    rememberPaste(editor.view, pasted.from, pasted.html, pasted.text, mode, pasted.kind, pasted.media);
+    editor.chain().focus().setMeta('bnRepaste', true).insertContentAt({ from: pasted.from, to: pasted.to }, html).run();
+    rememberPaste(editor.view, pasted.from, pasted.html, pasted.text, mode, pasted.kind, pasted.media, pasted.offer);
   };
   /** Mermaid 코드를 그림으로 그렸던 붙여넣기 ↔ 코드 블록 그대로 */
   const toggleMermaid = async () => {
@@ -280,7 +354,7 @@ export const RichEditor = forwardRef<RichEditorHandle, EditorProps>(function Ric
     const prep = await prepareMedia(m.raw, { renderMermaid: !m.rendered });
     if (editor.isDestroyed) return;
     const html = mode === 'text' ? textToHtml(htmlToPlain(prep.html)) : cleanPastedHtml(prep.html, mode);
-    editor.chain().focus().insertContentAt({ from: pasted.from, to: pasted.to }, html).run();
+    editor.chain().focus().setMeta('bnRepaste', true).insertContentAt({ from: pasted.from, to: pasted.to }, html).run();
     notify(editor, prep.notes.filter((n) => !n.startsWith('다이어그램')).join('\n'));
     rememberPaste(editor.view, pasted.from, prep.html, pasted.text, mode, pasted.kind, { ...m, plain: htmlToPlain(prep.html), notes: prep.notes, rendered: prep.mermaidRendered });
   };
@@ -308,7 +382,13 @@ export const RichEditor = forwardRef<RichEditorHandle, EditorProps>(function Ric
       {editor && mermaidDlg && <MermaidDialog editor={editor} init={mermaidDlg} onClose={() => setMermaidDlg(null)} />}
       {pasted && (
         <div className="rt-paste" role="group" aria-label="붙여넣기 방식" style={{ left: pasted.x, top: pasted.y }} onMouseDown={(e) => e.preventDefault()}>
-          {pasted.kind === 'markdown' && <span className="rt-paste-kind" title="Markdown 기호(#, |, **)를 제목·표·목록 같은 문서 구조로 바꿨습니다">Markdown 변환</span>}
+          {pasted.kind === 'markdown' && !pasted.offer && <span className="rt-paste-kind" title="Markdown 기호(#, |, **)를 제목·표·목록 같은 문서 구조로 바꿨습니다">Markdown 변환</span>}
+          {pasted.offer && pasted.mode === 'text' && (
+            <span className="rt-paste-kind offer" title="글자 그대로 넣었습니다. 옆의 서식 단추를 누르면 Markdown 기호(#, |, **)를 제목·표·목록 같은 문서 구조로 바꿉니다">
+              {pasted.offer === 'ime' ? '키보드로 붙여넣은 글 · Markdown 기호 있음' : 'Markdown 기호 있음'}
+            </span>
+          )}
+          {pasted.offer && pasted.mode !== 'text' && <span className="rt-paste-kind" title="Markdown 기호를 문서 구조로 바꿨습니다 — ‘텍스트만’ 으로 되돌릴 수 있습니다">Markdown 변환</span>}
           {pasted.media?.notes.map((n) => (
             <span key={n} className="rt-paste-kind media" title={n}>
               {n}

@@ -19,7 +19,14 @@ export type PasteSource = 'html' | 'markdown';
 const STRUCT = /<(table|h[1-6]|ul|ol|blockquote|pre|hr|figure)\b/i;
 /** 글자가 Markdown 인지 (제목·표 구분줄·코드 울타리·목록+강조 등 신호 개수로) */
 export function looksMarkdown(text: string): boolean {
-  if (!text) return false;
+  return markdownSignals(text) >= 2;
+}
+/**
+ * Markdown 신호 개수. 2개 이상이면 붙여넣을 때 바로 문서 구조로 바꾸고,
+ * 1개뿐이면(예: 굵게 ** 만, 제목 # 만) 일반 글자로 붙인 뒤 ‘Markdown 변환’ 을 고를 수 있게만 한다.
+ */
+export function markdownSignals(text: string): number {
+  if (!text) return 0;
   const lines = text.split(/\r?\n/);
   const tableSep = lines.some((l) => /^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)+\|?\s*$/.test(l));
   let signals = 0;
@@ -30,7 +37,7 @@ export function looksMarkdown(text: string): boolean {
   if (/\*\*[^*\n]+\*\*|__[^_\n]+__/.test(text)) signals++;
   if (lines.some((l) => /^>\s?\S/.test(l))) signals++;
   if (/\[[^\]\n]+\]\(https?:\/\/[^)\s]+\)/.test(text)) signals++;
-  return signals >= 2;
+  return signals;
 }
 /**
  * 클립보드에서 구조를 더 잘 지키는 쪽을 고른다.

@@ -376,7 +376,44 @@ main(동기화 #16 · #18) 병합 · 도구 모음 사진 아이콘 추가 뒤 �
   - 아주 큰 ZIP(수천 개 · 수백 MB)은 브라우저 메모리에 한 번에 읽는다 — 글 하나 5MB 상한, 300개 · 372KB 에서 힙 40MB.
   - 서재로 가져온 글은 개인 자료로만 들어간다(공개 · 전문 승인 표기는 사용자가 따로 판단).
 
-## 6-9. Binder 3단계 — 통합 내보내기 · 출력 (브랜치 `claude/nice-wright-xt2d21` · Draft PR, Captain 승인 전 main 병합 · 운영 배포 없음)
+## 6-9. 휴대폰 AI 답변 붙여넣기 서식 보존 (Draft · 운영 반영 전)
+
+Captain 실제 휴대폰 사용에서 AI 답변을 붙여넣으면 서식(제목 · 목록 · 표 · 굵게)이 사라지고 Markdown 기호가 그대로 남았다. 연구 노트 편집기도 같았다.
+
+- **원인** (브라우저 에뮬레이션으로 재현)
+  - 휴대폰 키보드(Gboard · 삼성 키보드)의 클립보드 칸 · 붙여넣기 제안은 `paste` 이벤트 없이 글자를 ‘입력’ 한다(`beforeinput` insertText · 조합 글자).
+  - 편집기의 서식 처리(`handlePaste` → HTML 정제 · Markdown 변환)는 `paste` 이벤트에만 걸려 있어서, 이 길로 들어온 글은 `#` · `**` · `|---|` 가 그대로 남았다.
+  - 재현(Pixel 7 에뮬레이션, 고치기 전): paste 이벤트로는 제목 · 목록 · 표 · 인용이 모두 살고, 같은 글을 키보드 입력으로 넣으면 제목 0 · 목록 0 · 표 0, 변환 단추도 없음.
+  - 길게 눌러 ‘붙여넣기’(paste 이벤트)는 PC 와 같은 처리를 이미 거쳤다.
+- **변경** (공통 편집기 `src/editor/RichEditor.tsx` 한 곳 — 연구 노트 · 연구 노트 편집기 · 아이디어 노트 · 설교 원고 · AI 답변 칸이 모두 이것을 쓴다)
+  - 붙여넣기 처리를 `pasteClip()` 하나로 모으고, `paste` 이벤트와 아래 두 경우가 같은 처리를 거친다.
+    - `beforeinput` insertFromPaste(paste 이벤트 없이 붙여넣기 입력만 오는 경우) → HTML 은 기존 정제기, 글자는 기존 Markdown 변환기.
+    - `beforeinput` insertText · insertReplacementText 에 **여러 줄** 글자 → 붙여넣기로 본다(타자로는 여러 줄이 한 번에 생기지 않는다). 줄바꿈 하나(일부 키보드의 Enter) · 한글 조합 중에는 손대지 않는다.
+  - 막을 수 없는 입력(조합 글자로 들어온 여러 줄)은 글자를 그대로 두고, 붙여넣기 방식 단추에 ‘키보드로 붙여넣은 글 · Markdown 기호 있음’ 을 띄운다. 서식 단추를 누르면 그때 문서 구조로 바꾼다.
+  - Markdown 신호가 하나뿐인 글(예: `#` 제목만)은 자동 변환하지 않고 ‘Markdown 기호 있음’ 제안만 한다 — 일반 글을 사용자 뜻과 다르게 바꾸지 않도록. 신호 둘 이상은 예전처럼 바로 변환(‘텍스트만’ 으로 되돌릴 수 있음).
+  - 연구 서재 ‘직접 작성’(글 상자): Markdown 으로 보이는 글은 기존 Markdown 가져오기(`fromMarkdown`)로 읽는다 — `#` 제목은 단락 제목, `**` · `|` · `-` 기호는 걷는다. 사용자가 적은 제목 · 성경 범위 · 저자가 앞선다. 저장 형식(`lib:` · `libc:` 단락 글)은 그대로.
+  - `paste.ts`: `markdownSignals()` 를 꺼내 쓰게 했다(`looksMarkdown` = 신호 2개 이상, 기존과 같음).
+- **재사용 · 바꾸지 않은 것**: `mdToHtml`(marked) · `cleanPastedHtml` · `sanitizeRich` · `prepareMedia` · 붙여넣기 방식 단추 4개 · 서재 `fromMarkdown`. 새 편집기 · 새 변환기 · 외부 API 없음. 저장 구조 · DB · 백업 형식 · 동기화 대상 · HTML 정제 · 보안 정책 그대로. Stage 3 출력과 무관.
+- **원본에서 이미 사라진 서식은 되살릴 수 없다**
+  - 앱이 Markdown 기호를 지우고 글자만 복사해 준 경우(목록 표시가 ‘•’ 글자, 제목이 보통 줄) → 문단 · 줄만 지킨다. 구조로 다시 만들지 않는다.
+  - 표를 탭 · 공백으로 펼친 글자 → 표로 되살리지 않는다.
+  - 굵게(`**`)는 편집기 원래 붙여넣기 규칙이 글자만 붙여넣기에서도 바꾼다(기존 동작).
+- **시험** `tests/mobile-paste.cjs` (새, `npm run test:mobile-paste`) — **50/50**
+  - 기기 4종: Android Chrome(Pixel 7) · Samsung Internet(Galaxy S9+ 크기 + SamsungBrowser UA) · iPhone Safari(iPhone 13 크기 + Safari UA) · PC 1440. **모두 Chromium 엔진 에뮬레이션**이다.
+  - 기기마다 11가지: HTML 클립보드(ChatGPT 복사) · Markdown 클립보드(Claude 복사) · 일반 글자(문단 · 줄 · 한글 · 히브리어 · 헬라어) · 키보드 클립보드 칸(paste 없이 입력) · insertFromPaste 만 · 조합 글자 → 변환 제안 → 변환 · 신호 하나 → 제안 · 변환 · 되돌림 · 그림 클립보드 · 긴 연구 자료(40단락 + 61행 표, 0.4초) · 보통 타자 · 한글 조합 · Enter 는 제안 없음 · 붙여넣은 뒤 한글 IME 로 고치고 저장 → 새로고침 뒤 그대로 · 예전 노트 그대로.
+  - 서식 보존 대상 전부 확인: 제목 1–3단계 · 굵게 · 기울임 · 문단 · 줄바꿈 · 번호 · 글머리 · 중첩 목록 · 표(머리글) · 인용 · 링크 · 원어.
+  - 다른 화면(Pixel 7, 키보드 붙여넣기): 아이디어 노트(저장 확인) · 설교 원고 · AI 답변 칸 → ‘새 연구 노트로 기록’(표 · 인용 · 원어 저장) · 연구 서재 직접 작성(단락 제목 · 기호 0 · 출처 manual · 개인).
+  - 외부 요청 0 · 콘솔 오류 0.
+  - 에뮬레이션 한계: CDP 조합 입력 뒤에는 고정 패널 크기 계산이 실제 기기와 달라 방식 단추가 화면 밖으로 계산되는 경우가 있어, 그 시험만 단추를 스크립트로 누른다.
+- **회귀** (같은 빌드 · 세 가지 빌드): 기존 28종 **750/750** — markdown 38 · research-colors 17 · curve-link 16 · theme 15 · visual-qa 44 · sermon-edit 84 · e2e 32 · editor 29 · marks 27 · research 42 · sermon 55 · library 36 · selection 14 · explore 23 · guide 14 · sermon-print 11 · editor-format 19 · research-paste 23 · images 35 · ai-import 15 · chatgpt-diagram 15 · tts 21 · ideas 35 · research-history 10 · general-research 21 · orig-fonts 11 · sync 24 · image-sync 24. mobile-paste 포함 **800/800**. PC 붙여넣기(research-paste · ai-import · chatgpt-diagram · images · editor-format) 결과 그대로.
+- **PWA 갱신** (main `b968d25` 빌드 `index-5mK1izdn.js` → 이 빌드 `index-g6pntZcB.js`, 같은 격리 프로필): **11/11**(새 서비스 워커 · 이전 번들 제거 · IndexedDB 완전 일치 · 오프라인) · 이전 판 자료 Markdown 내보내기 **5/5**(원본 그대로).
+- **HOLD — 실제 기기 검증 안 함** (이번 결과는 모두 브라우저 에뮬레이션)
+  - 실제 Android Chrome · Samsung Internet · iPhone Safari(WebKit 엔진은 이 환경에 없음) · 설치한 PWA.
+  - 실제 ChatGPT · Claude 앱 / 웹에서 복사한 클립보드 내용(형식 목록)은 기기 · 앱 버전마다 다르다. 이번 자료는 그 형식을 본뜬 합성 자료다.
+  - 실제 Gboard · 삼성 키보드의 클립보드 칸이 이번에 다룬 입력 방식(insertText · 조합 글자 · insertFromPaste) 중 무엇으로 들어오는지.
+  - 실제 기기 확인 방법: 붙여넣은 뒤 결과가 기호 그대로면 방식 단추의 ‘원본 서식’ 또는 ‘연구 노트 서식’ 을 누른다. 그래도 안 되면 그 단추 줄이 뜨는지 · 어떤 글이 보이는지 알려 주면 원인을 좁힐 수 있다.
+
+## 6-10. Binder 3단계 — 통합 내보내기 · 출력 (브랜치 `claude/nice-wright-xt2d21` · Draft PR, Captain 승인 전 main 병합 · 운영 배포 없음)
 
 원칙: 원본 자료는 읽기만 한다 · 모두 무료 · 이 기기 안에서 처리(외부 API · 유료 서버 없음) · 새 의존성 없음. 설계 · 보존/손실 목록은 [BINDER-PLAN.md](BINDER-PLAN.md) 3단계 절.
 
@@ -418,12 +455,13 @@ main(동기화 #16 · #18) 병합 · 도구 모음 사진 아이콘 추가 뒤 �
 정상 운영 단계. **새로운 대규모 기능 확장은 당분간 중단한다.**
 
 1. Binder Stage 2(Markdown 가져오기 · 내보내기)는 PR #37로 병합 · 운영 반영을 마쳤다(6-8, 운영 552/552 · PWA 갱신 11/11). 남은 HOLD는 6-8절에 구분해 두었다.
-   Stage 3 통합 내보내기 · 출력은 구현 · 로컬 검증을 마치고 Draft PR 로 Captain 승인을 기다린다(6-9). 승인 뒤 병합 · 운영 주소 확인 · 운영 PWA 갱신 확인. Stage 4(동기화 확대)는 그 뒤.
+   Stage 3 통합 내보내기 · 출력은 구현 · 로컬 검증을 마치고 Draft PR 로 Captain 승인을 기다린다(6-10). 승인 뒤 병합 · 운영 주소 확인 · 운영 PWA 갱신 확인. Stage 4(동기화 확대)는 그 뒤.
 2. 향후 통합 내보내기와 클라우드 동기화 단계에서는 아이디어 노트뿐 아니라 아래 자료의 보존과 이동 가능성도 함께 검토한다.
    - 직접 쓴 장 개요(서재 `lib:` · `origin`)
    - 관련 본문 연결(`xref:`)
    - 연구 서재 자료
 3. 후속 경미한 결함 두 건(6-5절)은 작은 수정 PR로 처리한다.
 4. ~~약 1000px 위쪽 도구줄 겹침(6-6절)~~ → PR #36에서 해결했다(6-7절).
+5. 휴대폰 AI 답변 붙여넣기 서식 보존(6-9) — Draft. Captain 실제 기기 확인 · 승인 뒤 병합 · 운영 반영.
 
 새 작업은 최신 main에서 새 브랜치로 시작하고, 운영 배포 전 이 문서 4절의 시험을 같은 빌드에서 돌린다.
