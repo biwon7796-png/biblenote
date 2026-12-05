@@ -26,6 +26,9 @@ interface Props {
   onResource: (id: string) => void;
   onLibrary: (query: string) => void;
   toast: (m: string) => void;
+  /** Markdown 내보내기 — 장 개요(서재 자료) · 이 장의 관련 본문 연결 */
+  onExportOutline?: (r: Resource) => void;
+  onExportLinks?: (links: PassageLink[], title: string) => void;
 }
 
 function within(verse: number, span: Span) {
@@ -169,12 +172,15 @@ export default function ResearchHistory(p: Props) {
       {editor && <OutlineEditor draft={editor.draft} max={max} chapter={chapter} books={books} editing={!!editor.prev} onCancel={() => setEditor(null)} onSave={(d) => void saveOutline(d)} />}
       {own.map((r) => <OutlineView key={`${r.id}:${r.updatedAt}`} resource={r} ctx={outlineCtx} actions={<span className="rh-actions">
         <button type="button" className="link-btn" onClick={() => void editOutline(r)}>수정</button>
+        {p.onExportOutline && <button type="button" className="link-btn" onClick={() => p.onExportOutline!(r)}>Markdown</button>}
         {confirmDel === r.id ? <>
           <button type="button" className="link-btn danger" onClick={() => void p.lib.remove(r.id).then(() => (setConfirmDel(null), p.toast('장 개요를 지웠습니다')))}>개요 삭제 확인</button>
           <button type="button" className="link-btn" onClick={() => setConfirmDel(null)}>취소</button>
         </> : <button type="button" className="link-btn" onClick={() => setConfirmDel(r.id)}>삭제</button>}
       </span>} />)}
-      {approved.map((resource) => <OutlineView key={`${resource.id}:${resource.updatedAt}`} resource={resource} ctx={outlineCtx} />)}
+      {approved.map((resource) => <OutlineView key={`${resource.id}:${resource.updatedAt}`} resource={resource} ctx={outlineCtx} actions={p.onExportOutline && resource.rights !== 'restricted' ? <span className="rh-actions">
+        <button type="button" className="link-btn" onClick={() => p.onExportOutline!(resource)}>Markdown</button>
+      </span> : undefined} />)}
     </details>
     <section className="rh-group" aria-label="장별 연구 현황">
       <h2>{p.label} 연구 노트 {notes.length}개</h2>
@@ -211,7 +217,8 @@ export default function ResearchHistory(p: Props) {
       {!linkForm && <button type="button" className="rh-trigger rh-primary" onClick={() => setLinkForm({})}>관련 본문 연결</button>}
       {linkForm && <LinkForm chapter={chapter} label={p.label} index={index} books={books} selection={p.selection} notes={notes} noteById={p.noteById} links={links ?? []} editing={linkForm.editing} onCancel={() => setLinkForm(null)} onSave={(l) => void saveLink(l)} />}
       {here.length > 0 && <>
-        <h3 className="rh-sub">내가 연결한 본문 {here.length}개</h3>
+        <h3 className="rh-sub">내가 연결한 본문 {here.length}개
+          {p.onExportLinks && <button type="button" className="link-btn rh-md" onClick={() => p.onExportLinks!(here, `${p.label} 관련 본문 연결`)}>Markdown 내보내기</button>}</h3>
         <ul className="rh-links">{here.map((l) => <LinkItem key={l.id} link={l} chapter={chapter} books={books} note={l.noteId ? p.noteById(l.noteId) : undefined}
           onPassage={(r) => p.onVerse({ book: r.book, chapter: r.c1!, verse: r.v1 ?? 1 })}
           onNote={(n) => p.onNote(n, true)} onEdit={() => setLinkForm({ editing: l })} onDelete={() => void removeLink(l.id)} />)}</ul>

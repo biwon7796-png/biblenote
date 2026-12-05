@@ -27,6 +27,7 @@ import { findOriginal, getSections, putFile, searchSections, sessionFiles, stora
 import { ResourceBadges, ResourceReader, type ExcerptCtx } from './LibraryParts';
 import type { LibraryStore } from './useLibrary';
 import { Popover } from '../components/Popover';
+import { SelectBar, useSelection } from '../components/markdown/Select';
 
 const PdfViewer = lazy(() => import('./PdfViewer').then((m) => ({ default: m.PdfViewer })));
 
@@ -56,9 +57,13 @@ export function LibraryPanel(
     usage: (id: string) => { studies: number; sermons: number };
     onClose: () => void;
     toast: (m: string) => void;
+    /** Markdown 내보내기 (개인용 · 이용 제한 자료 제외) · 가져오기 */
+    onMdExport?: (rs: Resource[]) => void;
+    onMdImport?: () => void;
   },
 ) {
   const L = p.lib;
+  const pick = useSelection();
   const [q, setQ] = useState(p.initialQuery ?? '');
   const [type, setType] = useState('');
   const [book, setBook] = useState('');
@@ -74,7 +79,7 @@ export function LibraryPanel(
   useEffect(() => void (p.initialQuery != null && setQ(p.initialQuery)), [p.initialQuery]);
   useEffect(() => void storageEstimate().then(setUsageInfo), [L.all]);
   useEffect(() => {
-    const k = (e: KeyboardEvent) => e.key === 'Escape' && !document.querySelector('.popover, .lib-import, .lib-types') && p.onClose();
+    const k = (e: KeyboardEvent) => e.key === 'Escape' && !document.querySelector('.popover, .lib-import, .lib-types, .md-backdrop') && p.onClose();
     document.addEventListener('keydown', k);
     return () => document.removeEventListener('keydown', k);
   }, [p]);
@@ -106,8 +111,15 @@ export function LibraryPanel(
     setHits({ ...r, ms: Math.round(performance.now() - t) });
   };
 
+  const exportPicked = (ids: string[]) => {
+    const rs = ids.map((id) => L.byId.get(id)).filter((r): r is Resource => !!r);
+    const ok = rs.filter((r) => r.rights !== 'restricted');
+    if (ok.length < rs.length) p.toast(`이용 제한 자료 ${rs.length - ok.length}개는 빼고 내보냅니다`);
+    if (ok.length) p.onMdExport?.(ok);
+  };
   const row = (r: Resource, cand = false) => (
-    <li key={r.id} className={`lib-row ${sel === r.id ? 'on' : ''}`} data-resource={r.id}>
+    <li key={r.id} className={`lib-row ${sel === r.id ? 'on' : ''} ${pick.on ? 'md-pick-row' : ''}`} data-resource={r.id}>
+      {pick.on && <input type="checkbox" className="md-pick-check" checked={pick.ids.has(r.id)} aria-label={`${r.title} 고르기`} onChange={() => pick.toggle(r.id)} />}
       <button type="button" className="lib-row-main" onClick={() => (setSel(r.id), setJump(null))}>
         <span className="rx-item-title">{r.title}</span>
         <span className="rx-item-ref">
@@ -132,6 +144,11 @@ export function LibraryPanel(
         <button type="button" className="sm-btn" onClick={() => setTypesOpen(true)}>
           유형 관리
         </button>
+        {p.onMdImport && (
+          <button type="button" className="sm-btn" onClick={p.onMdImport} title="Markdown 파일 · AI 답변 · Notion/Obsidian 글 가져오기">
+            Markdown 가져오기
+          </button>
+        )}
         <button type="button" className="sm-btn primary" onClick={() => setImporting(true)}>
           + 자료 등록
         </button>
@@ -172,6 +189,21 @@ export function LibraryPanel(
                 ))}
               </select>
             </div>
+            {(p.onMdExport || p.onMdImport) && !hits && (
+              <div className="md-io-row">
+                {p.onMdExport && all.length > 0 && (
+                  <button type="button" className="md-io-btn" aria-pressed={pick.on} onClick={pick.on ? pick.stop : pick.start}>
+                    여러 개 고르기
+                  </button>
+                )}
+                {p.onMdImport && (
+                  <button type="button" className="md-io-btn md-io-narrow" onClick={p.onMdImport}>
+                    Markdown 가져오기
+                  </button>
+                )}
+              </div>
+            )}
+            {pick.on && p.onMdExport && !hits && <SelectBar sel={pick} visible={list.slice(0, 500).map((r) => r.id)} noun="서재 자료" onExport={exportPicked} />}
             {tags.length > 0 && (
               <div className="rx-tags">
                 {tags.slice(0, 40).map((t) => (
@@ -232,7 +264,7 @@ export function LibraryPanel(
 }
 
 // ── 자료 상세 ────────────────────────────────────────────────────
-function ResourceDetail(p: ExcerptCtx & { lib: LibraryStore; books: BookName[]; selection: ScriptureRange[]; r: Resource; jump?: number; usage: (id: string) => { studies: number; sermons: number }; toast: (m: string) => void; onBack: () => void }) {
+function ResourceDetail(p: ExcerptCtx & { lib: LibraryStore; books: BookName[]; selection: ScriptureRange[]; r: Resource; jump?: number; usage: (id: string) => { studies: number; sermons: number }; toast: (m: string) => void; onBack: () => void; onMdExport?: (rs: Resource[]) => void }) {
   const r = p.r;
   const L = p.lib;
   const t = typeOf(L.types, r.type);
@@ -524,6 +556,11 @@ function ResourceDetail(p: ExcerptCtx & { lib: LibraryStore; books: BookName[]; 
           <button type="button" className="sm-btn" onClick={() => void exportPublic()} title="저작권 만료·이용 허락 자료만">
             공개용 내보내기 (.md)
           </button>
+          {p.onMdExport && (
+            <button type="button" className="sm-btn" disabled={r.rights === 'restricted'} onClick={() => p.onMdExport!([r])} title={r.rights === 'restricted' ? '이용 제한 자료는 내보내지 않습니다' : '개인 연구용 Markdown — 다른 도구 · AI 에서 다시 쓰기 (공유 · 공개 전에는 저작권 확인)'}>
+              Markdown (개인용)
+            </button>
+          )}
         </div>
       </div>
       {confirmDel && (

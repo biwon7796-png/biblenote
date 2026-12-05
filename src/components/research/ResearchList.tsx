@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import type { StudyNote } from '../../types';
 import { colorOf, numText } from '../../lib/refs';
 import { Popover } from '../Popover';
+import { SelectBar, useSelection } from '../markdown/Select';
 
 export type ListScope = 'chapter' | 'all';
 type Sort = 'bible' | 'created' | 'updated';
@@ -22,6 +23,9 @@ interface Props {
   onDelete: (n: StudyNote) => void;
   onCollapse?: () => void;
   onClose?: () => void;
+  /** Markdown 내보내기 (한 개 · 여러 개) · 가져오기 */
+  onExport?: (notes: StudyNote[]) => void;
+  onImport?: () => void;
 }
 
 const PAGE = 150; // 연구가 수천 개여도 한 번에 그리는 항목 수를 제한한다
@@ -34,6 +38,7 @@ export function ResearchList(p: Props) {
   const [sort, setSort] = useState<Sort>('bible');
   const [limit, setLimit] = useState(PAGE);
   const [menu, setMenu] = useState<{ n: StudyNote; el: HTMLElement } | null>(null);
+  const pick = useSelection();
 
   const base = scope === 'chapter' ? p.chapterNotes : p.allNotes;
   const tags = useMemo(() => [...new Set(base.flatMap((n) => n.tags ?? []))].sort((a, b) => a.localeCompare(b, 'ko')), [base]);
@@ -92,12 +97,30 @@ export function ResearchList(p: Props) {
             ))}
           </div>
         )}
+        {(p.onExport || p.onImport) && (
+          <div className="md-io-row">
+            {p.onExport && base.length > 0 && (
+              <button type="button" className="md-io-btn" aria-pressed={pick.on} onClick={pick.on ? pick.stop : pick.start}>
+                여러 개 고르기
+              </button>
+            )}
+            {p.onImport && (
+              <button type="button" className="md-io-btn" onClick={p.onImport} title="Markdown 파일 · AI 답변 · Notion/Obsidian 글을 연구 노트로">
+                Markdown 가져오기
+              </button>
+            )}
+          </div>
+        )}
+        {pick.on && p.onExport && (
+          <SelectBar sel={pick} visible={list.slice(0, limit).map((n) => n.id)} noun="연구 노트" onExport={(ids) => p.onExport!(ids.map((id) => p.allNotes.find((n) => n.id === id) ?? base.find((n) => n.id === id)).filter((n): n is StudyNote => !!n))} />
+        )}
       </div>
       <ol className="rx-items" aria-label="연구 노트 목록">
         {list.slice(0, limit).map((n) => {
           const num = scope === 'chapter' ? p.numOf(n.id) : null;
           return (
             <li key={n.id} className={`rx-item ${n.id === p.activeId ? 'on' : ''}`} style={{ ['--rc' as string]: colorOf(n) }} data-rx={n.id}>
+              {pick.on && <input type="checkbox" className="md-pick-check" checked={pick.ids.has(n.id)} aria-label={`${n.title.trim() || '제목 없음'} 고르기`} onChange={() => pick.toggle(n.id)} />}
               <button type="button" className="rx-item-main" onClick={() => p.onSelect(n)}>
                 <span className={`rx-num ${num ? '' : 'dot'}`} aria-hidden="true">
                   {numText(num)}
@@ -128,6 +151,11 @@ export function ResearchList(p: Props) {
           <button type="button" onClick={() => (p.onEditRange(menu.n), setMenu(null))}>
             연결 범위 수정
           </button>
+          {p.onExport && (
+            <button type="button" onClick={() => (p.onExport!([menu.n]), setMenu(null))}>
+              Markdown 내보내기
+            </button>
+          )}
           {!!menu.n.refs?.length && (
             <button type="button" onClick={() => (p.onUnlink(menu.n), setMenu(null))}>
               본문 연결만 해제
