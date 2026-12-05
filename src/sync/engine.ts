@@ -39,6 +39,8 @@ export interface SyncState {
   preBackupAt?: string;
   /** 클라우드 자료가 삭제되어 이 기기 동기화를 멈춘 시각 (다시 로그인하면 지움) */
   wipedAt?: string;
+  /** 처음부터 다시 받기 전에 이미 받아 본 서버 판 번호 — 이 번호 이하의 ‘클라우드 삭제’ 표시는 예전 것(이미 처리됨)이라 다시 멈추지 않는다 */
+  seenRev?: number;
   /** 이 기기에서 처음 동기화를 시작해도 된다고 사용자가 직접 고른 계정 (그 전에는 아무것도 보내거나 받지 않음) */
   consent?: string;
   /** 그림(이미지) 동기화 — 사용자가 내용(그림 수 · 용량)을 보고 직접 켠 경우만 (기본 꺼짐) */
@@ -100,7 +102,7 @@ export async function resetSyncMarks() {
   // 그림: 클라우드 목록 · 실패 표시만 지운다 (이 기기의 그림 파일은 그대로) · 다른 계정에서는 그림 동기화를 다시 확인받는다
   await clearImageMarks();
   const s = await loadState();
-  await saveState({ ...s, userId: null, email: undefined, lastRev: 0, lastSync: undefined, lastError: undefined, conflicts: [], consent: undefined, images: undefined });
+  await saveState({ ...s, userId: null, email: undefined, lastRev: 0, seenRev: undefined, lastSync: undefined, lastError: undefined, conflicts: [], consent: undefined, images: undefined });
 }
 
 // ── 기록 모으기 · 정규화 ──
@@ -252,7 +254,7 @@ export async function syncOnce(api: Api, userId: string, email?: string): Promis
   const synced = st.lastRev > 0 || bases.size > 0;
   const takeRow = async (r: Row) => {
     if (r.kind === 'meta') {
-      if (r.id === 'wiped' && synced) throw new CloudWiped();
+      if (r.id === 'wiped' && synced && r.rev > (st.seenRev ?? 0)) throw new CloudWiped();
       return;
     }
     if (r.kind === 'image') {

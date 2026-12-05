@@ -250,7 +250,8 @@ export function useSync(p: { flush: () => void; onApplied: () => void; toast: (m
       setState((x) => (x ? { ...x, scopes: { ...x.scopes, sermon: on } } : x));
       const st = await loadState();
       // 다시 켜면 처음부터 다시 받는다 (꺼 둔 동안 건너뛴 설교 판을 놓치지 않게 — 이미 받은 판은 기준판 번호로 걸러짐)
-      await saveState({ ...st, scopes: { ...st.scopes, sermon: on }, lastRev: on && !st.scopes.sermon ? 0 : st.lastRev });
+      const repull = on && !st.scopes.sermon;
+      await saveState({ ...st, scopes: { ...st.scopes, sermon: on }, lastRev: repull ? 0 : st.lastRev, seenRev: repull ? Math.max(st.seenRev ?? 0, st.lastRev) : st.seenRev });
       await refreshInfo();
     },
     dismissConflict: async (kind: string, id: string) => {

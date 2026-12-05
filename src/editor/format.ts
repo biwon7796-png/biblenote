@@ -75,7 +75,9 @@ const MARKS = new Set(['STRONG', 'EM', 'U', 'S', 'SUP', 'SUB', 'MARK', 'SPAN']);
 /** 표 · 구분선 · 코드 · 링크 (연구 문서 구조) */
 const TABLE = new Set(['TABLE', 'THEAD', 'TBODY', 'TR', 'TH', 'TD']);
 const ALIAS: Record<string, string> = { B: 'STRONG', I: 'EM', STRIKE: 'S', DEL: 'S', DIV: 'P', H4: 'H3', H5: 'H3', H6: 'H3', TFOOT: 'TBODY' };
-const SAFE_HREF = /^(https?:\/\/|mailto:)/i;
+const SRC_BLOCK = /^(P|H[1-6]|BLOCKQUOTE|UL|OL|TABLE|FIGURE|PRE|HR|ASIDE|DIV|SECTION|ARTICLE|HEADER|FOOTER|MAIN|NAV|DL)$/i;
+const OUT_BLOCK = /^(P|H1|H2|H3|BLOCKQUOTE|UL|OL|TABLE|FIGURE|PRE|HR|ASIDE)$/i;
+const SAFE_HREF =/^(https?:\/\/|mailto:)/i;
 const int = (v: string | null, lo: number, hi: number) => { const n = Number(v); return Number.isInteger(n) && n >= lo && n <= hi ? n : null; };
 
 function cleanNode(src: Node, doc: Document): Node[] {
@@ -86,6 +88,27 @@ function cleanNode(src: Node, doc: Document): Node[] {
   tag = ALIAS[tag] ?? tag;
   const kids = () => [...el.childNodes].flatMap((c) => cleanNode(c, doc));
   if (tag === 'BR') return [doc.createElement('br')];
+  if (el.tagName.toUpperCase() === 'DIV' && [...el.children].some((c) => SRC_BLOCK.test(c.tagName))) {
+    // 블록(표·문단·목록 …)을 감싼 div 는 벗긴다 — <p> 로 바꾸면 <p><table> 처럼 잘못 겹친 HTML 이 된다.
+    // 블록 사이의 글자·서식 조각만 문단으로 묶는다.
+    const out: Node[] = [];
+    let run: HTMLElement | null = null;
+    for (const n of kids()) {
+      if (n.nodeType === Node.ELEMENT_NODE && OUT_BLOCK.test((n as Element).tagName)) {
+        run = null;
+        out.push(n);
+        continue;
+      }
+      if (!run && n.nodeType === Node.TEXT_NODE && !n.textContent?.trim()) continue;
+      if (!run) {
+        run = doc.createElement('p');
+        run.setAttribute('dir', 'auto');
+        out.push(run);
+      }
+      run.appendChild(n);
+    }
+    return out;
+  }
   if (tag === 'ASIDE' && el.hasAttribute('data-ref-card')) return [refCard(el, doc)];
   if (tag === 'HR') return [doc.createElement('hr')];
   if (tag === 'FIGURE' && el.hasAttribute('data-bn-image')) {
