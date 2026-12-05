@@ -325,6 +325,10 @@ main(동기화 #16 · #18) 병합 · 도구 모음 사진 아이콘 추가 뒤 �
   - ZIP 가져오기 안전 보강: 실제로 푼 크기로 상한(항목 50MB · 전체 200MB, 크기를 속인 압축 폭탄은 상한에서 중단), 위험 경로(`..` · 절대 · 드라이브 · `\` · 제어 문자) 건너뜀, 로컬 헤더 확인, 같은 이름 그림이 여러 폴더에 있으면 이름만으로 고르지 않고 알림. 내보낼 때 같은 파일 이름은 `… (2).md`.
   - 통합 빌드 로컬 시험 **750/750**: markdown 38 · research-colors 17 · curve-link 16 · theme 15 · visual-qa 44 · sermon-edit 84 · e2e 32 · editor 29 · marks 27 · research 42 · sermon 55 · library 36 · selection 14 · explore 23 · guide 14 · sermon-print 11 · editor-format 19 · research-paste 23 · images 35 · ai-import 15 · chatgpt-diagram 15 · tts 21 · ideas 35 · research-history 10 · general-research 21 · orig-fonts 11 · sync 24 · image-sync 24.
   - PWA 갱신(main `a3ac40e` 빌드 → 통합 빌드, 저장 색 ID 가 있는 연구 노트 포함): **11/11** · 이전 판 자료 Markdown 내보내기 **5/5**.
+- **최종 통합** (main `dd12b98` = PR #36 위쪽 도구줄 · #39 기록 포함, 병합 커밋 `2a8bd73`)
+  - main 대비 `research.css` 변경은 한 줄 추가(`.rh-md`)뿐 — PR #35 괄호 · 연결선 · 색 규칙과 PR #36 도구줄 규칙 그대로.
+  - 같은 빌드 로컬 시험 다시 **750/750**(위 목록과 같은 28개) + 위쪽 도구줄 폭 검사(13폭 × 5모드 × 3장) **195/195**.
+  - PWA 갱신(main `dd12b98` 빌드 `index-vminsDS5.js` → 통합 빌드 `index-5mK1izdn.js`): **11/11** · 이전 판 자료 Markdown 내보내기 **5/5**.
 - **바꾸지 않은 것**: 운영 DB · Supabase 인증 · 가입 · 결제 정책 · 동기화 대상 · 저장 색 ID · 전문 연구 승인 표시.
 - **운영 배포** (Captain 승인)
   - 병합 직전 정합성: PR head는 최신 main(`dd12b98`)을 포함했고 충돌은 없었다. 통합 커밋 `bfbf4e3`에서 같은 빌드 시험이 모두 통과했다.
