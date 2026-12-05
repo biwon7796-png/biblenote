@@ -17,8 +17,8 @@
 .lib-hits > p { padding: 0 8px; }
 .lib-rows.cand { opacity: 0.85; }
 .lib-row { border-radius: 10px; margin: 2px 0; }
-.lib-row:hover { background: rgba(70, 52, 30, 0.04); }
-.lib-row.on { background: #fffdf8; box-shadow: inset 3px 0 0 var(--brand), 0 0 0 1px var(--rule); }
+.lib-row:hover { background: rgba(var(--tint), 0.04); }
+.lib-row.on { background: var(--surface); box-shadow: inset 3px 0 0 var(--brand), 0 0 0 1px var(--rule); }
 .lib-row-main { width: 100%; display: flex; flex-direction: column; gap: 3px; border: 0; background: none; padding: 9px 10px; text-align: left; cursor: pointer; font: inherit; color: inherit; }
 .lib-snippet { font-size: 12.5px; color: var(--ink-2); line-height: 1.6; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
 .lib-refq { margin: 4px 16px; }
@@ -44,7 +44,7 @@ p.lib-status { display: inline-block; white-space: normal; font-size: 12px; marg
 .lib-title:focus { border-bottom-color: var(--rule-strong); }
 .lib-scroll { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 0 22px 60px; }
 .lib-meta { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; font-size: 13px; margin: 4px 0 8px; }
-.lib-meta input, .lib-meta select { border: 1px solid var(--rule); border-radius: 7px; padding: 3px 6px; background: #fffdf8; font: inherit; font-size: 13px; color: var(--ink); max-width: 14em; }
+.lib-meta input, .lib-meta select { border: 1px solid var(--rule); border-radius: 7px; padding: 3px 6px; background: var(--surface); font: inherit; font-size: 13px; color: var(--ink); max-width: 14em; }
 .lib-biblio { margin: 4px 0 8px; font-size: 13px; }
 .lib-biblio summary { cursor: pointer; color: var(--ink-2); }
 .lib-block { margin: 10px 0; padding: 10px 0 0; border-top: 1px solid var(--rule); font-size: 13px; line-height: 1.7; }
@@ -54,8 +54,8 @@ p.lib-status { display: inline-block; white-space: normal; font-size: 12px; marg
 .lib-addref { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .lib-addref .rx-search { flex: 1; min-width: 10em; }
 .lib-mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11.5px; word-break: break-all; }
-.lib-authority { background: #f7efe3; border-radius: 8px; padding: 6px 10px; font-size: 12.5px; color: var(--ink-2); }
-.lib-ok { color: #3c5530; }
+.lib-authority { background: var(--surface-warm, #f7efe3); border-radius: 8px; padding: 6px 10px; font-size: 12.5px; color: var(--ink-2); }
+.lib-ok { color: var(--ok, #3c5530); }
 .lib-file .btn-row { margin-top: 6px; }
 .lib-img { display: block; max-width: 100%; border-radius: 8px; margin: 10px 0; box-shadow: 0 2px 10px rgba(40, 30, 20, 0.1); }
 .lib-views { margin: 10px 0 6px; }
@@ -64,8 +64,8 @@ p.lib-status { display: inline-block; white-space: normal; font-size: 12px; marg
 /* 읽기 */
 .lib-reader { margin-top: 10px; }
 .lib-nav { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; }
-.lib-nav select { flex: 1; min-width: 0; border: 1px solid var(--rule); border-radius: 7px; padding: 4px 6px; background: #fffdf8; font: inherit; font-size: 13px; }
-.lib-text { background: #fffdf8; border: 1px solid var(--rule); border-radius: 10px; padding: 14px 18px; font-size: 15px; line-height: 1.9; max-height: 60vh; overflow: auto; word-break: keep-all; user-select: text; }
+.lib-nav select { flex: 1; min-width: 0; border: 1px solid var(--rule); border-radius: 7px; padding: 4px 6px; background: var(--surface); font: inherit; font-size: 13px; }
+.lib-text { background: var(--surface); border: 1px solid var(--rule); border-radius: 10px; padding: 14px 18px; font-size: 15px; line-height: 1.9; max-height: 60vh; overflow: auto; word-break: keep-all; user-select: text; }
 .lib-reader.compact .lib-text { max-height: none; font-size: 14.5px; padding: 12px 14px; }
 .lib-text h4 { margin: 0 0 6px; font-size: 15px; color: var(--brand); }
 .lib-text p { margin: 0 0 0.8em; white-space: pre-wrap; }
@@ -83,13 +83,13 @@ p.lib-status { display: inline-block; white-space: normal; font-size: 12px; marg
 .lib-items { list-style: none; margin: 0 -6px; padding: 0; }
 .lib-items.cand .rx-item-title { font-weight: 500; }
 .lib-item { border-radius: 9px; }
-.lib-item.on { background: #fffdf8; box-shadow: inset 3px 0 0 var(--brand); }
+.lib-item.on { background: var(--surface); box-shadow: inset 3px 0 0 var(--brand); }
 .lib-item-main { width: 100%; display: flex; flex-direction: column; gap: 2px; border: 0; background: none; padding: 8px 10px; text-align: left; cursor: pointer; font: inherit; color: inherit; }
 .lib-tab-reader { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--rule-strong); }
 .lib-tab-reader-head { display: flex; align-items: center; gap: 8px; font-size: 14px; }
 
 /* 주석 모드 서재 카드 */
-.lib-annot { --rc: #c9b28f; border-style: dashed; background: #fbf6ec; }
+.lib-annot { --rc: #c9b28f; border-style: dashed; background: var(--surface-soft, #fbf6ec); }
 .lib-annot.g-worbs { --rc: #c98b84; }
 .lib-annot .annot-kicker { color: var(--brand); }
 .lib-annot-h { margin: 0 0 4px; font-size: 14px; }
@@ -105,21 +105,21 @@ p.lib-status { display: inline-block; white-space: normal; font-size: 12px; marg
 .lib-preview { width: 100%; border-collapse: collapse; font-size: 12.5px; }
 .lib-preview th { text-align: left; font-weight: 600; color: var(--ink-2); background: var(--paper-2); padding: 6px 8px; position: sticky; top: 0; white-space: nowrap; }
 .lib-preview td { padding: 6px 8px; border-top: 1px solid var(--rule); vertical-align: top; }
-.lib-preview input, .lib-preview select { width: 100%; min-width: 7em; border: 1px solid var(--rule); border-radius: 6px; padding: 3px 5px; font: inherit; font-size: 12.5px; background: #fffdf8; }
-.lib-warn { display: block; color: #7a2a26; font-size: 11.5px; margin-top: 3px; }
+.lib-preview input, .lib-preview select { width: 100%; min-width: 7em; border: 1px solid var(--rule); border-radius: 6px; padding: 3px 5px; font: inherit; font-size: 12.5px; background: var(--surface); }
+.lib-warn { display: block; color: var(--danger, #7a2a26); font-size: 11.5px; margin-top: 3px; }
 .lib-judge { display: inline-block; font-size: 11.5px; padding: 1px 6px; border-radius: 5px; background: #dcecd9; color: #355a2f; white-space: nowrap; }
 .lib-judge.j-same { background: #ebe6dd; color: #5a5247; }
 .lib-judge.j-update { background: #f5e9c4; color: #6c5520; }
 .lib-judge.j-conflict, .lib-judge.j-unclear, .lib-judge.j-verify { background: #f8e4dc; color: #7a2a26; }
-.lib-ocr { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 13px; padding: 8px 10px; background: #fffdf8; border: 1px solid var(--rule); border-radius: 10px; margin: 6px 0; }
+.lib-ocr { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 13px; padding: 8px 10px; background: var(--surface); border: 1px solid var(--rule); border-radius: 10px; margin: 6px 0; }
 .lib-import-foot { flex: none; display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; padding-top: 10px; border-top: 1px solid var(--rule); font-size: 13px; }
 .lib-import-foot .check { font-size: 13px; }
 .lib-type-list { list-style: none; margin: 8px 0; padding: 0; display: grid; gap: 4px; }
 .lib-type-list li { display: flex; gap: 6px; }
-.lib-type-list input { flex: 1; border: 1px solid var(--rule); border-radius: 6px; padding: 4px 6px; font: inherit; background: #fffdf8; }
+.lib-type-list input { flex: 1; border: 1px solid var(--rule); border-radius: 6px; padding: 4px 6px; font: inherit; background: var(--surface); }
 
 /* PDF 열람기 */
-.pdfv { border: 1px solid var(--rule); border-radius: 10px; background: #fffdf8; overflow: clip; margin-top: 8px; }
+.pdfv { border: 1px solid var(--rule); border-radius: 10px; background: var(--surface); overflow: clip; margin-top: 8px; }
 /* 상세를 아래로 읽어도 쪽 이동·확대·찾기 도구가 위에 남는다 (overflow: clip 은 스크롤 틀을 만들지 않아 sticky 가 동작) */
 .pdfv-bar { position: sticky; top: 0; z-index: 3; }
 .pdfv-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 10px; border-bottom: 1px solid var(--rule); font-size: 13px; background: var(--paper-2); }
@@ -133,7 +133,7 @@ p.lib-status { display: inline-block; white-space: normal; font-size: 12px; marg
 .pdfv-body { display: flex; min-height: 0; }
 .pdfv-toc { width: 220px; flex: none; max-height: 70vh; overflow: auto; border-right: 1px solid var(--rule); padding: 6px; }
 .pdfv-toc button { display: flex; justify-content: space-between; gap: 6px; width: 100%; border: 0; background: none; text-align: left; padding: 5px 6px; font: inherit; font-size: 13px; cursor: pointer; border-radius: 6px; }
-.pdfv-toc button:hover { background: rgba(70, 52, 30, 0.06); }
+.pdfv-toc button:hover { background: rgba(var(--tint), 0.06); }
 .pdfv-scroll { flex: 1; min-width: 0; max-height: 72vh; overflow: auto; background: var(--desk); padding: 14px; }
 .pdfv-page-wrap { position: relative; margin: 0 auto; width: max-content; box-shadow: 0 2px 12px rgba(40, 30, 20, 0.15); background: #fff; }
 .pdfv-page-wrap canvas { display: block; }
@@ -153,7 +153,7 @@ p.lib-status { display: inline-block; white-space: normal; font-size: 12px; marg
   .lib-detail-head, .lib-scroll { padding-left: 14px; padding-right: 14px; }
   .lib-title { margin-left: 14px; margin-right: 14px; font-size: 18px; }
   .lib-import, .lib-types { width: 100vw; max-height: 100dvh; height: 100dvh; border-radius: 0; padding: 12px 14px; }
-  .pdfv-toc { position: absolute; z-index: 3; background: #fffdf8; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.15); }
+  .pdfv-toc { position: absolute; z-index: 3; background: var(--surface); box-shadow: 0 6px 20px rgba(0, 0, 0, 0.15); }
   .pdfv-scroll { max-height: 60vh; padding: 8px; }
 }
 @media (max-width: 480px) {

@@ -6,12 +6,13 @@ import { imageStats } from '../editor/images';
 import { IconClose } from './Icons';
 import { SyncSection } from './SyncSection';
 import type { SyncApi } from '../sync/useSync';
+import { THEMES, deviceTheme } from '../theme';
 
 interface Props {
   /** 좁은 화면(머리 막대에 ? 단추가 없을 때): 사용 안내 메뉴 열기 */
   onHelp?: () => void;
   settings: Settings;
-  update: (p: Partial<Settings>) => void;
+  update: (p: Partial<Settings>, immediate?: boolean) => void;
   index: TranslationIndex | null;
   persisted: boolean;
   onClose: () => void;
@@ -73,6 +74,7 @@ export function SettingsPanel({ settings, update, index, persisted, onClose, onR
 
         <section className="sheet-sec" aria-label="표시">
           <h3>표시</h3>
+          <ThemePicker value={deviceTheme(settings.theme)} onPick={(theme) => update({ theme }, true)} />
           {(
             [
               ['underline', '개인 밑줄'],
@@ -186,6 +188,48 @@ export function SettingsPanel({ settings, update, index, persisted, onClose, onR
           </p>
         </section>
       </div>
+    </div>
+  );
+}
+
+/** 설정 → 표시 → 읽기 테마: 견본 다섯 개 한 줄 (고르면 바로 적용 · 이 기기에만 저장) */
+function ThemePicker({ value, onPick }: { value: string; onPick: (t: (typeof THEMES)[number]['id']) => void }) {
+  const refs = useRef<(HTMLButtonElement | null)[]>([]);
+  const move = (i: number) => {
+    const n = (i + THEMES.length) % THEMES.length;
+    onPick(THEMES[n].id);
+    refs.current[n]?.focus();
+  };
+  return (
+    <div className="theme-pick" role="radiogroup" aria-label="읽기 테마">
+      <span className="theme-legend">읽기 테마</span>
+      {THEMES.map((t, i) => (
+        <button
+          key={t.id}
+          ref={(el) => {
+            refs.current[i] = el;
+          }}
+          type="button"
+          role="radio"
+          className="theme-opt"
+          data-theme-id={t.id}
+          aria-checked={value === t.id}
+          tabIndex={value === t.id ? 0 : -1}
+          title={`${t.name} — ${t.hint}`}
+          onClick={() => onPick(t.id)}
+          onKeyDown={(e) => {
+            if (e.key === 'ArrowRight' || e.key === 'ArrowDown') (e.preventDefault(), move(i + 1));
+            else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') (e.preventDefault(), move(i - 1));
+          }}
+        >
+          <span className="theme-sw" style={{ background: t.bg, color: t.ink }} aria-hidden="true">
+            <i>가</i>
+            <b style={{ background: t.pen }} />
+          </span>
+          <span className="theme-name">{t.name}</span>
+        </button>
+      ))}
+      <p className="theme-hint sheet-muted">이 기기에만 적용됩니다 · 인쇄는 언제나 흰 종이</p>
     </div>
   );
 }

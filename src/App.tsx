@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { chapterKey, DEFAULT_SETTINGS, HIGHLIGHT_PENS, type ChapterRef, type ChapterText, type Settings, type TranslationIndex, type Underline } from './types';
 import { DEFAULT_TRANSLATION, bookName, chapterLabel, flatChapters, loadChapter, loadIndex } from './data/bible';
 import { loadSettings, requestPersistence, saveSettings } from './data/db';
+import { applyTheme, deviceTheme } from './theme';
 import { runDataMigrations } from './data/migrations';
 import { useChapterNotes } from './data/useChapterNotes';
 import { cancelSave, flushSaves, saveLater } from './lib/util';
@@ -164,6 +165,12 @@ export default function App() {
       void saveSettings(next);
     } else saveLater('settings', () => saveSettings(settingsRef.current!), 250);
   }, []);
+
+  // 읽기 테마: 이 기기의 표시 설정을 따른다 (첫 화면은 index.html 이 localStorage 사본으로 먼저 적용)
+  const themeId = settings ? deviceTheme(settings.theme) : null;
+  useEffect(() => {
+    if (themeId) applyTheme(themeId);
+  }, [themeId]);
 
   // ── 스크롤 위치 기억·복원 ───────────────────────────────────────────
   const ready = !!(text && notes.data && settings);

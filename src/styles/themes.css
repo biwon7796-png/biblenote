@@ -1,0 +1,189 @@
+/* ─────────────────────────────────────────────────────────────
+   읽기 테마 — 설정 → 표시 → 읽기 테마 (기기마다 따로 저장)
+   · 종이(paper) = 원래 화면. app.css :root 값 그대로이고 여기서 덮어쓰지 않는다.
+   · 모든 덮어쓰기는 @media screen 안 — 인쇄 · PDF 는 테마와 상관없이 원래 흰 지면 그대로.
+   · 사용자 자료(필기 · 밑줄 · 형광펜 · 글자색)의 저장 값은 바꾸지 않는다. 어두운 테마에서만 ‘보이는 색’ 을 밝게 옮긴다.
+   대비 목표: 본문·일반 글자 WCAG AA 4.5:1 이상 (tests/theme.cjs 가 실제 화면에서 잰다)
+   ───────────────────────────────────────────────────────────── */
+@media screen {
+  /* 종이 — 원래 화면 그대로, 보조 글자(절 번호 · 설명 · 날짜)만 AA(4.5:1) 로 한 단계 진하게 (원래 #9e9486 2.8:1).
+     인쇄 · 인쇄 미리보기 지면은 원래 값 그대로 (아래 섬 규칙) */
+  :root:not([data-theme]), :root[data-theme='paper'] { --muted: #746a5e; }
+  /* 기본 — 깨끗한 흰 지면, 중성 먹색 */
+  :root[data-theme='white'] {
+    --paper: #ffffff;
+    --paper-2: #f6f6f4;
+    --desk: #e9e9e6;
+    --ink: #1f1d1b;
+    --ink-2: #45413c;
+    --muted: #6f6a63;
+    --faint: #c4c0ba;
+    --rule: rgba(30, 28, 25, 0.12);
+    --rule-strong: rgba(30, 28, 25, 0.22);
+    --surface: #ffffff;
+    --tint: 30, 28, 25;
+    --surface-warm: #f5f3ef;
+    --surface-soft: #fafaf8;
+    --surface-memo: #fffcf0;
+  }
+  /* 세피아 — 고전 주석책: 한 단계 깊은 미색, 갈색 먹 */
+  :root[data-theme='sepia'] {
+    --paper: #ede0ca;
+    --paper-2: #e5d6bb;
+    --desk: #d9c7a7;
+    --ink: #2b2116;
+    --ink-2: #4b3c2a;
+    --muted: #6b5a45;
+    --faint: #b5a083;
+    --rule: rgba(80, 55, 25, 0.16);
+    --rule-strong: rgba(80, 55, 25, 0.28);
+    --brand: #8a1c19;
+    --surface: #f6ecda;
+    --tint: 80, 55, 25;
+    --surface-warm: #e9dcc3;
+    --surface-soft: #f2e6d0;
+    --surface-memo: #f7eed8;
+    --danger: #8f3329;
+    --ok: #335f3c;
+    --warn: #87461a;
+    --v-active: rgba(255, 240, 200, 0.45);
+  }
+  /* 세이지 — 차분한 연녹색: 녹회색 먹, 눈부심 적은 바탕 */
+  :root[data-theme='sage'] {
+    --paper: #e4ebe2;
+    --paper-2: #dbe4d8;
+    --desk: #cbd7c7;
+    --ink: #1d2620;
+    --ink-2: #39463d;
+    --muted: #56645a;
+    --faint: #a9b6a7;
+    --rule: rgba(35, 60, 40, 0.14);
+    --rule-strong: rgba(35, 60, 40, 0.26);
+    --brand: #8f1d1a;
+    --surface: #f2f6f0;
+    --tint: 35, 60, 40;
+    --surface-warm: #e9eee5;
+    --surface-soft: #eef3ec;
+    --surface-memo: #f6f6e8;
+    --danger: #93352b;
+    --ok: #2f5f3a;
+    --warn: #8a4a1c;
+    --v-active: rgba(255, 244, 205, 0.5);
+  }
+  /* 다크 — 야간 독서: 순흑 대신 #181818, 따뜻한 미색 글자, 채도를 낮춘 강조색 */
+  :root[data-theme='dark'] {
+    --paper: #181818;
+    --paper-2: #1f1f1f;
+    --desk: #111111;
+    --ink: #e6e1d8;
+    --ink-2: #c3bcb0;
+    --muted: #a39c91;
+    --faint: #5e5a53;
+    --rule: rgba(240, 225, 200, 0.12);
+    --rule-strong: rgba(240, 225, 200, 0.22);
+    --brand: #e48c84;
+    --surface: #262524;
+    --tint: 240, 225, 200;
+    --on-brand: #1a1311;
+    --on-brand-rgb: 26, 19, 17;
+    --ink-deep: #f1ece4;
+    --surface-warm: #2b2824;
+    --surface-soft: #222120;
+    --surface-memo: #26241f;
+    --field: #222120;
+    --chrome: rgba(58, 55, 51, 0.97);
+    --chrome-ink: #f1ece4;
+    --primary-hover: #ffffff;
+    --danger: #f08b80;
+    --ok: #8fc79c;
+    --warn: #e3a565;
+    --v-active: rgba(230, 190, 110, 0.14);
+    --sel-bg: rgba(130, 150, 230, 0.2);
+    --curve: #e0857f;
+    --inv: 1;
+    color-scheme: dark;
+  }
+
+  /* 인쇄 미리보기 지면 · 강단 보기(자체 밝게/어둡게): 어느 테마에서든 원래 색 — 화면 미리보기 = 실제 인쇄 */
+  :root[data-theme] :is(.pp-sheet, .sm-print-page, .pulpit) {
+    --paper: #fbf7ee; --paper-2: #f6f0e3; --desk: #e8e1d2; --ink: #2a2520; --ink-2: #4d453c; --muted: #9e9486; --faint: #c9bfae;
+    --rule: rgba(70, 52, 30, 0.12); --rule-strong: rgba(70, 52, 30, 0.22); --brand: #9e1f1c; --surface: #fffdf8; --tint: 70, 52, 30;
+    --inv: 0;
+    color-scheme: light;
+  }
+
+  /* ── 필기 · 밑줄 · 형광펜: 저장된 색은 그대로, 보이는 색만 지면에 맞춘다 ── */
+  /* 세피아: 깊은 미색 위에서 펜 색이 4.5:1 이상 되도록 한 단계 진하게 */
+  :root[data-theme='sepia'] .note { color: color-mix(in srgb, var(--pen) 88%, #000); }
+  /* 다크: 펜 색을 같은 색상 그대로 밝게 (빨강·파랑·초록·검정 → 밝은 빨강·파랑·초록·밝은 회색) */
+  :root[data-theme='dark'] .note { color: color-mix(in srgb, var(--pen) 58%, #fff); }
+  :root[data-theme='dark'] .note.editing { background: rgba(255, 255, 255, 0.03); box-shadow: 0 0 0 5px rgba(255, 255, 255, 0.03); }
+  :root[data-theme='dark'] .ul { text-decoration-color: color-mix(in srgb, var(--ul) 62%, #fff); }
+  /* 다크 형광펜: 옅은 파스텔을 30% 로만 깔아 밝은 글자 대비 유지 (밤에 눈부신 띠가 되지 않게) */
+  :root[data-theme='dark'] .hl {
+    background-image: linear-gradient(transparent 0.18em, color-mix(in srgb, var(--hl) 30%, transparent) 0.18em,
+      color-mix(in srgb, var(--hl) 30%, transparent) calc(100% - 0.14em), transparent calc(100% - 0.14em));
+  }
+
+  /* ── 연구 노트 서식(사용자가 고른 글자색 · 형광): 다크에서 화면 표시만 옮긴다 ── */
+  /* 글자색: 밝은 지면에서의 대비를 어두운 지면으로 그대로 옮기는 반전(색상 유지) */
+  :root[data-theme='dark'] .rt span[style*='color']:not(mark *, [data-bg] *) { filter: invert(var(--inv, 1)) hue-rotate(calc(var(--inv, 1) * 180deg)); }
+  /* 형광(mark): 파스텔 바탕 그대로 두고 글자를 어둡게 — 형광펜 느낌과 대비를 함께 지킨다 */
+  :root[data-theme='dark'] .rt mark[style] { color: #1d1a16 !important; }
+  :root[data-theme='dark'] :is(.pp-sheet, .sm-print-page, .pulpit) .rt mark[style] { color: inherit !important; }
+  :root[data-theme='dark'] .xs-text mark { color: #1d1a16; }
+  /* 칸 배경색(파스텔)이 있는 표 칸: 다크에서도 파스텔 그대로 두고 글자를 어둡게 (밝은 글자 그대로면 1:1 로 읽을 수 없음) */
+  :root[data-theme='dark'] .rt :is(td, th)[data-bg] { color: #1d1a16; }
+  :root[data-theme='dark'] .rt :is(td, th)[data-bg] span[style*='color'] { filter: brightness(0.8); }
+
+  /* ── 글자색 + 형광이 겹친 글자 (편집기는 언제나 글자색 span 안에 mark): 글자색을 25% 어둡게 보여 형광 위 AA 4.5:1 이상 ──
+     (저장된 글자색 6 × 형광 6 = 36 조합 중 18 조합이 원래 3.35–4.49:1 → 모두 4.72:1 이상. 인쇄 · 인쇄 미리보기는 원래 그대로) */
+  .rt span[style*='color'] mark[style]:not(:is(.pp-sheet, .sm-print-page, .pulpit) *) { color: color-mix(in srgb, currentColor 75%, #000) !important; }
+  /* 다크: 바깥 글자색 span 은 반전되므로, 안의 mark 를 한 번 더 반전해 원래 파스텔 형광과 (어둡게 한) 글자색을 그대로 보인다 — 밝은 테마와 같은 모습 */
+  :root[data-theme='dark'] .rt span[style*='color'] mark[style]:not(:is(.pp-sheet, .sm-print-page, .pulpit) *) {
+    filter: invert(var(--inv, 1)) hue-rotate(calc(var(--inv, 1) * 180deg));
+    color: color-mix(in srgb, currentColor 75%, #000) !important;
+  }
+
+  /* 작은 이름표(자료 유형 · 상태 · 판정): 밝은 파스텔 이름표를 같은 색상의 어두운 이름표로 */
+  :root[data-theme='dark'] :is(.sm-type, .sm-status, .sm-add:disabled, .sm-source.broken, .lib-type, .lib-status, .lib-judge, .lib-ocr-note, .rx-source.broken) {
+    --ink-2: #4d453c;
+    filter: invert(1) hue-rotate(180deg);
+  }
+
+  /* 떠 있는 창: 어두운 지면에서는 그림자가 안 보이므로 가는 테두리로 구분 */
+  :root[data-theme='dark'] :is(.popover, .note-tools, .sel-toolbar, .toast) { box-shadow: 0 8px 28px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.09); }
+  :root[data-theme='dark'] :is(.sheet, .study.overlay) { box-shadow: -10px 0 40px rgba(0, 0, 0, 0.5), -1px 0 0 rgba(255, 255, 255, 0.06); }
+  :root[data-theme='dark'] .modal-backdrop { background: rgba(0, 0, 0, 0.55); }
+  :root[data-theme='dark'] .modal-backdrop.light { background: rgba(0, 0, 0, 0.35); }
+  /* 그림 · 다이어그램 · PDF 쪽은 원래 흰 바탕(내용 그대로) — 밤에 눈부시지 않게 살짝만 낮춤 */
+  :root[data-theme='dark'] :is(.rt figure[data-bn-image] img, .pdfv-page-wrap) { filter: brightness(0.92); }
+  :root[data-theme='dark'] :is(.pp-sheet, .sm-print-page, .pulpit) .rt figure[data-bn-image] img { filter: none; }
+}
+@media screen and (hover: hover) {
+  :root[data-theme='dark'] :is(.tb-title:hover, .picker-ch:hover) { background: rgba(255, 255, 255, 0.06); }
+  :root[data-theme='dark'] .icon-btn:hover:not(:disabled) { background: rgba(255, 255, 255, 0.07); }
+}
+
+/* ── 편집기 색 견본: 다크에서는 연구 노트에 실제로 보이는 색으로 (글자색은 반전해서 보이므로 견본도 같은 변환) ── */
+@media screen {
+  :root[data-theme='dark'] .rt-sw.text { --sw: var(--paper) !important; } /* 견본 안쪽 style(--sw:#fffdf8)보다 앞서야 함 */
+  :root[data-theme='dark'] :is(.rt-sw.text .rt-sw-ink, .rt-btn .user-color) { filter: invert(var(--inv, 1)) hue-rotate(calc(var(--inv, 1) * 180deg)); }
+}
+
+/* ── 설정 → 표시 → 읽기 테마 (견본 · 이름) ── */
+.theme-pick { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin: 0 0 14px; padding: 0; border: 0; }
+.theme-legend { grid-column: 1 / -1; font-size: 14px; color: var(--ink-2); }
+.theme-hint { grid-column: 1 / -1; margin: 2px 0 0; }
+.theme-opt { display: flex; flex-direction: column; align-items: center; gap: 5px; min-width: 0; padding: 4px 0; border: 0; background: none; cursor: pointer; font: inherit; color: var(--ink-2); }
+.theme-sw {
+  display: grid; place-items: center; width: 100%; max-width: 54px; aspect-ratio: 1.15; border-radius: 10px;
+  font-size: 17px; line-height: 1; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.14);
+}
+.theme-sw i { font-style: normal; }
+.theme-sw b { display: block; width: 58%; height: 2px; margin-top: 4px; border-radius: 2px; opacity: 0.9; }
+.theme-name { font-size: 12px; white-space: nowrap; }
+.theme-opt[aria-checked='true'] .theme-sw { box-shadow: 0 0 0 2px var(--paper), 0 0 0 4px var(--ink); }
+.theme-opt[aria-checked='true'] .theme-name { color: var(--ink); font-weight: 600; }
+.theme-opt:focus-visible { outline: none; }
+.theme-opt:focus-visible .theme-sw { outline: 2px solid rgba(48, 94, 168, 0.6); outline-offset: 4px; }

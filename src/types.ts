@@ -151,6 +151,8 @@ export interface Settings {
   sermonPrint?: Record<string, unknown>;
   /** 말씀 듣기 설정 (음성·속도·절 번호·연속·반복·마지막 위치) — 없으면 기본값 */
   tts?: Record<string, unknown>;
+  /** 읽기 테마 (기기마다 따로 — 동기화·백업하지 않음). 없으면 종이 = 원래 화면 */
+  theme?: 'white' | 'paper' | 'sepia' | 'sage' | 'dark';
 }
 
 export const PENS = [
