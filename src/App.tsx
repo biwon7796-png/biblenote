@@ -29,6 +29,7 @@ import type { SermonPrintOpts } from './sermon/Pulpit';
 import { sermonPageCss, type SermonPrintPrefs } from './sermon/print';
 import { now as nowIso, uid as newId } from './lib/util';
 import { useStudyNotes, type StudyPatch } from './data/useStudyNotes';
+import { useMarkdownIO } from './components/markdown/useMarkdownIO';
 import { colorOf as studyColor, paint, formatRefs, isEmptyStudy, numText, versesIn, verseRuns } from './lib/refs';
 import type { StudyMarks, VerseStudy } from './components/Chapter';
 import type { StudyNote, StudySource, ViewMode } from './types';
@@ -793,6 +794,8 @@ export default function App() {
     }
     return out;
   };
+  // Markdown 가져오기 · 내보내기 (로컬 변환만 — 외부 서비스 호출 없음)
+  const md = useMarkdownIO({ index, chapter: ref, chapterLabel: label, refsLabel, resolveRefs: resolveSermonRefs, ideas, study, lib, toast });
   const addVerseHitsMaterial = (hits: { book: string; chapter: number; verse: number; text: string }[]) => {
     const refs = hits.map(({ book, chapter, verse }) => ({ book, chapter, verse }));
     const oneChapter = hits.every((h) => h.book === hits[0].book && h.chapter === hits[0].chapter);
@@ -1039,7 +1042,15 @@ export default function App() {
         setToastMsg(null);
       });
   };
-  const exportAt = (kind: 'txt' | 'html') => activeSermon && void pulpitMod().then((m) => m.exportSermon(activeSermon, refsLabel, kind));
+  const exportAt = (kind: 'txt' | 'html' | 'md') => {
+    if (!activeSermon) return;
+    if (kind === 'md') {
+      flushSaves();
+      md.exportSermons([sermons.byId.get(activeSermon.id) ?? activeSermon]);
+      return;
+    }
+    void pulpitMod().then((m) => m.exportSermon(activeSermon, refsLabel, kind));
+  };
   // 설교 인쇄: 인쇄 영역에 설교 문서를 그린 뒤 브라우저 인쇄
   useEffect(() => {
     if (!sermonPrinting) return;
@@ -1143,6 +1154,7 @@ export default function App() {
       library={libForSermon}
       onAddLibrary={(id) => void addLibraryToSermon(id)}
       onOpenLibrary={openLibrary}
+      onExport={(ss) => (flushSaves(), md.exportSermons(ss.map((x) => sermons.byId.get(x.id) ?? x)))}
     />
   );
 
@@ -1279,6 +1291,8 @@ export default function App() {
                   onUnlink={unlinkStudy}
                   onDelete={deleteStudy}
                   onCollapse={() => commitPanels({ listOpen: false })}
+                  onExport={(ns) => md.exportStudies(ns)}
+                  onImport={() => md.openImport('study')}
                 />
                 <Resizer side="left" width={listW} min={200} max={460} onChange={(w) => setPanelW((x) => ({ ...x, list: w }))} onCommit={(w) => commitPanels({ list: w })} />
               </Suspense>
@@ -1321,6 +1335,8 @@ export default function App() {
                           notes={chapterStudies.filter((note) => !isEmptyStudy(note))} resources={lib.forChapter(ref.book, ref.chapter).linked}
                           notesForChapter={study.forChapter} noteById={(id) => study.byId.get(id)} lib={lib} selection={selRanges} onVerse={goHistoryVerse}
                           onLibrary={(q) => openLibrary(undefined, q)} toast={toast}
+                          onExportOutline={(r) => md.exportResources([r])}
+                          onExportLinks={(links, title) => md.exportLinks(links, title, (id) => study.byId.get(id)?.title)}
                           onNote={(note, fromConnection) => {
                             if (fromConnection) setHistoryReturn({ chapter: ref, scrollY: historyScroll.current });
                             setHistoryFor(null);
@@ -1468,6 +1484,8 @@ export default function App() {
               }}
               onEditRange={startRangeEdit}
               onUnlink={unlinkStudy}
+              onExport={(ns) => (setListDrawer(false), md.exportStudies(ns))}
+              onImport={() => (setListDrawer(false), md.openImport('study'))}
               onDelete={deleteStudy}
               onClose={() => setListDrawer(false)}
             />
@@ -1687,6 +1705,8 @@ export default function App() {
             onAddToSermon={addIdeaMaterial}
             onClose={() => setIdeasOpen(false)}
             toast={toast}
+            onExport={(ids) => md.exportIdeas(ids)}
+            onImport={() => md.openImport('idea')}
           />
         </Suspense>
       )}
@@ -1697,9 +1717,11 @@ export default function App() {
       )}
       {libOpen && (
         <Suspense fallback={<div className="lib" aria-busy="true" />}>
-          <LibraryPanel {...exCtx} lib={lib} books={index?.books ?? []} selection={selRanges} focusId={libFocus} initialQuery={libQuery} usage={libUsage} onClose={() => setLibOpen(false)} toast={toast} />
+          <LibraryPanel {...exCtx} lib={lib} books={index?.books ?? []} selection={selRanges} focusId={libFocus} initialQuery={libQuery} usage={libUsage} onClose={() => setLibOpen(false)} toast={toast}
+            onMdExport={(rs) => md.exportResources(rs)} onMdImport={() => md.openImport('library')} />
         </Suspense>
       )}
+      {md.element}
       {research && !wide && libSheet && ref && (
         <div className="lib-sheet" role="dialog" aria-label="이 장의 연구 자료">
           <button type="button" className="icon-btn lib-sheet-close" aria-label="연구 자료 닫기" onClick={() => setLibSheet(false)}>

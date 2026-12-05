@@ -312,7 +312,7 @@ export function SermonPrintDialog(p: {
   /** 마지막으로 쓴 인쇄 설정 */
   initial?: Partial<SermonPrintPrefs>;
   onPrint: (o: SermonPrintOpts) => void;
-  onExport: (kind: 'txt' | 'html') => void;
+  onExport: (kind: 'txt' | 'html' | 'md') => void;
   onClose: () => void;
 }) {
   const close = useRef(p.onClose);
@@ -483,6 +483,9 @@ export function SermonPrintDialog(p: {
             </button>
             <button type="button" className="btn" onClick={() => p.onExport('html')}>
               HTML
+            </button>
+            <button type="button" className="btn" onClick={() => p.onExport('md')}>
+              Markdown
             </button>
           </div>
         </aside>

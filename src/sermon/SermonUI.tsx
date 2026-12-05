@@ -6,6 +6,7 @@ import { richForPrint } from '../editor/format';
 import { loadedEditor, loadEditor } from '../editor/load';
 import { lazy, Suspense } from 'react';
 import { Popover } from '../components/Popover';
+import { SelectBar, useSelection } from '../components/markdown/Select';
 import { RefPicker, TagField, type VerseHitLite } from '../components/RefTags';
 export type { VerseHitLite };
 import {
@@ -71,7 +72,10 @@ export function SermonSidebar(p: {
   library?: { id: string; title: string; label: string; added: boolean }[];
   onAddLibrary?: (id: string) => void;
   onOpenLibrary?: (id: string) => void;
+  /** Markdown 내보내기 (설교문 · 설교 자료 · 한 개 또는 여러 개) */
+  onExport?: (ss: Sermon[]) => void;
 }) {
+  const pick = useSelection();
   const [q, setQ] = useState('');
   const [status, setStatus] = useState<StatusFilter>('all');
   const [service, setService] = useState('');
@@ -129,9 +133,18 @@ export function SermonSidebar(p: {
           ))}
         </div>
       )}
+      {p.onExport && p.sermons.length > 0 && (
+        <div className="md-io-row">
+          <button type="button" className="md-io-btn" aria-pressed={pick.on} onClick={pick.on ? pick.stop : pick.start}>
+            여러 개 고르기
+          </button>
+        </div>
+      )}
+      {pick.on && p.onExport && <SelectBar sel={pick} visible={list.slice(0, 200).map((s) => s.id)} noun="설교" onExport={(ids) => p.onExport!(ids.map((id) => p.sermons.find((s) => s.id === id)).filter((s): s is Sermon => !!s))} />}
       <ol className="sm-items" aria-label="설교 목록">
         {list.slice(0, 200).map((s) => (
           <li key={s.id} className={`sm-item ${p.active?.id === s.id ? 'on' : ''}`} data-sermon={s.id}>
+            {pick.on && <input type="checkbox" className="md-pick-check" checked={pick.ids.has(s.id)} aria-label={`${s.title.trim() || '제목 없는 설교'} 고르기`} onChange={() => pick.toggle(s.id)} />}
             <button type="button" className="sm-item-main" onClick={() => p.onSelect(s.id)}>
               <span className="sm-item-icon" aria-hidden="true">
                 {I.book}
@@ -232,6 +245,11 @@ export function SermonSidebar(p: {
           <button type="button" onClick={() => (p.onDuplicate(menu.s.id), setMenu(null))}>
             복제 (새 설교로)
           </button>
+          {p.onExport && (
+            <button type="button" onClick={() => (p.onExport!([menu.s]), setMenu(null))}>
+              Markdown 내보내기
+            </button>
+          )}
           <button type="button" className="danger" onClick={() => (p.onDelete(menu.s.id), setMenu(null))}>
             설교 삭제
           </button>
@@ -300,7 +318,7 @@ export interface WorkspaceProps {
   onPulpit: () => void;
   onDuplicate: () => void;
   onDelete: () => void;
-  onExport: (kind: 'txt' | 'html') => void;
+  onExport: (kind: 'txt' | 'html' | 'md') => void;
   onClose?: () => void;
   toast: (m: string) => void;
   /** 연구 서재 원본 열기 · 원본이 서재에 남아 있는지 */
@@ -466,6 +484,9 @@ export function SermonWorkspace(p: WorkspaceProps) {
           </button>
           <button type="button" onClick={() => (p.onExport('html'), setMenu(null))}>
             서식 있는 HTML로 내보내기 (.html)
+          </button>
+          <button type="button" onClick={() => (p.onExport('md'), setMenu(null))}>
+            Markdown으로 내보내기 (.md)
           </button>
           <button type="button" className="danger" onClick={() => (p.onDelete(), setMenu(null))}>
             설교 삭제

@@ -32,7 +32,8 @@
     "test:ai-import": "node tests/ai-import.cjs",
     "test:chatgpt-diagram": "node tests/chatgpt-diagram.cjs",
     "test:research-history": "node tests/research-history.cjs",
-    "test:general-research": "node tests/general-research.cjs"
+    "test:general-research": "node tests/general-research.cjs",
+    "test:markdown": "node tests/markdown.cjs"
   },
   "dependencies": {
     "@fontsource-variable/noto-sans-kr": "5.3.1",

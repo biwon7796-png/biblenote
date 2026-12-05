@@ -401,3 +401,4 @@ body.rx-sheet-open { overflow: hidden; }
 }
 
 @media print { .research-history { display: none !important; } }
+.rh-md { margin-inline-start: 8px; font-weight: 400; font-size: 12.5px; }

@@ -11,6 +11,7 @@ import { RefPicker, TagField, type VerseHitLite } from '../components/RefTags';
 import { cleanUrl, headText, isNotion, linkLabel, ORIGINS, originLabel, type IdeaHead, type IdeaOrigin, type IdeaRecord } from './model';
 import { searchBodies } from './store';
 import type { IdeaStore } from './useIdeas';
+import { SelectBar, useSelection } from '../components/markdown/Select';
 import '../sermon/sermon.css'; // 공통 단추 · 칩 (연구 서재와 같은 방식)
 import '../library/library.css'; // 화면 틀 (.lib)
 import './ideas.css';
@@ -33,6 +34,9 @@ export interface IdeasPanelProps {
   onAddToSermon?: (r: IdeaRecord) => void;
   onClose: () => void;
   toast: (text: string, undo?: () => void) => void;
+  /** Markdown 내보내기 (고른 노트 id) · 가져오기 */
+  onExport?: (ids: string[]) => void;
+  onImport?: () => void;
 }
 
 export function IdeasPanel(p: IdeasPanelProps) {
@@ -94,6 +98,7 @@ export function IdeasPanel(p: IdeasPanelProps) {
     setOrigin('');
   };
   const searching = words.length > 0 && bodyHits?.q !== q;
+  const sel = useSelection();
 
   return (
     <div className="lib idea" role="dialog" aria-modal="true" aria-label="아이디어 노트">
@@ -105,6 +110,11 @@ export function IdeasPanel(p: IdeasPanelProps) {
           이 기기에 저장 · 백업에 포함 · 기기 간 동기화는 준비 중
         </span>
         <span className="rx-spacer" />
+        {p.onImport && (
+          <button type="button" className="sm-btn" onClick={p.onImport} title="Markdown 파일 · AI 답변 · Notion/Obsidian 글 가져오기">
+            가져오기
+          </button>
+        )}
         <button type="button" className="sm-btn primary" data-idea-new="1" onClick={create}>
           + 새 노트
         </button>
@@ -140,9 +150,22 @@ export function IdeasPanel(p: IdeasPanelProps) {
                 <option value="title">제목순</option>
               </select>
             </div>
-            <p className="idea-count" role="status" aria-live="polite">
-              {heads === null ? '불러오는 중…' : `${list.length.toLocaleString()}개${searching ? ' · 본문 검색 중…' : ''}`}
-            </p>
+            <div className="md-io-row">
+              <p className="idea-count" role="status" aria-live="polite">
+                {heads === null ? '불러오는 중…' : `${list.length.toLocaleString()}개${searching ? ' · 본문 검색 중…' : ''}`}
+              </p>
+              {p.onExport && !!heads?.length && (
+                <button type="button" className="md-io-btn" aria-pressed={sel.on} onClick={sel.on ? sel.stop : sel.start}>
+                  여러 개 고르기
+                </button>
+              )}
+              {p.onImport && (
+                <button type="button" className="md-io-btn md-io-narrow" onClick={p.onImport}>
+                  가져오기
+                </button>
+              )}
+            </div>
+            {sel.on && p.onExport && <SelectBar sel={sel} visible={list.slice(0, limit).map((h) => h.id)} noun="아이디어 노트" onExport={(ids) => p.onExport!(ids)} />}
           </div>
           <ul className="lib-rows">
             {heads?.length === 0 && (
@@ -153,7 +176,8 @@ export function IdeasPanel(p: IdeasPanelProps) {
               </li>
             )}
             {list.slice(0, limit).map((h) => (
-              <li key={h.id} className={`lib-row ${h.id === curId ? 'on' : ''}`}>
+              <li key={h.id} className={`lib-row ${h.id === curId ? 'on' : ''} ${sel.on ? 'md-pick-row' : ''}`}>
+                {sel.on && <input type="checkbox" className="md-pick-check" checked={sel.ids.has(h.id)} aria-label={`${h.title || '제목 없음'} 고르기`} onChange={() => sel.toggle(h.id)} />}
                 <button type="button" className="lib-row-main" data-idea={h.id} onClick={() => setCurId(h.id)}>
                   <span className="rx-item-title">{h.title || '제목 없음'}</span>
                   <span className="idea-meta">
@@ -350,6 +374,11 @@ function IdeaEditor(p: IdeasPanelProps & { id: string; onBack: () => void; onDel
           </span>
         )}
         <span className="rx-spacer" />
+        {p.onExport && (
+          <button type="button" className="sm-btn" onClick={() => (void store.flush(rec.id), p.onExport!([rec.id]))}>
+            Markdown
+          </button>
+        )}
         {p.onAddToSermon && (
           <button type="button" className="sm-btn" disabled={!p.sermonTitle} title={p.sermonTitle ? `‘${p.sermonTitle}’ 자료함에 담기` : '설교 준비 모드에서 설교를 먼저 고르세요'} onClick={() => (void store.flush(rec.id), p.onAddToSermon!(rec))}>
             설교 자료로 담기
