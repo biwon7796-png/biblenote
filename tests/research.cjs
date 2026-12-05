@@ -281,19 +281,22 @@ const overflow = (page) => page.evaluate(() => document.documentElement.scrollWi
     return '01: 2┐3│4┘ · 03: 4[] 7[]';
   });
   await check('연구 번호와 색이 목록·본문·편집기·주석에서 일치', async () => {
+    // 저장 색 ID → 화면 기준색 (src/types.ts RESEARCH_COLORS.paint). 저장값은 그대로, 화면만 기준색
+    const PAINT = { '#8DB0DC': '#3978C5', '#9BC88E': '#32965D', '#B39CD9': '#8957C7', '#E3AE78': '#D98232', '#D896A6': '#CE5276', '#7FBDB4': '#218F95', '#D2BA62': '#C5A02E', '#98A4BE': '#64748B' };
+    const shown = (c) => PAINT[c.toUpperCase()] ?? c.toUpperCase();
     const notes = (await db(page, 'studyNotes')).filter((n) => n.refs);
     const L = await linkInfo();
     for (const n of notes) {
       const listC = await page.locator(`.rx-item[data-rx="${n.id}"]`).evaluate((e) => getComputedStyle(e).getPropertyValue('--rc').trim());
       const v = n.refs[0].verse;
       const bar = L[v].bars.find((x) => x.id === n.id);
-      assert(listC.toUpperCase() === n.color.toUpperCase() && bar.c.toUpperCase() === n.color.toUpperCase(), `${n.title}: ${listC} ${bar.c} ${n.color}`);
+      assert(listC.toUpperCase() === shown(n.color) && bar.c.toUpperCase() === shown(n.color), `${n.title}: ${listC} ${bar.c} ${n.color}`);
     }
     const n2 = await studyByTitle(page, '하나님의 주권');
     await page.click(`.rx-item[data-rx="${n2.id}"] .rx-item-main`);
     const ed = await page.locator('.rx-editor').evaluate((e) => getComputedStyle(e).getPropertyValue('--rc').trim());
     const num = await page.locator('.rx-editor .rx-num').innerText();
-    assert(ed.toUpperCase() === n2.color.toUpperCase() && num === '02', `${ed} ${num}`);
+    assert(ed.toUpperCase() === shown(n2.color) && num === '02', `${ed} ${num}`);
     return `${notes.length}개 연구 색·번호 일치`;
   });
   await check('겹치는 연구가 많으면 +N 축약 → 눌러서 전체 확인', async () => {

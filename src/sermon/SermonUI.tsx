@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Editor } from '@tiptap/react';
 import type { StudyNote, VerseRef } from '../types';
-import { colorOf as studyColor, numText } from '../lib/refs';
+import { colorOf as studyColor, numText, paint } from '../lib/refs';
 import { richForPrint } from '../editor/format';
 import { loadedEditor, loadEditor } from '../editor/load';
 import { lazy, Suspense } from 'react';
@@ -163,7 +163,7 @@ export function SermonSidebar(p: {
           {!p.active.mainRefs.length && <p className="rx-empty">주본문을 지정하면 그 본문의 연구가 여기에 모입니다.</p>}
           <ul>
             {p.related.map(({ note, why }) => (
-              <li key={note.id} style={{ ['--rc' as string]: studyColor(note) }} data-related={note.id}>
+              <li key={note.id} style={{ ['--rc' as string]: paint(studyColor(note)) }} data-related={note.id}>
                 <button type="button" className="sm-rel-main" onClick={() => p.onPeekStudy(note.id)} title="연구 노트 열람">
                   <span className="rx-num dot" aria-hidden="true" />
                   <span className="rx-item-text">
@@ -549,7 +549,7 @@ function MaterialsTab(p: WorkspaceProps & { appendManuscript: (html: string, pla
             const n = m.source?.kind === 'study' ? p.studyById(m.source.studyId) : undefined;
             const gone = m.source?.kind === 'study' && !n;
             return (
-              <li key={m.id} className={`sm-mat ${sel === m.id ? 'on' : ''}`} data-material={m.id} style={n ? { ['--rc' as string]: studyColor(n) } : undefined}>
+              <li key={m.id} className={`sm-mat ${sel === m.id ? 'on' : ''}`} data-material={m.id} style={n ? { ['--rc' as string]: paint(studyColor(n)) } : undefined}>
                 <button type="button" className="sm-mat-main" onClick={() => setSel(m.id)}>
                   <span className={`sm-type t-${m.type}`}>{typeLabel(m.type)}</span>
                   <span className="rx-item-text">
@@ -936,7 +936,7 @@ export function StudyPeek(p: {
   const html = p.note ? richForPrint(p.note.rich) : null;
   return (
     <div className="modal-backdrop" onClick={(e) => e.target === e.currentTarget && p.onClose()}>
-      <div className="sm-peek" role="dialog" aria-modal="true" aria-label="연구 노트 열람" style={p.note ? { ['--rc' as string]: studyColor(p.note) } : undefined}>
+      <div className="sm-peek" role="dialog" aria-modal="true" aria-label="연구 노트 열람" style={p.note ? { ['--rc' as string]: paint(studyColor(p.note)) } : undefined}>
         <div className="sm-peek-head">
           <span className="rx-kicker">연구 노트 {numText(p.num)}</span>
           <span className="rx-spacer" />
