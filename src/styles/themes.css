@@ -6,6 +6,9 @@
    대비 목표: 본문·일반 글자 WCAG AA 4.5:1 이상 (tests/theme.cjs 가 실제 화면에서 잰다)
    ───────────────────────────────────────────────────────────── */
 @media screen {
+  /* 종이 — 원래 화면 그대로, 보조 글자(절 번호 · 설명 · 날짜)만 AA(4.5:1) 로 한 단계 진하게 (원래 #9e9486 2.8:1).
+     인쇄 · 인쇄 미리보기 지면은 원래 값 그대로 (아래 섬 규칙) */
+  :root:not([data-theme]), :root[data-theme='paper'] { --muted: #746a5e; }
   /* 기본 — 깨끗한 흰 지면, 중성 먹색 */
   :root[data-theme='white'] {
     --paper: #ffffff;
@@ -124,11 +127,23 @@
 
   /* ── 연구 노트 서식(사용자가 고른 글자색 · 형광): 다크에서 화면 표시만 옮긴다 ── */
   /* 글자색: 밝은 지면에서의 대비를 어두운 지면으로 그대로 옮기는 반전(색상 유지) */
-  :root[data-theme='dark'] .rt span[style*='color']:not(mark *) { filter: invert(var(--inv, 1)) hue-rotate(calc(var(--inv, 1) * 180deg)); }
+  :root[data-theme='dark'] .rt span[style*='color']:not(mark *, [data-bg] *) { filter: invert(var(--inv, 1)) hue-rotate(calc(var(--inv, 1) * 180deg)); }
   /* 형광(mark): 파스텔 바탕 그대로 두고 글자를 어둡게 — 형광펜 느낌과 대비를 함께 지킨다 */
   :root[data-theme='dark'] .rt mark[style] { color: #1d1a16 !important; }
   :root[data-theme='dark'] :is(.pp-sheet, .sm-print-page, .pulpit) .rt mark[style] { color: inherit !important; }
   :root[data-theme='dark'] .xs-text mark { color: #1d1a16; }
+  /* 칸 배경색(파스텔)이 있는 표 칸: 다크에서도 파스텔 그대로 두고 글자를 어둡게 (밝은 글자 그대로면 1:1 로 읽을 수 없음) */
+  :root[data-theme='dark'] .rt :is(td, th)[data-bg] { color: #1d1a16; }
+  :root[data-theme='dark'] .rt :is(td, th)[data-bg] span[style*='color'] { filter: brightness(0.8); }
+
+  /* ── 글자색 + 형광이 겹친 글자 (편집기는 언제나 글자색 span 안에 mark): 글자색을 25% 어둡게 보여 형광 위 AA 4.5:1 이상 ──
+     (저장된 글자색 6 × 형광 6 = 36 조합 중 18 조합이 원래 3.35–4.49:1 → 모두 4.72:1 이상. 인쇄 · 인쇄 미리보기는 원래 그대로) */
+  .rt span[style*='color'] mark[style]:not(:is(.pp-sheet, .sm-print-page, .pulpit) *) { color: color-mix(in srgb, currentColor 75%, #000) !important; }
+  /* 다크: 바깥 글자색 span 은 반전되므로, 안의 mark 를 한 번 더 반전해 원래 파스텔 형광과 (어둡게 한) 글자색을 그대로 보인다 — 밝은 테마와 같은 모습 */
+  :root[data-theme='dark'] .rt span[style*='color'] mark[style]:not(:is(.pp-sheet, .sm-print-page, .pulpit) *) {
+    filter: invert(var(--inv, 1)) hue-rotate(calc(var(--inv, 1) * 180deg));
+    color: color-mix(in srgb, currentColor 75%, #000) !important;
+  }
 
   /* 작은 이름표(자료 유형 · 상태 · 판정): 밝은 파스텔 이름표를 같은 색상의 어두운 이름표로 */
   :root[data-theme='dark'] :is(.sm-type, .sm-status, .sm-add:disabled, .sm-source.broken, .lib-type, .lib-status, .lib-judge, .lib-ocr-note, .rx-source.broken) {
@@ -148,6 +163,12 @@
 @media screen and (hover: hover) {
   :root[data-theme='dark'] :is(.tb-title:hover, .picker-ch:hover) { background: rgba(255, 255, 255, 0.06); }
   :root[data-theme='dark'] .icon-btn:hover:not(:disabled) { background: rgba(255, 255, 255, 0.07); }
+}
+
+/* ── 편집기 색 견본: 다크에서는 연구 노트에 실제로 보이는 색으로 (글자색은 반전해서 보이므로 견본도 같은 변환) ── */
+@media screen {
+  :root[data-theme='dark'] .rt-sw.text { --sw: var(--paper) !important; } /* 견본 안쪽 style(--sw:#fffdf8)보다 앞서야 함 */
+  :root[data-theme='dark'] :is(.rt-sw.text .rt-sw-ink, .rt-btn .user-color) { filter: invert(var(--inv, 1)) hue-rotate(calc(var(--inv, 1) * 180deg)); }
 }
 
 /* ── 설정 → 표시 → 읽기 테마 (견본 · 이름) ── */

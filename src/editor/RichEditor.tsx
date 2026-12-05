@@ -641,8 +641,8 @@ export function RichToolbar({ editor }: { editor: Editor | null }) {
         </Btn>
         <span className="rt-sep" />
         <Btn label="글자색" menu expanded={pop?.kind === 'color'} disabled={off} onClick={() => toggle('color')} btnRef={(el) => (btns.current.color = el)}>
-          <span className="rt-glyph" style={{ color: st?.color || undefined }}>가</span>
-          <span className="rt-swatch-bar" style={{ background: st?.color || 'var(--ink-2)' }} />
+          <span className={`rt-glyph ${st?.color ? 'user-color' : ''}`} style={{ color: st?.color || undefined }}>가</span>
+          <span className={`rt-swatch-bar ${st?.color ? 'user-color' : ''}`} style={{ background: st?.color || 'var(--ink-2)' }} />
         </Btn>
         <Btn label="형광펜" menu expanded={pop?.kind === 'hl'} disabled={off} onClick={() => toggle('hl')} btnRef={(el) => (btns.current.hl = el)}>
           <span className="rt-glyph" style={{ background: st?.hl || 'linear-gradient(transparent 55%, #FBE38E 55%)', padding: '0 2px', borderRadius: 2 }}>
@@ -898,13 +898,13 @@ function ColorPicker(p: {
             type="button"
             role="radio"
             aria-checked={p.value === s.hex}
-            className={`rt-sw ${p.lineSwatch ? 'line' : ''} ${p.value === s.hex ? 'on' : ''}`}
+            className={`rt-sw ${p.lineSwatch ? 'line' : ''} ${p.textSwatch ? 'text' : ''} ${p.value === s.hex ? 'on' : ''}`}
             style={sw(s.hex)}
             title={s.name}
             aria-label={s.name}
             onClick={() => p.onPick(s.hex, true)}
           >
-            {p.textSwatch ? '가' : ''}
+            {p.textSwatch ? <span className="rt-sw-ink">가</span> : ''}
           </button>
         ))}
       </div>

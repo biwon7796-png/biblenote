@@ -45,6 +45,13 @@ const RICH = [
   '<table><tbody><tr><th><p dir="auto">원어</p></th><th><p dir="auto">뜻</p></th></tr><tr><td><p dir="auto">בָּרָא</p></td><td><p dir="auto">창조하다</p></td></tr><tr><td><p dir="auto">λόγος</p></td><td><p dir="auto">말씀</p></td></tr></tbody></table>',
   '<blockquote><p dir="auto">[합성] 인용 문단</p></blockquote><ul><li><p dir="auto">목록 하나</p></li><li><p dir="auto">목록 둘</p></li></ul>',
 ].join('');
+// 글자색 + 형광 겹침(편집기 저장 형식: 글자색 span 안에 mark) · 칸 배경색 — 원래 대비가 가장 낮은 조합
+const OVERLAP = [['#7A7268', '#F6CFD8', '회색+분홍'], ['#7A7268', '#E0D4F2', '회색+연보라'], ['#A8520E', '#F6CFD8', '주황+분홍'], ['#B83232', '#E0D4F2', '빨강+연보라'], ['#2F6B45', '#E0D4F2', '초록+연보라']];
+const RICH2 = [
+  '<p dir="auto">' + OVERLAP.map(([c, h, n], i) => `<span style="color: ${c}"><mark data-color="${h}" style="background-color: ${h}; color: inherit" data-ov="${i}">${n} 겹침</mark></span>`).join(' · ') + '</p>',
+  '<p dir="auto"><span style="color: #B83232" data-sw="red">견본 비교 빨강</span></p>',
+  '<table><tbody><tr><td data-bg="#C9EBC1" style="background-color: #C9EBC1"><p dir="auto">연두 칸 글자 <span style="color: #B83232">빨강</span></p></td></tr></tbody></table>',
+].join('');
 const SEED = {
   underlines: [
     { ...at, id: 'th-u1', verse: 1, start: 0, end: 3, quote: '태초에', color: '#B83232' },
@@ -59,6 +66,7 @@ const SEED = {
     { ...at, id: 'th-n4', verse: 3, underlineId: null, text: '[합성] 검정 필기', color: '#333333', order: 3 },
   ],
   studyNotes: [
+    { ...at, id: 'th-s2', title: '[합성] 겹친 서식', body: '[합성] 겹친 서식', rich: RICH2, order: 1, refs: [{ book: 'GEN', chapter: 1, verse: 3 }], tags: ['합성'], color: '#8DB0DC' },
     { ...at, id: 'th-s1', title: '[합성] 창조 연구', body: '[합성] 창조의 말씀', rich: RICH, order: 0, refs: [{ book: 'GEN', chapter: 1, verse: 1 }, { book: 'GEN', chapter: 1, verse: 2 }], tags: ['합성'], color: '#8DB0DC' },
   ],
 };
@@ -143,11 +151,39 @@ async function samePixels(browser, a, b) {
     const px = (img) => { const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const g = c.getContext('2d'); g.drawImage(img, 0, 0); return g.getImageData(0, 0, c.width, c.height).data; };
     const [d1, d2] = [px(x), px(y)];
     let diff = 0;
-    for (let i = 0; i < d1.length; i += 4) if (d1[i] !== d2[i] || d1[i + 1] !== d2[i + 1] || d1[i + 2] !== d2[i + 2]) diff++;
-    return { diff, total: d1.length / 4 };
+    const box = [1e9, 1e9, -1, -1];
+    for (let i = 0; i < d1.length; i += 4)
+      if (d1[i] !== d2[i] || d1[i + 1] !== d2[i + 1] || d1[i + 2] !== d2[i + 2]) {
+        diff++;
+        const q = i / 4, X = q % x.width, Y = (q / x.width) | 0;
+        box[0] = Math.min(box[0], X); box[1] = Math.min(box[1], Y); box[2] = Math.max(box[2], X); box[3] = Math.max(box[3], Y);
+      }
+    return { diff, total: d1.length / 4, box: diff ? box : null };
   }, [a.toString('base64'), b.toString('base64')]);
   await ctx.close();
   return r;
+}
+
+/** 요소 스크린샷에서 바탕(가장 많은 색)과 글자(바탕과 대비가 가장 큰 색, 3픽셀 이상) — 필터까지 반영된 실제 화면 대비 */
+async function inkOn(browser, png) {
+  const ctx = await browser.newContext();
+  const p = await ctx.newPage();
+  const px = await p.evaluate(async (b64) => {
+    const i = await new Promise((ok) => { const im = new Image(); im.onload = () => ok(im); im.src = 'data:image/png;base64,' + b64; });
+    const c = document.createElement('canvas'); c.width = i.width; c.height = i.height;
+    const g = c.getContext('2d'); g.drawImage(i, 0, 0);
+    const d = g.getImageData(0, 0, c.width, c.height).data;
+    const n = {};
+    for (let k = 0; k < d.length; k += 4) { const key = d[k] + ',' + d[k + 1] + ',' + d[k + 2]; n[key] = (n[key] || 0) + 1; }
+    return n;
+  }, png.toString('base64'));
+  await ctx.close();
+  const cols = Object.entries(px).map(([k, n]) => [k.split(',').map(Number), n]);
+  const bg = cols.reduce((a, b) => (b[1] > a[1] ? b : a))[0];
+  let ink = bg, best = 1;
+  for (const [c, n] of cols) if (n >= 3) { const r = ratio(c, bg); if (r > best) { best = r; ink = c; } }
+  const h = (c) => '#' + c.map((v) => v.toString(16).padStart(2, '0')).join('');
+  return { bg: h(bg), ink: h(ink), ratio: best };
 }
 
 const SIZES = [
@@ -187,7 +223,7 @@ const SIZES = [
   });
 
   if (BASE) {
-    await check('기본 화면 유지 — 테마 이전 빌드와 픽셀 비교 (성경 읽기 · 연구 모드, 같은 합성 자료)', async () => {
+    await check('기본 화면 유지 — 테마 이전 빌드와 픽셀 비교 (성경 읽기 · 연구 모드, 같은 합성 자료 · 이번에 바꾼 보조 글자색 · 겹침 보정만 원래대로 두고)', async () => {
       const out = [];
       for (const [name, opt] of SIZES.slice(0, 2)) {
         const a = pages[name];
@@ -200,10 +236,21 @@ const SIZES = [
             await p.waitForTimeout(400);
           }
           if (mode === 'study' && name !== 'desktop') continue;
+          // 이번 보완에서 종이의 보조 글자색(--muted)만 바꿨다 → 그 값 하나만 원래대로 돌려 놓으면 테마 이전 빌드와 픽셀까지 같아야 한다
+          await a.evaluate(() => {
+            document.documentElement.style.setProperty('--muted', '#9e9486');
+            // 글자색+형광 겹침의 표시 보정(아래 별도 시험)도 잠시 끈다 → 원래처럼 글자색을 그대로 물려받게
+            const st = document.createElement('style');
+            st.id = 'no-ov';
+            st.textContent = "html .rt span[style*='color'] mark[style]:not(.x-none) { color: inherit !important; }";
+            document.head.append(st);
+          });
+          await settle(a);
           const r = await samePixels(browser, await a.screenshot(), await b.screenshot());
+          await a.evaluate(() => { document.documentElement.style.removeProperty('--muted'); document.getElementById('no-ov')?.remove(); });
           // 같은 빌드끼리도 오른쪽 아래 떠 있는 단추가 늦게 그려져 몇 픽셀(측정 0–3) 다를 수 있다 → 16 픽셀(0.001%) 까지만 허용
           assert(r.diff >= 0 && r.diff <= 16, `${name} ${mode}: 다른 픽셀 ${r.diff}${r.size ? ' 크기 ' + r.size : ''}`);
-          out.push(`${name}-${mode} ${r.diff}/${r.total}`);
+          out.push(`${name}-${mode} ${r.diff}/${r.total}${r.box ? ` (x${r.box[0]}–${r.box[2]}, y${r.box[1]}–${r.box[3]})` : ''}`);
         }
         if (name === 'desktop') { await a.click('.mode-btn[data-mode="read"]'); }
         await b.ctx.close();
@@ -273,7 +320,7 @@ const SIZES = [
           }
           const r = ratio(x.fg, bgc);
           (contrast[t] ??= {})[x.label] = Math.min(contrast[t][x.label] ?? 99, r);
-          const min = x.label === '절 번호' && t === 'paper' ? 2.5 : 4.5; // 종이 = 원래 화면(절 번호 2.6:1 은 기존 값 — 보고서 참조)
+          const min = 4.5; // 종이의 절 번호도 AA (보조 글자 --muted 를 #9e9486 → #746a5e)
           assert(r >= min, `${n} ${x.label} ${r.toFixed(2)}:1 (${toHex(x.fg)} / ${toHex(bgc)})`);
         }
         if (n !== 'phone') {
@@ -281,7 +328,7 @@ const SIZES = [
           await p.click('.mode-btn[data-mode="study"]');
           // 노트 열기: 목록이 펼쳐진 화면은 목록에서, 좁은 화면(태블릿 세로)은 절의 연구 번호에서
           await p.waitForSelector('.vbadge');
-          if (await p.locator('.rx-item').first().isVisible()) await p.click('.rx-item');
+          if (await p.locator('.rx-item').first().isVisible()) await p.click('.rx-item:has-text("창조 연구")');
           else await p.click('.vbadge');
           await p.waitForSelector('.ProseMirror table');
           await settle(p);
@@ -400,6 +447,72 @@ const SIZES = [
     await ctx.close();
     assert(t[0] === 'sage' && t[1] === false, JSON.stringify(t));
     return '오프라인에서 세이지 선택 → 다시 열어도 세이지';
+  });
+
+  await check('연구 노트 글자색 + 형광 겹침 · 칸 배경색 — 다섯 테마 모두 실제 화면 픽셀로 AA 4.5:1 이상 · 다크 편집기 견본 = 노트에 보이는 색', async () => {
+    const p = pc;
+    const out = [];
+    const openS2 = async () => {
+      await p.click('.mode-btn[data-mode="study"]');
+      await p.waitForSelector('.rx-item');
+      await p.click('.rx-item:has-text("겹친 서식")');
+      await p.waitForSelector('.ProseMirror mark[data-ov="0"], .ProseMirror mark');
+      await p.waitForSelector('.ProseMirror td[data-bg]');
+      await settle(p);
+      await p.waitForTimeout(300);
+    };
+    for (const t of THEMES) {
+      await openSettings(p);
+      await pick(p, t);
+      await closeSettings(p);
+      await openS2();
+      const marks = p.locator('.ProseMirror mark');
+      let low = 99;
+      for (let i = 0; i < OVERLAP.length; i++) {
+        const st = await inkOn(browser, await marks.nth(i).screenshot());
+        low = Math.min(low, st.ratio);
+        assert(st.ratio >= 4.5, `${t} ${OVERLAP[i][2]} ${st.ratio.toFixed(2)}:1 (글자 ${st.ink} / 바탕 ${st.bg})`);
+        if (i === 0) assert(ratio(st.bg, OVERLAP[0][1]) < 1.08, `${t} 형광 바탕이 파스텔이 아님 ${st.bg}`);
+      }
+      const cell = await inkOn(browser, await p.locator('.ProseMirror td[data-bg]').screenshot());
+      assert(cell.ratio >= 4.5 && ratio(cell.bg, '#C9EBC1') < 1.08, `${t} 칸 ${cell.ratio.toFixed(2)}:1 바탕 ${cell.bg}`);
+      if (t === 'dark') {
+        // 노트의 빨강 글자(반전 표시)와 글자색 견본 · 도구 모음 표시가 같은 색인지
+        const shown = await inkOn(browser, await p.locator('.ProseMirror span[style*="rgb(184, 50, 50)"]:has-text("견본 비교 빨강")').screenshot());
+        await p.click('.ProseMirror span[style*="rgb(184, 50, 50)"]:has-text("견본 비교 빨강")');
+        await p.waitForSelector('.rt-btn[aria-label="글자색"] .user-color');
+        const bar = await inkOn(browser, await p.locator('.rt-btn[aria-label="글자색"]').screenshot());
+        await p.click('.rt-btn[aria-label="글자색"]');
+        await p.waitForSelector('.rt-sw.text[aria-label="빨강"]');
+        await p.waitForTimeout(200);
+        // 견본 글자는 13px 라 획 가장자리만 찍혀 원래 색까지 닿지 않는다 → 계산된 색·필터가 노트와 같은지 보고, 글자를 잠시 키워 실제 픽셀도 잰다
+        const css = await p.evaluate(() => {
+          const g = (el) => { const c = getComputedStyle(el); return `${c.color} ${c.filter}`; };
+          const a = document.querySelector('.rt-sw.text[aria-label="빨강"] .rt-sw-ink');
+          const b = [...document.querySelectorAll('.ProseMirror span')].find((x) => x.textContent === '견본 비교 빨강');
+          a.style.fontSize = '40px';
+          a.parentElement.style.boxShadow = 'none'; // 선택 테두리(회색)가 함께 찍히지 않게
+          return { sw: g(a), note: g(b) };
+        });
+        assert(css.sw === css.note, `견본 계산값 ${css.sw} ≠ 노트 ${css.note}`);
+        const sw = await inkOn(browser, await p.locator('.rt-sw.text[aria-label="빨강"] .rt-sw-ink').screenshot());
+        await p.evaluate(() => { const a = document.querySelector('.rt-sw.text[aria-label="빨강"] .rt-sw-ink'); a.style.removeProperty('font-size'); a.parentElement.style.removeProperty('box-shadow'); });
+        await p.keyboard.press('Escape');
+        const near = (a, b) => hex(a).every((v, i) => Math.abs(v - hex(b)[i]) <= 24);
+        assert(near(sw.ink, shown.ink), `견본 ${sw.ink} ≠ 노트 ${shown.ink}`);
+        assert(near(bar.ink, shown.ink), `도구 모음 ${bar.ink} ≠ 노트 ${shown.ink}`);
+        out.push(`다크 빨강: 노트 ${shown.ink} · 견본 ${sw.ink} · 도구 모음 ${bar.ink}`);
+        await p.screenshot({ path: path.join(OUT, 'desktop-dark-overlap.png') });
+      }
+      if (t === 'paper') await p.screenshot({ path: path.join(OUT, 'desktop-paper-overlap.png') });
+      out.push(`${NAMES[t]} 겹침 최저 ${low.toFixed(2)} · 칸 ${cell.ratio.toFixed(2)}`);
+      await p.click('.mode-btn[data-mode="read"]');
+      await p.waitForSelector('.note');
+    }
+    await openSettings(p);
+    await pick(p, 'paper');
+    await closeSettings(p);
+    return out.join(' · ');
   });
 
   await check('기존 자료 무결성 — 다섯 테마를 오가도 밑줄·형광펜·필기·연구 노트(서식 HTML) 저장 값이 한 글자도 바뀌지 않음', async () => {
