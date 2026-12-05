@@ -744,6 +744,33 @@ export default function App() {
     });
     setSelected(new Set());
   };
+  /** 설교 작업실에서 주소로 고른 절 (예: ‘요 3:16-18; 롬 5:8’) — 본문을 고르지 못하는 휴대폰 작업실에서도 쓸 수 있게 */
+  const resolveSermonRefs = async (q: string): Promise<{ book: string; chapter: number; verse: number; text: string }[]> => {
+    if (!ref || !index) return [];
+    // 서재 · 탐구 기능의 기존 주소 해석기를 그대로 쓴다 (설교 작업실을 열 때만 불러옴)
+    const [{ parseRefs }, { versesForRange }] = await Promise.all([import('./library/parse'), import('./explore/search')]);
+    const out: { book: string; chapter: number; verse: number; text: string }[] = [];
+    for (const r of parseRefs(q, index.books)) {
+      if (r.c1 == null) continue; // 책 전체는 설교 본문으로 너무 넓다 — 장 이상을 적게 한다
+      for (const h of await versesForRange(ref.translationId, r, index, 200 - out.length)) {
+        if (!out.some((x) => x.book === h.book && x.chapter === h.chapter && x.verse === h.verse)) out.push({ book: h.book, chapter: h.chapter, verse: h.verse, text: h.text });
+      }
+      if (out.length >= 200) break;
+    }
+    return out;
+  };
+  const addVerseHitsMaterial = (hits: { book: string; chapter: number; verse: number; text: string }[]) => {
+    const refs = hits.map(({ book, chapter, verse }) => ({ book, chapter, verse }));
+    const oneChapter = hits.every((h) => h.book === hits[0].book && h.chapter === hits[0].chapter);
+    addMaterial({
+      type: 'verse',
+      title: formatRefs(refs, index),
+      excerpt: hits.map((h) => `${oneChapter ? h.verse : `${h.chapter}:${h.verse}`} ${h.text}`).join('\n'),
+      note: '',
+      source: { kind: 'verse', refs },
+    });
+  };
+  const sameRef = (a: VerseRef, b: VerseRef) => a.book === b.book && a.chapter === b.chapter && a.verse === b.verse;
   // ── 연구 서재 발췌 → 개인 연구 · 설교 자료 · 클립보드 (원문 인용과 출처를 함께, 원본은 그대로) ──
   const escH = (t: string) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
   const quoteHtml = (ex: Excerpt) => `<blockquote dir="auto">${ex.text.split(/\n{2,}/).map((x) => `<p dir="auto">${escH(x)}</p>`).join('')}</blockquote><p dir="auto">— ${escH(citation(ex.resource, ex))}</p>`;
@@ -1013,6 +1040,15 @@ export default function App() {
         onSetMain={() => (sermons.update(activeSermon.id, { mainRefs: selRefs(selected) }, { immediate: true }), setSelected(new Set()))}
         onAddRelated={() => (sermons.update(activeSermon.id, (x) => ({ relatedRefs: [...x.relatedRefs, ...selRefs(selected)] }), { immediate: true }), setSelected(new Set()))}
         onAddSelection={addVerseMaterial}
+        resolveRefs={resolveSermonRefs}
+        onSetMainRefs={(r) => (sermons.update(activeSermon.id, { mainRefs: r }, { immediate: true }), toast(`주본문을 ${refsLabel(r)} (으)로 정했습니다`))}
+        onAddRelatedRefs={(r) => {
+          const fresh = r.filter((x) => !activeSermon.relatedRefs.some((y) => sameRef(x, y)));
+          if (!fresh.length) return toast('이미 관련 본문에 있습니다');
+          sermons.update(activeSermon.id, (x) => ({ relatedRefs: [...x.relatedRefs, ...fresh] }), { immediate: true });
+          toast(`관련 본문에 더했습니다 — ${refsLabel(fresh)}`);
+        }}
+        onAddVerseHits={addVerseHitsMaterial}
         onPeekStudy={setPeek}
         onPrint={() => setSermonPrintOpen(true)}
         onPulpit={() => (flushSaves(), setPulpitOpen(true))}
