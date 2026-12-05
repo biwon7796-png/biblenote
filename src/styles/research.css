@@ -33,14 +33,30 @@
 .pure-toggle.on .pure-switch::after { left: 13px; }
 .tb-tools { margin-left: 0; }
 
-/* 좁은 화면: 보기 모드를 머리 아래 둘째 줄로 */
-@media (max-width: 999px) {
+/* 좁은 화면: 보기 모드를 머리 아래 둘째 줄로.
+ * 1000–1279px 에서도 로고·장 제목·장 이동·모드 단추·도구 단추를 한 줄에 다 놓으면
+ * 마지막 모드 단추(설교 준비)가 도구 단추에 겹치고 장 제목이 잘리므로 둘째 줄로 내린다. */
+@media (max-width: 1279px) {
   :root { --modebar: 44px; }
   .mode-bar {
     position: absolute; left: 0; right: 0; top: calc(var(--bar) + env(safe-area-inset-top)); height: var(--modebar);
     margin: 0; padding: 0 12px 6px; justify-content: space-between; border-top: 1px solid var(--rule);
   }
   .tb-tools { margin-left: auto; }
+}
+/* 주석 모드는 보조 단추(모두 펼치기 · 모두 접기 · 표시 고르기)가 넓어 1599px 까지 둘째 줄로 */
+@media (min-width: 1280px) and (max-width: 1599px) {
+  :root:has(.annot-filter) { --modebar: 44px; }
+  .mode-bar:has(.annot-filter) {
+    position: absolute; left: 0; right: 0; top: calc(var(--bar) + env(safe-area-inset-top)); height: var(--modebar);
+    margin: 0; padding: 0 12px 6px; justify-content: space-between; border-top: 1px solid var(--rule);
+  }
+  :root:has(.annot-filter) .tb-tools { margin-left: auto; }
+}
+/* 한 줄 배치가 빠듯한 1280–1439px: 모드 단추를 짧은 이름(읽기 · 연구 · 주석 · 설교)으로 — 긴 이름은 title 로 남는다 */
+@media (min-width: 1280px) and (max-width: 1439px) {
+  .mode-long { display: none; }
+  .mode-short { display: inline; }
 }
 @media (max-width: 560px) {
   .mode-long { display: none; }
