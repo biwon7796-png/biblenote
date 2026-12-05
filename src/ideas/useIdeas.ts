@@ -53,6 +53,13 @@ export function useIdeas(translationId: string) {
         if (r) open.current.set(id, r);
         return r;
       },
+      /**
+       * 읽기 전용 (내보내기): 편집 중인 노트면 그 최신 내용, 아니면 저장소에서 읽기만 한다.
+       * get() 과 달리 편집 목록에 넣지 않는다 → 나중의 flush 가 이 노트를 다시 쓰지 않는다 (내보내기가 원본을 건드리지 않게).
+       */
+      async peek(id: string): Promise<IdeaRecord | null> {
+        return open.current.get(id) ?? (await getIdea(id));
+      },
       add(init: Partial<IdeaRecord> = {}) {
         const t = now();
         const r = normalizeIdea({ ...init, id: uid(), translationId: init.translationId ?? translationId, createdAt: t, updatedAt: t });

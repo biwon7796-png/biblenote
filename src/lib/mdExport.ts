@@ -26,7 +26,14 @@ export interface MdDocOut {
   body: string;
   lost: Set<string>;
   files: { name: string; data: Uint8Array }[];
+  /** (target 'html') 서식 본문 — 본문의 RICH_MARK 자리에 들어간다 (정제된 HTML) */
+  rich?: string[];
+  /** 자료 유형 열쇠 (idea · study · library · outline · links · sermon · notes) */
+  kind?: string;
 }
+
+/** Word · 인쇄용(target 'html')에서 서식 본문이 들어갈 자리 — 글자 · 숫자만이라 Markdown 변환에서 그대로 남는다 */
+export const RICH_MARK = 'BNRICHBODY7F3A';
 
 export interface ExportEnv {
   refLabel: (refs: VerseRef[]) => string;
@@ -34,6 +41,13 @@ export interface ExportEnv {
   images: ImageMode;
   /** 묶음 파일 안에서는 본문 제목을 한 단계 내린다 */
   headingShift?: number;
+  /**
+   * 'md'(기본): Stage 2 Markdown. 'html': Word · 인쇄용 — 서식 본문은 Markdown 으로 바꾸지 않고 정제된 HTML 그대로 둔다
+   * (형광펜 · 글자색 · 밑줄 · 정렬 · 병합 칸이 Word · PDF 에서 살아 있게).
+   */
+  target?: 'md' | 'html';
+  /** 설교 자료(연구 자료 목록) 포함 — 기본 포함 */
+  materials?: boolean;
 }
 
 const EXT: Record<string, string> = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif' };
@@ -47,13 +61,53 @@ async function imageFor(id: string, mode: ImageMode): Promise<ImageOut> {
   return { src: name, file: { name, data: new Uint8Array(await r.blob.arrayBuffer()) } };
 }
 
-async function richBody(rich: string | undefined, plain: string, env: ExportEnv) {
+/** 제목 단계 내리기 (h1 → h2 …, 최대 h6) — Word · 인쇄 문서에서 자료 제목(h1) 아래로 */
+function shiftHeadings(html: string, by: number): string {
+  if (!by) return html;
+  const doc = new DOMParser().parseFromString(`<body>${html}</body>`, 'text/html');
+  for (const h of [...doc.body.querySelectorAll('h1, h2, h3, h4, h5, h6')]) {
+    const n = doc.createElement(`h${Math.min(6, Number(h.tagName[1]) + by)}`);
+    for (const a of [...h.attributes]) n.setAttribute(a.name, a.value);
+    while (h.firstChild) n.appendChild(h.firstChild);
+    h.replaceWith(n);
+  }
+  return doc.body.innerHTML;
+}
+
+/** 그림 빼기(Word · 인쇄): 그림 자리에 설명 글만 */
+function dropImages(html: string): string {
+  if (!html.includes('data-bn-image')) return html;
+  const doc = new DOMParser().parseFromString(`<body>${html}</body>`, 'text/html');
+  for (const f of [...doc.body.querySelectorAll('figure[data-bn-image]')]) {
+    const t = [f.getAttribute('data-title'), f.getAttribute('data-caption') || f.getAttribute('data-alt')].filter(Boolean).join(' — ');
+    const p = doc.createElement('p');
+    const em = doc.createElement('em');
+    em.textContent = `[그림${t ? `: ${t}` : ''}]`;
+    p.appendChild(em);
+    f.replaceWith(p);
+  }
+  return doc.body.innerHTML;
+}
+
+/**
+ * minLevel: target 'html'(Word · 인쇄)에서 서식 본문의 가장 큰 제목이 놓일 단계 — 자료 제목(h1) 바로 아래 본문이면 2,
+ * 설교 ‘원고’(h2) 아래면 3. 제목 단계가 건너뛰지 않게(h1 → h3) 본문의 가장 큰 제목을 그 단계로 맞춘다.
+ */
+async function richBody(rich: string | undefined, plain: string, env: ExportEnv, minLevel = 2): Promise<MdResultX> {
   if (rich && rich.replace(/<[^>]*>/g, '').trim() + (rich.includes('data-bn-image') ? 'x' : '')) {
     const { sanitizeRich } = await import('../editor/format');
+    if (env.target === 'html') {
+      const clean = sanitizeRich(rich);
+      const top = Math.min(9, ...[...clean.matchAll(/<h([1-6])[\s>]/g)].map((m) => Number(m[1])));
+      let html = shiftHeadings(clean, top < 9 ? Math.max(0, minLevel - top) : 0);
+      if (env.images === 'none') html = dropImages(html);
+      return { md: RICH_MARK, lost: new Set<string>(), files: [], rich: [html] };
+    }
     return htmlToMarkdown(sanitizeRich(rich), { image: (id) => imageFor(id, env.images), headingShift: env.headingShift });
   }
   return { md: plainToMarkdown(plain), lost: new Set<string>(), files: [] };
 }
+type MdResultX = { md: string; lost: Set<string>; files: { name: string; data: Uint8Array }[]; rich?: string[] };
 const verseRanges = (refs: VerseRef[], env: ExportEnv) => {
   // 이어진 절은 한 범위로 (창세기 22:1–3), 나머지는 따로
   const out: VerseRef[][] = [];
@@ -71,7 +125,7 @@ const day = (iso?: string) => (iso ? iso.slice(0, 10) : undefined);
 // ── 유형별 ───────────────────────────────────────────────────────
 
 export async function ideaDoc(r: IdeaRecord, env: ExportEnv): Promise<MdDocOut> {
-  const b = await richBody(r.rich, r.body, env);
+  const b = await richBody(r.rich, r.body, env, 2);
   return {
     name: safeFileName(r.title, 'idea'),
     title: r.title || '제목 없는 아이디어 노트',
@@ -92,11 +146,13 @@ export async function ideaDoc(r: IdeaRecord, env: ExportEnv): Promise<MdDocOut> 
     body: b.md,
     lost: b.lost,
     files: b.files,
+    rich: b.rich,
+    kind: 'idea',
   };
 }
 
 export async function studyDoc(n: StudyNote, env: ExportEnv, chapterLabel: string): Promise<MdDocOut> {
-  const b = await richBody(n.rich, n.body, env);
+  const b = await richBody(n.rich, n.body, env, 2);
   const sources = (n.sources ?? []).map((s) => [s.author, `『${s.title}』`, s.publisher, s.year, s.page ? `${s.page}쪽` : ''].filter(Boolean).join(', '));
   return {
     name: safeFileName(n.title, 'study'),
@@ -114,6 +170,8 @@ export async function studyDoc(n: StudyNote, env: ExportEnv, chapterLabel: strin
     body: b.md,
     lost: b.lost,
     files: b.files,
+    rich: b.rich,
+    kind: 'study',
   };
 }
 
@@ -160,6 +218,7 @@ export function libraryDoc(r: Resource, sections: Section[], types: ResourceType
     body,
     lost,
     files: [],
+    kind: 'library',
   };
 }
 
@@ -194,6 +253,7 @@ export function outlineDoc(r: Resource, sections: Section[], types: ResourceType
     meta: { ...base.meta, type: '장 개요 · 문학 단위', category: undefined, original_type: r.origin ? undefined : r.type, note: undefined, biblenote: `outline/${r.id}` },
     body: parts.join('\n\n'),
     lost: new Set(),
+    kind: 'outline',
   };
 }
 
@@ -218,6 +278,7 @@ export function linksDoc(links: PassageLink[], title: string, env: ExportEnv, no
     body,
     lost: new Set(),
     files: [],
+    kind: 'links',
   };
 }
 
@@ -237,9 +298,9 @@ export async function sermonDoc(s: Sermon, env: ExportEnv): Promise<MdDocOut> {
         .join('\n'),
     );
   }
-  const m = await richBody(s.manuscript.rich, s.manuscript.body, { ...env, headingShift: shift + 2 });
+  const m = await richBody(s.manuscript.rich, s.manuscript.body, { ...env, headingShift: shift + 2 }, 3 + shift);
   if (m.md.trim()) parts.push(`${h(2)} 원고`, m.md);
-  if (s.materials.length) {
+  if (s.materials.length && env.materials !== false) {
     parts.push(`${h(2)} 설교 자료`);
     for (const x of s.materials) {
       const src = x.source;
@@ -271,7 +332,58 @@ export async function sermonDoc(s: Sermon, env: ExportEnv): Promise<MdDocOut> {
     body: parts.join('\n\n'),
     lost: m.lost,
     files: m.files,
+    rich: m.rich,
+    kind: 'sermon',
   };
+}
+
+/** 개인 성경 필기 — 한 장의 밑줄 · 형광펜 · 필기 (본문 글은 고른 경우에만, 번역본 표기와 함께) */
+export interface NotesVerse {
+  v: number;
+  /** 절 본문 (넣기로 한 경우만) */
+  text?: string;
+  marks: { quote: string; kind: 'underline' | 'highlight' }[];
+  notes: { text: string; quote?: string }[];
+}
+export function notesDoc(o: { label: string; key: string; translation: string; verses: NotesVerse[]; notice?: string; created?: string; updated?: string }, env: ExportEnv): MdDocOut {
+  const title = `${o.label} 필기`;
+  const body = o.verses
+    .map((x) => {
+      const lines = [`**${x.v}절**${x.text ? ` ${escapeMd(x.text)}` : ''}`];
+      const items: string[] = [];
+      for (const m of x.marks) items.push(`- ${m.kind === 'highlight' ? '형광펜' : '밑줄'}: ‘${escapeMd(m.quote)}’`);
+      for (const n of x.notes) items.push(`- 필기${n.quote ? ` (‘${escapeMd(n.quote)}’)` : ''}: ${escapeMd(n.text).replace(/\n+/g, ' / ')}`);
+      return [lines.join(''), items.join('\n')].filter(Boolean).join('\n\n');
+    })
+    .join('\n\n');
+  const withNotice = o.notice && o.verses.some((x) => x.text) ? `${body}\n\n*성경 본문: ${escapeMd(o.notice)}*` : body;
+  return {
+    name: safeFileName(title, 'notes'),
+    title,
+    meta: {
+      title,
+      type: '개인 성경 필기',
+      scripture: [o.label],
+      translation: o.translation,
+      count: o.verses.length,
+      created: day(o.created),
+      updated: day(o.updated),
+      biblenote: `notes/${o.key}`,
+    },
+    body: withNotice,
+    lost: new Set(env.target === 'html' ? [] : ['밑줄 · 형광펜 색 (어느 글자에 그었는지는 따옴표로 남김)']),
+    files: [],
+    kind: 'notes',
+  };
+}
+
+/** 성경 본문 글을 문서 앞에 넣기 (Markdown 용 — Word · 인쇄는 docModel.verseHtml) */
+export function scriptureMd(blocks: { label: string; verses: { v: number; c?: number; t: string }[]; more?: number }[], notice: string): string {
+  if (!blocks.length) return '';
+  return (
+    blocks.map((b) => `> **${escapeMd(b.label)}** ${b.verses.map((x) => `<sup>${x.c ? `${x.c}:` : ''}${x.v}</sup>${escapeMd(x.t)}`).join(' ')}${b.more ? ` … (${b.more}절 더 있음)` : ''}`).join('\n>\n') +
+    (notice ? `\n\n*성경 본문: ${escapeMd(notice)}*` : '')
+  );
 }
 
 // ── 묶기 · 파일 ─────────────────────────────────────────────────
@@ -296,7 +408,7 @@ export function combinedText(docs: MdDocOut[], title: string): string {
   };
   return `${head}# ${escapeMd(title)}\n\n${docs.map(one).join('\n\n---\n\n')}\n`;
 }
-const KEY_LABEL: Record<string, string> = {
+export const KEY_LABEL: Record<string, string> = {
   type: '자료 유형',
   category: '분류',
   original_type: '원래 유형',
@@ -326,6 +438,7 @@ const KEY_LABEL: Record<string, string> = {
   count: '개수',
   note: '메모',
   url: '주소',
+  translation: '번역본',
 };
 
 export interface Bundle {

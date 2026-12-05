@@ -367,11 +367,40 @@ main(동기화 #16 · #18) 병합 · 도구 모음 사진 아이콘 추가 뒤 �
   - 아주 큰 ZIP(수천 개 · 수백 MB)은 브라우저 메모리에 한 번에 읽는다 — 글 하나 5MB 상한, 300개 · 372KB 에서 힙 40MB.
   - 서재로 가져온 글은 개인 자료로만 들어간다(공개 · 전문 승인 표기는 사용자가 따로 판단).
 
+## 6-9. Binder 3단계 — 통합 내보내기 · 출력 (브랜치 `claude/nice-wright-xt2d21` · Draft PR, Captain 승인 전 main 병합 · 운영 배포 없음)
+
+원칙: 원본 자료는 읽기만 한다 · 모두 무료 · 이 기기 안에서 처리(외부 API · 유료 서버 없음) · 새 의존성 없음. 설계 · 보존/손실 목록은 [BINDER-PLAN.md](BINDER-PLAN.md) 3단계 절.
+
+- **사용 경로**: 설정 → `내보내기 · 인쇄` → `통합 내보내기 · 출력` → 범위(전체 · 성경책 · 장 · 태그/주제 · 기간) · 자료 유형 7종 · 뺄 자료 해제 → `다음: 형식 고르기` → 기존 내보내기 창에서 **Markdown · Word · 인쇄/PDF**. 개별 · 선택 내보내기(연구 노트 ⋮ · 아이디어 편집기 · 목록 `여러 개 고르기` · 설교 · 서재)는 2단계 경로 그대로이고, 같은 창에서 형식만 고른다.
+- **재사용(새로 만들지 않음)**: 2단계 `mdExport.ts` 문서 · `MdExportDialog` · `useMarkdownIO` · 고르기 막대 · `zip.ts`, `sanitizeRich` · `richForPrint` · `mdToHtml`, 설교 인쇄 `sermon/print.ts`(용지 · 여백 · 글꼴 · `@page`) · `.sp` 인쇄 CSS · `whenImagesReady`, 성경 본문 `resolveRefs`, JSON 백업(`data/backup.ts`) 그대로.
+- **새 파일**: `src/lib/docx.ts`(OOXML 직접 작성) · `src/lib/docModel.ts`(문서 구성 · 머리 정보 · 성경 본문 글) · `src/components/export/`(`ExportCenter.tsx` 통합 창 · `binder.ts` 자료 목록/범위 · `DocPrint.tsx` 인쇄 · `export.css`) · `tests/binder-export.cjs` · `tests/lib/docx-check.py`.
+- **고친 파일**: `lib/mdExport.ts`(HTML 대상 모드 · 개인 필기 문서 · 성경 본문 블록), `components/markdown/MdExport.tsx`(형식 단추 · 문서 구성 · 용지 · 미리보기 · 분할), `useMarkdownIO.tsx`(통합 창 연결 · 성경 본문 · 아이디어는 `peek` 로 읽기만), `ideas/useIdeas.ts`(`peek` 추가), `SettingsPanel.tsx` · `App.tsx`(단추 · 연결), `data/backup.ts` · `library/model.ts`(아래 결함 2), `package.json`(`test:binder-export`).
+- **저장 · 호환**: DB 버전 · 저장 키 · JSON 백업 형식 그대로. Supabase · 운영 DB · 로그인 · 결제 · 가입 정책 · 동기화 대상 변경 없음. TTS PR #41 과 겹치는 파일 없음. Stage 4(동기화 확대) 손대지 않음.
+- **시험 중 찾아 고친 결함**
+  1. **원본 변경(이번 변경에서 생긴 결함)**: 아이디어를 `ideas.get()` 으로 읽어 편집기 캐시에 올리면, 뒤의 `flush` 가 그 기록을 다시 저장해 지운 아이디어가 되살아남 → 캐시에 올리지 않는 `peek()` 로 읽기만.
+  2. **JSON 백업 복원에서 장 개요 단락의 성경 범위(`refs`)가 빠짐(기존 결함)**: 백업 파일에는 있으나 복원 정규화가 `text · title · page · printed · kind` 만 남겼음 → `normalizeRanges` 로 검증해 함께 복원. (복원 전후 Word 비교 시험으로 발견)
+  3. 연구 노트 서식 본문의 제목 단계가 문서 제목(제목 1) 아래에서 건너뜀 → 가장 높은 제목을 제목 2(설교 원고는 3)로 맞춤.
+  4. 2단계 시험이 읽는 손실 안내 이름이 바뀜 → Markdown 에서는 기존 이름 그대로.
+  5. 시험 증거: 창이 열리는 효과(0.15초) 도중 화면을 찍어 반투명으로 보임 → 효과가 끝난 뒤 찍도록 시험 보강(앱 결함 아님).
+- **로컬 시험** — RESULTS_PLACEHOLDER
+- **실제 출력 확인(눈으로)**: `docs/samples/binder/`(Word · LibreOffice 변환 PDF · 인쇄 A4/A5 PDF · 성경 본문 포함 Word · 개별 연구 노트 Word), `docs/screenshots/binder/`(`word-libreoffice-1.png` · `print-A4-*.png` · `print-A5-*.png` · 창 화면 1440 · 820 · 390 · 320 × 테마). 히브리어 오른쪽→왼쪽 · 발음 기호, 헬라어, 표 병합 · 칸 색, 그림 · 캡션, 링크 주소 표기, 앱 UI 없음 확인.
+- **HOLD** (검증하지 않음 — PASS 로 보고하지 않는다)
+  - **PDF 직접 생성은 구현하지 않음**: PDF 는 브라우저 인쇄 창의 ‘PDF로 저장’ 으로 만든다. 시험은 Chromium 인쇄 매체 PDF(`page.pdf`)로 대신 확인했다 — 실제 브라우저 인쇄 창 · 실제 프린터 · Safari/iOS 인쇄는 확인하지 않았다.
+  - **실제 Microsoft Word · 한글(HWP) · Google 문서에서 열기는 확인하지 않음**: python-docx(구조 · 편집 후 저장)와 LibreOffice(PDF 변환 · 화면)로만 확인.
+  - **글꼴**: Word 문서는 앱 글꼴 이름으로 지정 — 그 글꼴이 없는 컴퓨터는 대체 글꼴로 보인다. 이 컨테이너의 LibreOffice 에서 헬라어 다중 강세 기호 간격이 조금 벌어져 보였다(대체 글꼴 탓, 글자는 그대로).
+  - **실제 기기**: 휴대폰 · 태블릿 실제 인쇄 · 파일 저장, 실제 기기 한글 입력. 이번 시험은 브라우저 에뮬레이션.
+  - **규모**: 아이디어 300개 + 장문 약 6만 자까지 실측. 수천 개는 분할 규칙(Word 120 · 인쇄 80 · Markdown 300 개씩)으로만 보호.
+- **남은 위험**
+  - 인쇄 쪽 나눔은 브라우저가 정한다 — 미리보기의 예상 쪽 수와 조금 다를 수 있다(창에 안내).
+  - 성경 본문 글은 권리가 ‘만료’ · public domain 인 번역본(개역한글)만 넣는다. 다른 번역본은 단추가 막힌다.
+  - 문서 내보내기는 복원용이 아니다 — 창마다 JSON 백업을 쓰라고 안내한다.
+
 ## 7. 다음 할 일
 
 정상 운영 단계. **새로운 대규모 기능 확장은 당분간 중단한다.**
 
-1. Binder Stage 2(Markdown 가져오기 · 내보내기)는 PR #37로 병합 · 운영 반영을 마쳤다(6-8, 운영 552/552 · PWA 갱신 11/11). 남은 HOLD는 6-8절에 구분해 두었다. 다음은 Stage 3 통합 내보내기 준비.
+1. Binder Stage 2(Markdown 가져오기 · 내보내기)는 PR #37로 병합 · 운영 반영을 마쳤다(6-8, 운영 552/552 · PWA 갱신 11/11). 남은 HOLD는 6-8절에 구분해 두었다.
+   Stage 3 통합 내보내기 · 출력은 구현 · 로컬 검증을 마치고 Draft PR 로 Captain 승인을 기다린다(6-9). 승인 뒤 병합 · 운영 주소 확인 · 운영 PWA 갱신 확인. Stage 4(동기화 확대)는 그 뒤.
 2. 향후 통합 내보내기와 클라우드 동기화 단계에서는 아이디어 노트뿐 아니라 아래 자료의 보존과 이동 가능성도 함께 검토한다.
    - 직접 쓴 장 개요(서재 `lib:` · `origin`)
    - 관련 본문 연결(`xref:`)

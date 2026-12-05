@@ -10,13 +10,18 @@ import type { LibraryStore } from '../../library/useLibrary';
 import type { Resource } from '../../library/model';
 import type { PassageLink } from '../../lib/passageLinks';
 import type { Sermon } from '../../sermon/model';
-import type { ImageMode, MdDocOut } from '../../lib/mdExport';
+import type { MdDocOut } from '../../lib/mdExport';
 import type { MdDraft } from '../../lib/mdImport';
-import type { MdExportSpec } from './MdExport';
+import type { BuildEnv, MdExportSpec } from './MdExport';
 import type { MdSaveOpts, MdTarget } from './MdImport';
+import type { VerseBlock } from '../../lib/docModel';
+import type { BinderItem } from '../export/binder';
 
 const MdExportDialog = lazy(() => import('./MdExport').then((m) => ({ default: m.MdExportDialog })));
 const MdImportDialog = lazy(() => import('./MdImport').then((m) => ({ default: m.MdImportDialog })));
+const ExportCenter = lazy(() => import('../export/ExportCenter').then((m) => ({ default: m.ExportCenter })));
+/** 나눠 만들기 [from, to) */
+const slice = <T,>(xs: T[], o: BuildEnv) => (o.from != null ? xs.slice(o.from, o.to) : xs);
 
 type Hit = VerseRef & { text: string };
 export interface MarkdownIODeps {
@@ -28,6 +33,9 @@ export interface MarkdownIODeps {
   ideas: IdeaStore;
   study: StudyStore;
   lib: LibraryStore;
+  /** 통합 내보내기 · 개인 필기용 (없으면 그 항목만 빠짐) */
+  sermons?: Sermon[] | null;
+  translationId?: string;
   toast: (t: string) => void;
 }
 
@@ -37,24 +45,56 @@ const fp = (title: string, text: string) => `${title.trim().toLowerCase()}\u0000
 export function useMarkdownIO(d: MarkdownIODeps) {
   const [exp, setExp] = useState<MdExportSpec | null>(null);
   const [imp, setImp] = useState<{ initial: MdTarget } | null>(null);
+  const [center, setCenter] = useState(false);
   const books = d.index?.books ?? [];
 
-  const env = useCallback((o: { images: ImageMode; headingShift?: number }) => ({ refLabel: d.refsLabel, books, images: o.images, headingShift: o.headingShift }), [d.refsLabel, books]);
+  const env = useCallback((o: BuildEnv) => ({ refLabel: d.refsLabel, books, images: o.images, headingShift: o.headingShift, target: o.target, materials: o.materials }), [d.refsLabel, books]);
   const mod = () => import('../../lib/mdExport');
+
+  // 성경 본문 글 — 번역본 이용 조건 확인 (저작재산권 만료 · 공개 본문만 문서에 넣는다)
+  const rights = `${d.index?.rights ?? ''} ${d.index?.copyright ?? ''}`;
+  const verseOk = /만료|public domain|퍼블릭 도메인/i.test(rights);
+  const verseSpec = useMemo(
+    () => ({
+      verses: async (labels: string[]): Promise<VerseBlock[]> => {
+        const out: VerseBlock[] = [];
+        for (const label of labels) {
+          let hits: Hit[] = [];
+          try {
+            hits = await d.resolveRefs(label);
+          } catch {
+            /* 읽지 못한 주소는 건너뛴다 */
+          }
+          if (!hits.length) continue;
+          const multi = new Set(hits.map((h) => `${h.book}:${h.chapter}`)).size > 1;
+          out.push({ label, verses: hits.slice(0, 40).map((h) => ({ v: h.verse, c: multi ? h.chapter : undefined, t: h.text })), more: Math.max(0, hits.length - 40) || undefined });
+        }
+        return out;
+      },
+      verseNotice: d.index?.copyright ?? d.index?.fullName ?? '',
+      verseBlocked: verseOk ? undefined : '이 번역본은 이용 조건을 확인하지 못해 본문 글을 문서에 넣지 않습니다 (성경 주소는 그대로 적음).',
+    }),
+    [d, verseOk],
+  );
+  const chLabel = useCallback(
+    (book: string, chapter: number) => `${books.find((b) => b.id === book)?.name ?? book} ${chapter}${book === 'PSA' ? '편' : '장'}`,
+    [books],
+  );
 
   const api = useMemo(
     () => ({
       exportIdeas(ids: string[], label?: string) {
         setExp({
+          ...verseSpec,
           title: label ?? (ids.length === 1 ? '아이디어 노트' : `아이디어 노트 ${ids.length}개`),
           kind: 'ideas',
           count: ids.length,
           build: async (o) => {
             const m = await mod();
             const out: MdDocOut[] = [];
-            for (const id of ids) {
+            for (const id of slice(ids, o)) {
               await d.ideas.flush(id).catch(() => {});
-              const r = await d.ideas.get(id);
+              const r = await d.ideas.peek(id);
               if (r) out.push(await m.ideaDoc(r, env(o)));
             }
             return out;
@@ -63,13 +103,14 @@ export function useMarkdownIO(d: MarkdownIODeps) {
       },
       exportStudies(notes: StudyNote[], label?: string) {
         setExp({
+          ...verseSpec,
           title: label ?? (notes.length === 1 ? notes[0].title.trim() || '연구 노트' : `연구 노트 ${notes.length}개`),
           kind: 'study',
           count: notes.length,
           build: async (o) => {
             const m = await mod();
             const out: MdDocOut[] = [];
-            for (const n of notes) {
+            for (const n of slice(notes, o)) {
               const cur = d.study.byId.get(n.id) ?? n;
               const home = d.index ? `${d.index.books.find((b) => b.id === cur.book)?.name ?? cur.book} ${cur.chapter}장` : `${cur.book} ${cur.chapter}`;
               out.push(await m.studyDoc(cur, env(o), home));
@@ -80,13 +121,14 @@ export function useMarkdownIO(d: MarkdownIODeps) {
       },
       exportResources(rs: Resource[], label?: string) {
         setExp({
+          ...verseSpec,
           title: label ?? (rs.length === 1 ? rs[0].title : `연구 서재 자료 ${rs.length}개`),
           kind: rs.length === 1 && rs[0].origin ? 'outline' : 'library',
           count: rs.length,
           build: async (o) => {
             const m = await mod();
             const out: MdDocOut[] = [];
-            for (const r of rs) {
+            for (const r of slice(rs, o)) {
               const secs = await d.lib.sections(r.id);
               // 직접 쓴 장 개요와 전문 장 개요(개관 · 단위 구성)는 개요 형식으로, 나머지는 서재 자료 형식으로
               out.push(r.origin || secs.some((s) => s.kind === 'overview') && secs.some((s) => s.title === '핵심 구절') ? m.outlineDoc(r, secs, d.lib.types, env(o)) : m.libraryDoc(r, secs, d.lib.types, env(o)));
@@ -97,6 +139,7 @@ export function useMarkdownIO(d: MarkdownIODeps) {
       },
       exportLinks(links: PassageLink[], title: string, noteTitle: (id: string) => string | undefined) {
         setExp({
+          ...verseSpec,
           title,
           kind: 'links',
           count: 1,
@@ -105,20 +148,73 @@ export function useMarkdownIO(d: MarkdownIODeps) {
       },
       exportSermons(ss: Sermon[], label?: string) {
         setExp({
+          ...verseSpec,
           title: label ?? (ss.length === 1 ? ss[0].title || '설교' : `설교 ${ss.length}개`),
           kind: 'sermon',
           count: ss.length,
           build: async (o) => {
             const m = await mod();
-            return Promise.all(ss.map((s) => m.sermonDoc(s, env(o))));
+            return Promise.all(slice(ss, o).map((s) => m.sermonDoc(s, env(o))));
           },
         });
       },
       openImport(initial: MdTarget) {
         setImp({ initial });
       },
+      /** 통합 내보내기 · 출력 (범위 고르기 → 같은 내보내기 창) */
+      openCenter() {
+        setCenter(true);
+      },
+      /** 고른 자료 묶음(서로 다른 유형 섞임) → 내보내기 창 */
+      exportItems(items: BinderItem[], title: string) {
+        setExp({
+          ...verseSpec,
+          title,
+          kind: 'binder',
+          count: items.length,
+          build: async (o) => {
+            const m = await mod();
+            const out: MdDocOut[] = [];
+            for (const it of slice(items, o)) {
+              const e = env(o);
+              if (it.kind === 'idea') {
+                // 읽기만 — 편집 중인 노트는 화면의 최신 내용 그대로 (저장은 편집기의 저장 타이머가 한다)
+                const r = await d.ideas.peek(it.id);
+                if (r) out.push(await m.ideaDoc(r, e));
+              } else if (it.kind === 'study') {
+                const cur = d.study.byId.get(it.id) ?? (it.data as StudyNote);
+                out.push(await m.studyDoc(cur, e, chLabel(cur.book, cur.chapter)));
+              } else if (it.kind === 'library' || it.kind === 'outline') {
+                const r = it.data as Resource;
+                const secs = await d.lib.sections(r.id);
+                // 직접 쓴 장 개요와 전문 장 개요(개관 · 단위 구성)는 개요 형식으로 (exportResources 와 같은 규칙)
+                const asOutline = it.kind === 'outline' || (secs.some((x) => x.kind === 'overview') && secs.some((x) => x.title === '핵심 구절'));
+                out.push(asOutline ? m.outlineDoc(r, secs, d.lib.types, e) : m.libraryDoc(r, secs, d.lib.types, e));
+              } else if (it.kind === 'links') {
+                out.push({ ...m.linksDoc(it.data as PassageLink[], it.title, e, (id) => d.study.byId.get(id)?.title), name: `passage-links-${it.id.replace(/[^A-Za-z0-9]+/g, '-')}` });
+              } else if (it.kind === 'sermon') out.push(await m.sermonDoc(it.data as Sermon, e));
+              else if (it.kind === 'notes') {
+                const x = it.data as { book: string; chapter: number; verses: import('../../lib/mdExport').NotesVerse[]; created?: string; updated?: string };
+                // 절 본문 글은 ‘성경 본문 글 넣기’ 를 고른 경우에만 (이용 조건을 확인한 번역본만)
+                let verses = x.verses;
+                if (o.verseText && verseOk) {
+                  try {
+                    const { loadChapter } = await import('../../data/bible');
+                    const ch = await loadChapter({ translationId: d.translationId ?? 'krv', book: x.book, chapter: x.chapter });
+                    verses = verses.map((v) => ({ ...v, text: ch.verses.find((t) => t.v === v.v)?.t }));
+                  } catch {
+                    /* 본문을 읽지 못하면 필기만 */
+                  }
+                }
+                out.push(m.notesDoc({ label: chLabel(x.book, x.chapter), key: it.id, translation: d.index?.name ?? '', verses, notice: d.index?.copyright, created: x.created, updated: x.updated }, e));
+              }
+            }
+            return out;
+          },
+        });
+      },
     }),
-    [d.ideas, d.study, d.lib, d.index, env],
+    [d, env, verseSpec, chLabel, verseOk],
   );
 
   // ── 가져오기: 중복 판정 · 저장 ──
@@ -246,6 +342,23 @@ export function useMarkdownIO(d: MarkdownIODeps) {
       {exp && (
         <Suspense fallback={null}>
           <MdExportDialog spec={exp} onClose={() => setExp(null)} toast={d.toast} />
+        </Suspense>
+      )}
+      {center && (
+        <Suspense fallback={null}>
+          <ExportCenter
+            index={d.index}
+            translationId={d.translationId ?? d.chapter?.translationId ?? 'krv'}
+            study={d.study.all ?? []}
+            lib={d.lib}
+            sermons={d.sermons ?? []}
+            chLabel={chLabel}
+            onClose={() => setCenter(false)}
+            onNext={(items, title) => {
+              setCenter(false);
+              api.exportItems(items, title);
+            }}
+          />
         </Suspense>
       )}
       {imp && (

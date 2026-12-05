@@ -82,7 +82,7 @@
   {
     "name": "JSON 백업 내려받기",
     "ok": true,
-    "detail": "backup.json ({\"underlines\":3,\"notes\":5,\"studyNotes\":3,\"sermons\":0,\"library\":0,\"libraryFiles\":0})"
+    "detail": "backup.json ({\"underlines\":3,\"notes\":5,\"studyNotes\":3,\"sermons\":0,\"library\":0,\"libraryFiles\":0,\"images\":0,\"ideas\":0,\"xrefs\":0})"
   },
   {
     "name": "출력 대화상자·쪽 미리보기",
@@ -107,7 +107,7 @@
   {
     "name": "무해성 — 외부 요청 없음, 자체 저장소만 사용",
     "ok": true,
-    "detail": "IndexedDB: bible-study-notes · localStorage 1개 · 외부 요청 0건"
+    "detail": "IndexedDB: bible-study-notes · localStorage 2개 · 외부 요청 0건"
   },
   {
     "name": "콘솔 오류 없음",
