@@ -264,6 +264,54 @@ function useEscape(onClose: () => void) {
   }, []);
 }
 type Patch = Partial<Sermon> | ((s: Sermon) => Partial<Sermon>);
+export type VerseHitLite = VerseRef & { text: string };
+type PickKind = 'main' | 'related' | 'material';
+const PICK: Record<PickKind, { title: string; use: string }> = {
+  main: { title: '주본문 정하기', use: '주본문으로' },
+  related: { title: '관련 본문 더하기', use: '관련 본문에 더하기' },
+  material: { title: '성구 자료 담기', use: '자료함에 담기' },
+};
+
+/**
+ * 성경 절 고르기 — 가운데 본문에서 고른 절이 있으면 단추는 예전처럼 바로 쓰고, 없으면 이 창을 연다.
+ * 휴대폰에서는 작업실이 본문을 덮어 절을 고를 수 없으므로 주소 입력이 기본 방법이다.
+ */
+function RefPicker(p: { kind: PickKind; anchor: HTMLElement; overlay: boolean; resolve: (q: string) => Promise<VerseHitLite[]>; onPick: (hits: VerseHitLite[]) => void; onClose: () => void }) {
+  const [q, setQ] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const submit = async () => {
+    if (!q.trim() || busy) return;
+    setBusy(true);
+    setErr('');
+    try {
+      const hits = await p.resolve(q);
+      if (!hits.length) setErr('찾지 못했습니다. ‘요 3:16-18’ · ‘롬 5:8’ · ‘시편 23편’ 처럼 책 이름과 장(·절)을 적어 주세요.');
+      else (p.onPick(hits), p.onClose());
+    } catch {
+      setErr('본문을 불러오지 못했습니다. 다시 시도해 주세요.');
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Popover anchor={p.anchor} onClose={p.onClose} className="sm-pick" align="start">
+      <form className="sm-pick-form" onSubmit={(e) => (e.preventDefault(), void submit())} aria-label={PICK[p.kind].title}>
+        <b className="sm-pick-title">{PICK[p.kind].title}</b>
+        <div className="sm-pick-row">
+          <input autoFocus value={q} onChange={(e) => (setQ(e.target.value), setErr(''))} placeholder="예: 요 3:16-18; 롬 5:8" aria-label="성경 주소" enterKeyHint="done" />
+          <button type="submit" className="sm-btn primary" disabled={!q.trim() || busy}>
+            {PICK[p.kind].use}
+          </button>
+        </div>
+        {err && <p className="sm-pick-err" role="alert">{err}</p>}
+        <p className="sm-pick-hint">
+          {p.overlay ? '또는 작업실을 닫고 본문에서 절 번호를 눌러 고른 뒤 이 단추를 누르세요.' : '또는 가운데 본문에서 절 번호를 눌러 고른 뒤 이 단추를 누르세요.'}
+        </p>
+      </form>
+    </Popover>
+  );
+}
 export interface WorkspaceProps {
   sermon: Sermon;
   update: (patch: Patch, immediate?: boolean) => void;
@@ -282,6 +330,11 @@ export interface WorkspaceProps {
   onSetMain: () => void;
   onAddRelated: () => void;
   onAddSelection: () => void;
+  /** 주소로 절 고르기 (예: ‘요 3:16-18; 롬 5:8’) — 본문에서 절을 고르지 않았을 때 */
+  resolveRefs: (q: string) => Promise<VerseHitLite[]>;
+  onSetMainRefs: (refs: VerseRef[]) => void;
+  onAddRelatedRefs: (refs: VerseRef[]) => void;
+  onAddVerseHits: (hits: VerseHitLite[]) => void;
   onPeekStudy: (id: string) => void;
   onPrint: () => void;
   onPulpit: () => void;
@@ -301,6 +354,11 @@ export function SermonWorkspace(p: WorkspaceProps) {
   const [tab, setTab] = useState<Tab>('materials');
   const [menu, setMenu] = useState<HTMLElement | null>(null);
   const [tagDraft, setTagDraft] = useState('');
+  /** 고치는 중인 태그 (누르면 입력칸으로 옮겨 고친다 — 저장하면 같은 자리에) */
+  const [tagEdit, setTagEdit] = useState<string | null>(null);
+  /** 한글 조합 중 Enter: 조합이 끝난 뒤 추가 (일부 브라우저 · 휴대폰 자판은 조합 중 Enter 한 번만 보낸다) */
+  const tagEnter = useRef(false);
+  const [pick, setPick] = useState<{ kind: PickKind; anchor: HTMLElement } | null>(null);
   const studyCount = s.materials.filter((m) => m.source?.kind === 'study').length;
 
   /** 원고 끝에 HTML 조각을 덧붙인다 (원고 탭이 닫혀 있을 때만 쓰므로 편집기와 충돌하지 않는다) */
@@ -315,11 +373,28 @@ export function SermonWorkspace(p: WorkspaceProps) {
     },
     [p],
   );
-  const addTag = () => {
-    const t = tagDraft.trim().replace(/^#/, '');
-    if (t && !s.tags.includes(t)) p.update({ tags: [...s.tags, t] }, true);
+  const addTag = (raw = tagDraft) => {
+    const t = raw.trim().replace(/^#+/, '').trim().slice(0, 40);
+    if (tagEdit !== null) {
+      // 고치기: 같은 자리에서 바꾸고, 비우면 그 태그를 뺀다 (다른 태그와 같아지면 하나로)
+      const next = s.tags.flatMap((x) => (x === tagEdit ? (t ? [t] : []) : x === t ? [] : [x]));
+      if (JSON.stringify(next) !== JSON.stringify(s.tags)) p.update({ tags: next }, true);
+      setTagEdit(null);
+    } else if (t && !s.tags.includes(t)) p.update({ tags: [...s.tags, t] }, true);
     setTagDraft('');
   };
+  /** 주본문 · 관련 본문 · 자료함 성구: 고른 절이 있으면 예전처럼 바로, 없으면 주소로 고르는 창 */
+  const pickOrUse = (kind: PickKind, el: HTMLElement) => {
+    if (p.selectionCount) return void (kind === 'main' ? p.onSetMain() : kind === 'related' ? p.onAddRelated() : p.onAddSelection());
+    setPick(pick?.kind === kind ? null : { kind, anchor: el });
+  };
+  const usePicked = (kind: PickKind, hits: VerseHitLite[]) => {
+    const refs = hits.map(({ book, chapter, verse }) => ({ book, chapter, verse }));
+    if (kind === 'main') p.onSetMainRefs(refs);
+    else if (kind === 'related') p.onAddRelatedRefs(refs);
+    else p.onAddVerseHits(hits);
+  };
+  const pickTitle = (what: string) => (p.selectionCount ? `고른 ${p.selectionLabel} 을(를) ${what}` : `성경 주소로 고르거나, ${p.overlay ? '작업실을 닫고' : '가운데'} 본문에서 절 번호를 눌러 고르세요`);
 
   return (
     <section className={`sm-work ${p.overlay ? 'overlay' : ''} ${p.view === 'focus' ? 'focus' : ''}`} aria-label="설교 작업실" data-sermon-work={s.id}>
@@ -361,8 +436,8 @@ export function SermonWorkspace(p: WorkspaceProps) {
             ) : (
               <span className="sm-muted">미정</span>
             )}
-            <button type="button" className="link-btn sm-mini" disabled={!p.selectionCount} onClick={p.onSetMain} title={p.selectionCount ? `선택한 ${p.selectionLabel} 을(를) 주본문으로` : '가운데 본문에서 절을 고르세요'}>
-              {s.mainRefs.length ? '바꾸기' : '선택 절로 지정'}
+            <button type="button" className="link-btn sm-mini" data-pick="main" aria-haspopup="dialog" onClick={(e) => pickOrUse('main', e.currentTarget)} title={pickTitle('주본문으로')}>
+              {s.mainRefs.length ? '바꾸기' : p.selectionCount ? '선택 절로 지정' : '정하기'}
             </button>
           </span>
           <span className="sm-field">
@@ -381,8 +456,8 @@ export function SermonWorkspace(p: WorkspaceProps) {
                 비우기
               </button>
             )}
-            <button type="button" className="link-btn sm-mini" disabled={!p.selectionCount} onClick={p.onAddRelated}>
-              + 선택 절
+            <button type="button" className="link-btn sm-mini" data-pick="related" aria-haspopup="dialog" onClick={(e) => pickOrUse('related', e.currentTarget)} title={pickTitle('관련 본문에')}>
+              {p.selectionCount ? '+ 선택 절' : '+ 추가'}
             </button>
           </span>
           <label className="sm-field">
@@ -413,14 +488,51 @@ export function SermonWorkspace(p: WorkspaceProps) {
           </label>
           <span className="sm-field sm-tags">
             {s.tags.map((t) => (
-              <span key={t} className="rx-tag chip-on">
-                #{t}
-                <button type="button" aria-label={`태그 ${t} 빼기`} onClick={() => p.update({ tags: s.tags.filter((x) => x !== t) }, true)}>
+              <span key={t} className={`rx-tag chip-on ${tagEdit === t ? 'editing' : ''}`}>
+                <button type="button" className="sm-tag-name" aria-label={`태그 ${t} 고치기`} title="눌러서 고치기" onClick={(e) => {
+                  setTagEdit(t);
+                  setTagDraft(t);
+                  (e.currentTarget.closest('.sm-tags')?.querySelector('.rx-tag-input') as HTMLInputElement | null)?.focus();
+                }}>
+                  #{t}
+                </button>
+                <button type="button" aria-label={`태그 ${t} 빼기`} onClick={() => (tagEdit === t && (setTagEdit(null), setTagDraft('')), p.update({ tags: s.tags.filter((x) => x !== t) }, true))}>
                   ×
                 </button>
               </span>
             ))}
-            <input className="rx-tag-input" value={tagDraft} placeholder="+ 태그" aria-label="설교 태그 추가" onChange={(e) => setTagDraft(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && !e.nativeEvent.isComposing && (e.preventDefault(), addTag())} onBlur={addTag} />
+            <input
+              className="rx-tag-input"
+              value={tagDraft}
+              placeholder={tagEdit !== null ? '태그 고치기' : '+ 태그'}
+              aria-label={tagEdit !== null ? `태그 ${tagEdit} 고치기` : '설교 태그 추가'}
+              enterKeyHint="done"
+              maxLength={40}
+              onChange={(e) => setTagDraft(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape' && tagEdit !== null) return (e.stopPropagation(), setTagEdit(null), setTagDraft(''));
+                if (e.key !== 'Enter') return;
+                e.preventDefault();
+                // 조합 중 Enter 는 조합을 끝내는 데 쓰이므로, 조합이 끝난 뒤 추가한다
+                if (e.nativeEvent.isComposing || e.keyCode === 229) tagEnter.current = true;
+                else addTag(e.currentTarget.value);
+              }}
+              onCompositionEnd={(e) => {
+                if (!tagEnter.current) return;
+                tagEnter.current = false;
+                addTag(e.currentTarget.value);
+              }}
+              onBlur={(e) => {
+                // 추가 단추를 누르러 가는 중이면 단추가 처리한다
+                if ((e.relatedTarget as HTMLElement | null)?.dataset?.tagAdd) return;
+                if (tagDraft.trim() || tagEdit !== null) addTag(e.currentTarget.value);
+              }}
+            />
+            {(tagDraft.trim() || tagEdit !== null) && (
+              <button type="button" className="link-btn sm-mini" data-tag-add="1" onClick={() => addTag()}>
+                {tagEdit !== null ? '저장' : '추가'}
+              </button>
+            )}
           </span>
         </div>
         <div className="sm-tabs" role="tablist" aria-label="설교 작업">
@@ -437,7 +549,10 @@ export function SermonWorkspace(p: WorkspaceProps) {
           ))}
         </div>
       </div>
-      {tab === 'materials' && <MaterialsTab {...p} appendManuscript={appendManuscript} />}
+      {pick && (
+        <RefPicker kind={pick.kind} anchor={pick.anchor} overlay={p.overlay} resolve={p.resolveRefs} onPick={(hits) => usePicked(pick.kind, hits)} onClose={() => setPick(null)} />
+      )}
+      {tab === 'materials' && <MaterialsTab {...p} appendManuscript={appendManuscript} onPickVerses={(el) => pickOrUse('material', el)} pickTitle={pickTitle('관련 성구 자료로')} />}
       {tab === 'outline' && <OutlineTab {...p} appendManuscript={appendManuscript} />}
       {tab === 'manuscript' && <ManuscriptTab {...p} studyCount={studyCount} />}
       {menu && (
@@ -461,7 +576,7 @@ export function SermonWorkspace(p: WorkspaceProps) {
 }
 
 // ── 자료함 ───────────────────────────────────────────────────────
-function MaterialsTab(p: WorkspaceProps & { appendManuscript: (html: string, plain: string) => void }) {
+function MaterialsTab(p: WorkspaceProps & { appendManuscript: (html: string, plain: string) => void; onPickVerses: (el: HTMLElement) => void; pickTitle: string }) {
   const s = p.sermon;
   const [type, setType] = useState('');
   const [q, setQ] = useState('');
@@ -519,8 +634,8 @@ function MaterialsTab(p: WorkspaceProps & { appendManuscript: (html: string, pla
           <button type="button" className="sm-btn" onClick={addMemo}>
             + 자료 추가
           </button>
-          <button type="button" className="sm-btn" disabled={!p.selectionCount} onClick={p.onAddSelection} title="가운데 본문에서 고른 절을 관련 성구 자료로">
-            + 선택 절
+          <button type="button" className="sm-btn" data-pick="material" aria-haspopup="dialog" onClick={(e) => p.onPickVerses(e.currentTarget)} title={p.pickTitle}>
+            {p.selectionCount ? '+ 선택 절' : '+ 성구'}
           </button>
         </div>
         <ol className="sm-mats" aria-label="설교 자료">

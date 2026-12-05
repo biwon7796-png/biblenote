@@ -401,3 +401,19 @@ body.pulpit-open { overflow: hidden; }
 .pulpit.dark .pl-text figure[data-bn-image] img { background: #fbf8f1; }
 .pulpit.dark .pl-text figure[data-bn-image] figcaption { color: var(--pl-muted); }
 .pulpit.dark .pl-text figure[data-bn-image] .bn-fig-title { color: var(--pl-ink); }
+
+/* 절 고르기 창 (주본문 · 관련 본문 · 자료함 성구) — 고른 절이 없을 때 주소로 */
+.popover.sm-pick { z-index: 60; width: min(340px, calc(100vw - 16px)); padding: 12px; }
+.sm-pick-form { display: flex; flex-direction: column; gap: 8px; }
+.sm-pick-title { font-size: 13.5px; color: var(--ink); }
+.sm-pick-row { display: flex; gap: 6px; }
+.sm-pick-row input {
+  flex: 1; min-width: 0; border: 1px solid var(--rule-strong); border-radius: 8px; padding: 6px 8px;
+  background: var(--surface); color: var(--ink); font: inherit; font-size: 16px;
+}
+.sm-pick-row .sm-btn { white-space: nowrap; }
+.sm-pick-err { margin: 0; font-size: 12.5px; color: var(--danger, #b3261e); }
+.sm-pick-hint { margin: 0; font-size: 12px; color: var(--muted); line-height: 1.5; }
+/* 태그: 이름을 누르면 고치기 */
+.sm-tags .chip-on .sm-tag-name { padding: 0; color: inherit; font-size: inherit; }
+.sm-tags .chip-on.editing { border-color: var(--brand); color: var(--brand); }

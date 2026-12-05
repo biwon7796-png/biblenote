@@ -1,0 +1,212 @@
+[
+ {
+  "device": "pc",
+  "theme": "white",
+  "control": "주본문",
+  "ratio": 7.28,
+  "filter": "none"
+ },
+ {
+  "device": "pc",
+  "theme": "white",
+  "control": "관련 본문",
+  "ratio": 7.28,
+  "filter": "none"
+ },
+ {
+  "device": "pc",
+  "theme": "white",
+  "control": "자료함",
+  "ratio": 16.8,
+  "filter": "none"
+ },
+ {
+  "device": "pc",
+  "theme": "paper",
+  "control": "주본문",
+  "ratio": 6.93,
+  "filter": "none"
+ },
+ {
+  "device": "pc",
+  "theme": "paper",
+  "control": "관련 본문",
+  "ratio": 6.93,
+  "filter": "none"
+ },
+ {
+  "device": "pc",
+  "theme": "paper",
+  "control": "자료함",
+  "ratio": 14.93,
+  "filter": "none"
+ },
+ {
+  "device": "pc",
+  "theme": "sepia",
+  "control": "주본문",
+  "ratio": 6.49,
+  "filter": "none"
+ },
+ {
+  "device": "pc",
+  "theme": "sepia",
+  "control": "관련 본문",
+  "ratio": 6.49,
+  "filter": "none"
+ },
+ {
+  "device": "pc",
+  "theme": "sepia",
+  "control": "자료함",
+  "ratio": 13.46,
+  "filter": "none"
+ },
+ {
+  "device": "pc",
+  "theme": "sage",
+  "control": "주본문",
+  "ratio": 6.83,
+  "filter": "none"
+ },
+ {
+  "device": "pc",
+  "theme": "sage",
+  "control": "관련 본문",
+  "ratio": 6.83,
+  "filter": "none"
+ },
+ {
+  "device": "pc",
+  "theme": "sage",
+  "control": "자료함",
+  "ratio": 14.23,
+  "filter": "none"
+ },
+ {
+  "device": "pc",
+  "theme": "dark",
+  "control": "주본문",
+  "ratio": 6.58,
+  "filter": "none"
+ },
+ {
+  "device": "pc",
+  "theme": "dark",
+  "control": "관련 본문",
+  "ratio": 6.58,
+  "filter": "none"
+ },
+ {
+  "device": "pc",
+  "theme": "dark",
+  "control": "자료함",
+  "ratio": 11.75,
+  "filter": "none"
+ },
+ {
+  "device": "phone",
+  "theme": "white",
+  "control": "주본문",
+  "ratio": 7.28,
+  "filter": "none"
+ },
+ {
+  "device": "phone",
+  "theme": "white",
+  "control": "관련 본문",
+  "ratio": 7.28,
+  "filter": "none"
+ },
+ {
+  "device": "phone",
+  "theme": "white",
+  "control": "자료함",
+  "ratio": 16.8,
+  "filter": "none"
+ },
+ {
+  "device": "phone",
+  "theme": "paper",
+  "control": "주본문",
+  "ratio": 6.93,
+  "filter": "none"
+ },
+ {
+  "device": "phone",
+  "theme": "paper",
+  "control": "관련 본문",
+  "ratio": 6.93,
+  "filter": "none"
+ },
+ {
+  "device": "phone",
+  "theme": "paper",
+  "control": "자료함",
+  "ratio": 14.93,
+  "filter": "none"
+ },
+ {
+  "device": "phone",
+  "theme": "sepia",
+  "control": "주본문",
+  "ratio": 6.49,
+  "filter": "none"
+ },
+ {
+  "device": "phone",
+  "theme": "sepia",
+  "control": "관련 본문",
+  "ratio": 6.49,
+  "filter": "none"
+ },
+ {
+  "device": "phone",
+  "theme": "sepia",
+  "control": "자료함",
+  "ratio": 13.46,
+  "filter": "none"
+ },
+ {
+  "device": "phone",
+  "theme": "sage",
+  "control": "주본문",
+  "ratio": 6.83,
+  "filter": "none"
+ },
+ {
+  "device": "phone",
+  "theme": "sage",
+  "control": "관련 본문",
+  "ratio": 6.83,
+  "filter": "none"
+ },
+ {
+  "device": "phone",
+  "theme": "sage",
+  "control": "자료함",
+  "ratio": 14.23,
+  "filter": "none"
+ },
+ {
+  "device": "phone",
+  "theme": "dark",
+  "control": "주본문",
+  "ratio": 6.58,
+  "filter": "none"
+ },
+ {
+  "device": "phone",
+  "theme": "dark",
+  "control": "관련 본문",
+  "ratio": 6.58,
+  "filter": "none"
+ },
+ {
+  "device": "phone",
+  "theme": "dark",
+  "control": "자료함",
+  "ratio": 11.75,
+  "filter": "none"
+ }
+]
