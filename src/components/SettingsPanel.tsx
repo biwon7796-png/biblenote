@@ -19,9 +19,11 @@ interface Props {
   onRestored: () => void;
   toast: (msg: string) => void;
   sync?: SyncApi;
+  /** 통합 내보내기 · 출력 (Markdown · Word · 인쇄/PDF) */
+  onExportAll?: () => void;
 }
 
-export function SettingsPanel({ settings, update, index, persisted, onClose, onRestored, toast, onHelp, sync }: Props) {
+export function SettingsPanel({ settings, update, index, persisted, onClose, onRestored, toast, onHelp, sync, onExportAll }: Props) {
   const [withFiles, setWithFiles] = useState(false);
   const [withImages, setWithImages] = useState(true);
   const file = useRef<HTMLInputElement>(null);
@@ -151,6 +153,18 @@ export function SettingsPanel({ settings, update, index, persisted, onClose, onR
           </label>
           <p className="sheet-note">복원은 기존 자료를 지우지 않고 합칩니다. 같은 노트는 더 최근에 고친 쪽이 남습니다.</p>
         </section>
+
+        {onExportAll && (
+          <section className="sheet-sec">
+            <h3>내보내기 · 인쇄</h3>
+            <p className="sheet-note">필기 · 연구 노트 · 아이디어 · 서재 · 장 개요 · 관련 본문 연결 · 설교를 전체 · 성경책 · 장 · 태그 · 기간으로 골라 Markdown · Word(.docx) · 인쇄/PDF 문서로 냅니다. 원본은 바뀌지 않습니다.</p>
+            <div className="btn-row">
+              <button type="button" className="btn" onClick={onExportAll}>
+                통합 내보내기 · 출력
+              </button>
+            </div>
+          </section>
+        )}
 
         <section className="sheet-sec">
           <h3>본문</h3>

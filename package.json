@@ -33,7 +33,9 @@
     "test:chatgpt-diagram": "node tests/chatgpt-diagram.cjs",
     "test:research-history": "node tests/research-history.cjs",
     "test:general-research": "node tests/general-research.cjs",
-    "test:markdown": "node tests/markdown.cjs"
+    "test:markdown": "node tests/markdown.cjs",
+    "test:mobile-paste": "node tests/mobile-paste.cjs",
+    "test:binder-export": "node tests/binder-export.cjs"
   },
   "dependencies": {
     "@fontsource-variable/noto-sans-kr": "5.3.1",
