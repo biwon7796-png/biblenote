@@ -207,6 +207,8 @@ body.rx-sheet-open { overflow: hidden; }
 /* 활성 연결 곡선 */
 .curve-overlay { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 20; }
 .curve-overlay path.bracket { stroke-width: 1.6; stroke-linejoin: round; }
+/* 곡선이 그려지는 동안 이 연구의 왼쪽 막대는 이어진 왼쪽 괄호가 대신한다 (다른 연구 막대는 그대로) */
+.chapter.curve-on .vbar.on, .chapter.curve-on .verse.v-active::before { visibility: hidden; }
 .curve-overlay path { fill: none; stroke: var(--curve); stroke-width: 1.8; stroke-linecap: round; }
 .curve-overlay circle { fill: var(--curve); }
 
