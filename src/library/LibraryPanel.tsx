@@ -8,6 +8,12 @@ import {
   rangeVersesIn,
   RIGHTS_LABEL,
   typeOf,
+  displayGroupOf,
+  displayGroupLabel,
+  displayTypeLabel,
+  DISPLAY_GROUPS,
+  PRO_TYPES,
+  selectableTypes,
   type BookName,
   type Resource,
   type ResourceType,
@@ -79,15 +85,16 @@ export function LibraryPanel(
   const refQuery = useMemo(() => (/^\s*[가-힣A-Za-z]+\s?\d/.test(q) ? parseRefs(q, p.books) : []), [q, p.books]);
   const { list, mentionOnly } = useMemo(() => {
     const needle = q.trim().toLowerCase();
-    const base = all.filter((r) => (!type || r.type === type) && (!author || r.author === author) && (!tag || r.tags.includes(tag) || r.topics.includes(tag)) && (!book || [...r.refs, ...r.mentions, ...r.crossRefs, ...r.sections.flatMap((s) => s.refs ?? [])].some((x) => x.book === book)));
+    const base = all.filter((r) => (!type || displayGroupOf(L.types, r.type) === type) && (!author || r.author === author) && (!tag || r.tags.includes(tag) || r.topics.includes(tag)) && (!book || [...r.refs, ...r.mentions, ...r.crossRefs, ...r.sections.flatMap((s) => s.refs ?? [])].some((x) => x.book === book)));
     if (refQuery.length) {
       const hit = (rs: ScriptureRange[]) => rs.some((x) => refQuery.some((y) => overlaps(x, y)));
       const linked = base.filter((r) => hit(r.refs) || r.sections.some((s) => hit(s.refs ?? [])));
       return { list: linked, mentionOnly: base.filter((r) => !linked.includes(r) && (hit(r.mentions) || hit(r.crossRefs))) };
     }
     if (!needle) return { list: base, mentionOnly: [] };
+    // 원래 유형 이름(WORBS 등)·전문 출처 시스템으로도 찾을 수 있게 둔다 (화면 분류만 보편화)
     const tl = (r: Resource) => typeOf(L.types, r.type).label;
-    return { list: base.filter((r) => [r.title, r.author, tl(r), r.source.name, r.source.external?.id, ...r.tags, ...r.topics, ...r.lemmas, r.note].some((x) => x?.toLowerCase().includes(needle))), mentionOnly: [] };
+    return { list: base.filter((r) => [r.title, r.author, tl(r), displayTypeLabel(L.types, r.type), displayGroupLabel(displayGroupOf(L.types, r.type)), r.source.name, r.source.external?.system, r.source.external?.id, ...r.tags, ...r.topics, ...r.lemmas, r.note].some((x) => x?.toLowerCase().includes(needle))), mentionOnly: [] };
   }, [all, q, type, author, tag, book, refQuery, L.types]);
   const cur = sel ? L.byId.get(sel) ?? null : null;
   const totalChars = all.reduce((n, r) => n + r.chars, 0);
@@ -144,9 +151,9 @@ export function LibraryPanel(
             <div className="rx-selects">
               <select aria-label="자료 유형" value={type} onChange={(e) => setType(e.target.value)}>
                 <option value="">모든 유형</option>
-                {L.types.map((t) => (
-                  <option key={t.key} value={t.key}>
-                    {t.label} ({all.filter((r) => r.type === t.key).length})
+                {DISPLAY_GROUPS.map((g) => (
+                  <option key={g.key} value={g.key}>
+                    {g.label} ({all.filter((r) => displayGroupOf(L.types, r.type) === g.key).length})
                   </option>
                 ))}
               </select>
@@ -304,11 +311,7 @@ function ResourceDetail(p: ExcerptCtx & { lib: LibraryStore; books: BookName[]; 
           <label className="sm-field">
             <span className="sm-label">유형</span>
             <select value={r.type} onChange={(e) => set({ type: e.target.value })} aria-label="자료 유형 바꾸기">
-              {L.types.map((x) => (
-                <option key={x.key} value={x.key}>
-                  {x.label}
-                </option>
-              ))}
+              <TypeOptions types={L.types} current={r.type} />
             </select>
           </label>
           <label className="sm-field">
@@ -401,6 +404,11 @@ function ResourceDetail(p: ExcerptCtx & { lib: LibraryStore; books: BookName[]; 
             {r.source.size ? ` · ${mb(r.source.size)}` : ''} · 가져온 때 {r.importedAt.slice(0, 10)}
             {r.version ? ` · 버전 ${r.version}` : ''}
           </p>
+          {PRO_TYPES.has(r.type) && (
+            <p className="sm-muted" data-origtype={r.type}>
+              원래 자료 유형: {t.label} (전문 연구 자료 — 화면에서는 ‘개인 연구’ 로 묶어 보입니다. 유형·출처·승인 정보는 그대로 보존)
+            </p>
+          )}
           {r.source.external && (
             <p className="sm-muted lib-mono">
               {r.source.external.system} ID {r.source.external.id}
@@ -530,8 +538,33 @@ function ResourceDetail(p: ExcerptCtx & { lib: LibraryStore; books: BookName[]; 
   );
 }
 
+/** 유형 고르기 — 보편 분류로 묶어 보이고, 전문 프로젝트 유형은 새로 고를 수 없다 (이미 그 유형인 자료는 그대로 표시) */
+function TypeOptions({ types, current }: { types: ResourceType[]; current?: string }) {
+  const sel = selectableTypes(types);
+  return (
+    <>
+      {current && PRO_TYPES.has(current) && <option value={current}>개인 연구 (원래 분류: {typeOf(types, current).label})</option>}
+      {current && !types.some((t) => t.key === current) && <option value={current}>{current} (모름)</option>}
+      {DISPLAY_GROUPS.map((g) => {
+        const xs = sel.filter((t) => displayGroupOf(types, t.key) === g.key);
+        return xs.length ? (
+          <optgroup key={g.key} label={g.label}>
+            {xs.map((t) => (
+              <option key={t.key} value={t.key}>
+                {t.label}
+              </option>
+            ))}
+          </optgroup>
+        ) : null;
+      })}
+    </>
+  );
+}
+
 // ── 가져오기 ─────────────────────────────────────────────────────
-type Mode = 'content' | 'reference' | 'excerpt' | 'url';
+/** 등록 방식은 사용자의 행동 기준: 직접 작성 · 파일 가져오기(내용 / 원본 참조만) · 텍스트 붙여넣기 · 웹사이트 등록 · 이미지 등록.
+ *  형식 인식(WORBS Reader·서재 JSON·OCR 패키지 등)은 파일 가져오기 안에서 그대로 자동으로 한다 */
+type Mode = 'write' | 'content' | 'reference' | 'excerpt' | 'url' | 'image';
 interface Row {
   c: Candidate;
   status: ImportStatus;
@@ -550,6 +583,7 @@ function ImportDialog(p: { lib: LibraryStore; books: BookName[]; toast: (m: stri
   const [storeFile, setStoreFile] = useState(false);
   const [rightsOk, setRightsOk] = useState(false);
   const [ex, setEx] = useState({ title: '', author: '', page: '', refs: '', text: '' });
+  const [wr, setWr] = useState({ title: '', author: '', refs: '', text: '' });
   const [url, setUrl] = useState({ url: '', title: '' });
   const input = useRef<HTMLInputElement>(null);
   const handles = useRef(new Map<File, unknown>());
@@ -574,7 +608,7 @@ function ImportDialog(p: { lib: LibraryStore; books: BookName[]; toast: (m: stri
     for (const f of files) {
       setBusy(`${f.name} 읽는 중…`);
       try {
-        const res = await importFile(f, p.books, { type: typeHint || undefined, mode: mode === 'reference' ? 'reference' : 'content' });
+        const res = await importFile(f, p.books, { type: typeHint || undefined, mode: mode === 'reference' || mode === 'image' ? 'reference' : 'content' });
         if (res.kind === 'ocr') {
           const target = (L.all ?? []).find((r) => (res.fileSha256 && r.file?.fileHash === res.fileSha256) || (res.fileName && r.source.name === res.fileName));
           setOcr((x) => [...x, { ...res, target: target?.id ?? '' }]);
@@ -631,6 +665,15 @@ function ImportDialog(p: { lib: LibraryStore; books: BookName[]; toast: (m: stri
     addCandidates([await fromExcerpt({ ...ex, type: typeHint || undefined }, p.books)]);
     setEx({ title: '', author: '', page: '', refs: '', text: '' });
   };
+  const addWritten = async () => {
+    if (!wr.title.trim() && !wr.text.trim()) return;
+    const c = await fromExcerpt({ title: wr.title.trim() || '나의 연구', author: wr.author, text: wr.text, refs: wr.refs, type: typeHint || 'personal' }, p.books);
+    c.resource.source = { kind: 'manual' };
+    if (!wr.author.trim()) c.resource.author = undefined;
+    c.resource.rights = 'private';
+    addCandidates([c]);
+    setWr({ title: '', author: '', refs: '', text: '' });
+  };
   const addUrl = async () => {
     try {
       addCandidates([await fromUrl(url.url.trim(), url.title, p.books, typeHint || undefined)]);
@@ -653,45 +696,68 @@ function ImportDialog(p: { lib: LibraryStore; books: BookName[]; toast: (m: stri
         <div className="sm-tabs" role="tablist">
           {(
             [
-              ['content', '파일 내용 가져오기'],
-              ['reference', '원본 참조 등록'],
-              ['excerpt', '발췌 붙여넣기'],
-              ['url', 'URL 참조'],
+              ['write', '직접 작성'],
+              ['content', '파일 가져오기'],
+              ['excerpt', '텍스트 붙여넣기'],
+              ['url', '웹사이트 등록'],
+              ['image', '이미지 등록'],
             ] as const
-          ).map(([k, l]) => (
-            <button key={k} type="button" role="tab" aria-selected={mode === k} className={`sm-tab ${mode === k ? 'on' : ''}`} data-mode={k} onClick={() => setMode(k)}>
-              {l}
-            </button>
-          ))}
+          ).map(([k, l]) => {
+            const on = mode === k || (k === 'content' && mode === 'reference');
+            return (
+              <button key={k} type="button" role="tab" aria-selected={on} className={`sm-tab ${on ? 'on' : ''}`} data-mode={k === 'content' ? 'file' : k} onClick={() => setMode(k)}>
+                {l}
+              </button>
+            );
+          })}
         </div>
+        {(mode === 'content' || mode === 'reference') && (
+          <div className="sm-tabs lib-submodes" role="group" aria-label="파일 가져오기 방식">
+            <button type="button" className={`sm-tab ${mode === 'content' ? 'on' : ''}`} aria-pressed={mode === 'content'} data-mode="content" onClick={() => setMode('content')}>
+              내용 가져오기
+            </button>
+            <button type="button" className={`sm-tab ${mode === 'reference' ? 'on' : ''}`} aria-pressed={mode === 'reference'} data-mode="reference" onClick={() => setMode('reference')}>
+              원본 참조만 등록
+            </button>
+          </div>
+        )}
         <div className="lib-import-body">
           <p className="sheet-note">
-            {mode === 'content' && 'Markdown · TXT · HTML · JSON(서재·WORBS Reader·북카페 library.json·OCR/쪽 색인 패키지) · PDF(글자 있는 PDF) · DOCX. 모든 처리는 이 기기 안에서만 하며 외부로 보내지 않습니다.'}
+            {mode === 'write' && '나의 연구·묵상·정리 글을 서재 자료로 직접 씁니다. 이 기기에 저장되고 JSON 백업에 들어갑니다 (연구 서재는 클라우드 동기화 대상이 아닙니다).'}
+            {mode === 'content' && 'PDF(글자 있는 PDF) · DOCX · Markdown · TXT · HTML · JSON · 이미지. 형식은 자동으로 알아봅니다 — 연구 프로젝트에서 내보낸 JSON(Reader 등)은 연구 ID·버전·승인·공개 정보를 그대로 보존합니다. 모든 처리는 이 기기 안에서만 하며 외부로 보내지 않습니다.'}
             {mode === 'reference' && '내용을 가져오지 않고 원본 파일의 이름·크기·해시만 등록합니다. 원본은 원래 자리에 두고, 열람할 때 다시 연결합니다 (지원 브라우저는 파일 권한을 기억).'}
-            {mode === 'excerpt' && '책의 일부를 출처(저자·쪽)와 함께 붙여넣어 등록합니다.'}
-            {mode === 'url' && '주소만 기록합니다 — 내용을 내려받지 않습니다.'}
+            {mode === 'excerpt' && '책·자료·AI 답변 등의 글을 출처(저자·쪽)와 함께 붙여넣어 등록합니다.'}
+            {mode === 'url' && '웹사이트 주소만 기록합니다 — 내용을 내려받지 않습니다.'}
+            {mode === 'image' && '지도·도표·사진을 등록합니다 (PNG · JPEG · WebP · GIF 등). 아래 ‘원본 파일 사본’ 을 켜면 이 기기에 보관해 오프라인에서도 볼 수 있습니다.'}
           </p>
           <div className="lib-import-ctl">
             <label className="sm-field">
               <span className="sm-label">자료 유형</span>
               <select value={typeHint} aria-label="가져올 자료 유형" onChange={(e) => setTypeHint(e.target.value)}>
-                <option value="">자동 (파일 정보·형식에 따라)</option>
-                {L.types.map((t) => (
-                  <option key={t.key} value={t.key}>
-                    {t.label}
-                  </option>
-                ))}
+                <option value="">{mode === 'write' ? '개인 연구 (기본)' : '자동 (파일 정보·형식에 따라)'}</option>
+                <TypeOptions types={L.types} />
               </select>
             </label>
-            {(mode === 'content' || mode === 'reference') && (
+            {(mode === 'content' || mode === 'reference' || mode === 'image') && (
               <>
                 <button type="button" className="sm-btn primary" onClick={() => (mode === 'reference' ? void pickWithHandle() : input.current?.click())}>
-                  파일 고르기
+                  {mode === 'image' ? '이미지 고르기' : '파일 고르기'}
                 </button>
-                <input ref={input} type="file" multiple hidden data-testid="import-input" accept={mode === 'content' ? '.md,.markdown,.txt,.html,.htm,.json,.js,.pdf,.docx,image/*' : undefined} onChange={(e) => (void readFiles([...(e.target.files ?? [])]), (e.target.value = ''))} />
+                <input ref={input} type="file" multiple hidden data-testid="import-input" accept={mode === 'content' ? '.md,.markdown,.txt,.html,.htm,.json,.js,.pdf,.docx,image/*' : mode === 'image' ? 'image/*' : undefined} onChange={(e) => (void readFiles([...(e.target.files ?? [])]), (e.target.value = ''))} />
               </>
             )}
           </div>
+          {mode === 'write' && (
+            <div className="lib-form">
+              <input className="rx-search" placeholder="제목" aria-label="작성 제목" value={wr.title} onChange={(e) => setWr({ ...wr, title: e.target.value })} />
+              <input className="rx-search" placeholder="저자 (선택)" aria-label="작성 저자" value={wr.author} onChange={(e) => setWr({ ...wr, author: e.target.value })} />
+              <input className="rx-search" placeholder="성경 범위 (선택 · 예: 창 22:1–19)" aria-label="작성 성경 범위" value={wr.refs} onChange={(e) => setWr({ ...wr, refs: e.target.value })} />
+              <textarea className="sm-textarea" rows={6} placeholder="내용" aria-label="작성 내용" value={wr.text} onChange={(e) => setWr({ ...wr, text: e.target.value })} />
+              <button type="button" className="sm-btn" onClick={() => void addWritten()}>
+                목록에 추가
+              </button>
+            </div>
+          )}
           {mode === 'excerpt' && (
             <div className="lib-form">
               <input className="rx-search" placeholder="서명 (책 제목)" aria-label="발췌 서명" value={ex.title} onChange={(e) => setEx({ ...ex, title: e.target.value })} />
@@ -753,12 +819,7 @@ function ImportDialog(p: { lib: LibraryStore; books: BookName[]; toast: (m: stri
                         </td>
                         <td>
                           <select value={x.type} aria-label="유형" onChange={(e) => setRes(i, { type: e.target.value })}>
-                            {!L.types.some((t) => t.key === x.type) && <option value={x.type}>{x.type} (모름)</option>}
-                            {L.types.map((t) => (
-                              <option key={t.key} value={t.key}>
-                                {t.label}
-                              </option>
-                            ))}
+                            <TypeOptions types={L.types} current={x.type} />
                           </select>
                         </td>
                         <td>
@@ -835,7 +896,8 @@ function ImportDialog(p: { lib: LibraryStore; books: BookName[]; toast: (m: stri
 function TypesDialog(p: { types: ResourceType[]; onSave: (t: ResourceType[]) => void; onClose: () => void }) {
   const [t, setT] = useState(p.types);
   const [draft, setDraft] = useState('');
-  const groups: TypeGroup[] = ['worbs', 'commentary', 'lang', 'history', 'theology', 'paper', 'sermon', 'personal', 'visual', 'other'];
+  // 사용자 유형은 보편 분류 중 하나에 묶는다. 기본 유형의 분류는 정해져 있고, 전문 프로젝트 유형은 목록에 내놓지 않는다 (지우지 않음)
+  const groups: { key: TypeGroup; label: string }[] = DISPLAY_GROUPS.map((g) => ({ key: g.key as TypeGroup, label: g.label }));
   return (
     <div className="modal-backdrop" onClick={(e) => e.target === e.currentTarget && p.onClose()}>
       <div className="lib-types" role="dialog" aria-modal="true" aria-label="자료 유형 관리">
@@ -847,18 +909,24 @@ function TypesDialog(p: { types: ResourceType[]; onSave: (t: ResourceType[]) => 
         </div>
         <p className="sheet-note">유형은 분류 이름입니다. 유형을 더하거나 이름을 바꿔도 새 저장소·연구 엔진·Registry 가 생기지 않습니다.</p>
         <ul className="lib-type-list">
-          {t.map((x, i) => (
-            <li key={x.key}>
-              <input value={x.label} aria-label={`${x.key} 이름`} onChange={(e) => setT(t.map((y, k) => (k === i ? { ...y, label: e.target.value } : y)))} />
-              <select value={x.group} aria-label="묶음" onChange={(e) => setT(t.map((y, k) => (k === i ? { ...y, group: e.target.value as TypeGroup } : y)))}>
-                {groups.map((g) => (
-                  <option key={g} value={g}>
-                    {g}
-                  </option>
-                ))}
-              </select>
-            </li>
-          ))}
+          {t.map((x, i) =>
+            PRO_TYPES.has(x.key) ? null : (
+              <li key={x.key}>
+                <input value={x.label} aria-label={`${x.key} 이름`} onChange={(e) => setT(t.map((y, k) => (k === i ? { ...y, label: e.target.value } : y)))} />
+                {x.custom ? (
+                  <select value={displayGroupOf(t, x.key)} aria-label="묶음" onChange={(e) => setT(t.map((y, k) => (k === i ? { ...y, group: e.target.value as TypeGroup } : y)))}>
+                    {groups.map((g) => (
+                      <option key={g.key} value={g.key}>
+                        {g.label}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <span className="sm-muted">{displayGroupLabel(displayGroupOf(t, x.key))}</span>
+                )}
+              </li>
+            ),
+          )}
         </ul>
         <div className="lib-addref">
           <input className="rx-search" value={draft} placeholder="새 유형 이름" aria-label="새 유형 이름" onChange={(e) => setDraft(e.target.value)} />

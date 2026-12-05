@@ -127,11 +127,13 @@ async function check(name, run) {
 
     await check('개요가 없는 장은 빈 상태, 승인 자료만 표시, 핵심 구절·문학 단위·범위 노트', async () => {
       await panel(page).getByText('장 개요 및 문학 단위', { exact: true }).click();
-      await panel(page).getByText('이 장에 연결된 승인 자료의 개요가 없습니다.').waitFor();
+      // 개요가 없으면 승인 자료 안내 대신 직접 만들기 안내 (일반 사용자 중심)
+      await panel(page).getByText('아직 이 장의 연구 개요가 없습니다. 나만의 연구 개요를 만들어 보세요.').waitFor();
       await importSources(page);
       const content = panel(page);
       assert.equal(await content.getByText('합성 후보', { exact: true }).count(), 0);
-      await content.getByText('합성 승인', { exact: true }).click();
+      await content.locator('[data-origin="external"] summary').filter({ hasText: '합성 승인' }).click();
+      assert.equal(await content.locator('[data-origin="external"]').count(), 1);
       await content.getByText('합성 승인 개요 원문', { exact: true }).waitFor();
       assert.match(await content.innerText(), /SYNTHETIC_승인 v1 · APPROVED_ACTIVE/);
       assert.equal(await content.getByRole('list', { name: '핵심 구절' }).getByRole('button').count(), 2);

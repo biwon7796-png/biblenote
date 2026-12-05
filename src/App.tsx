@@ -1319,7 +1319,8 @@ export default function App() {
                       {historyOpen && <Suspense fallback={<p role="status">연구 기록 불러오는 중…</p>}>
                         <ResearchHistory key={key} chapter={ref} label={label} index={index} verses={text.verses.map((v) => v.v)}
                           notes={chapterStudies.filter((note) => !isEmptyStudy(note))} resources={lib.forChapter(ref.book, ref.chapter).linked}
-                          notesForChapter={study.forChapter} onVerse={goHistoryVerse}
+                          notesForChapter={study.forChapter} noteById={(id) => study.byId.get(id)} lib={lib} selection={selRanges} onVerse={goHistoryVerse}
+                          onLibrary={(q) => openLibrary(undefined, q)} toast={toast}
                           onNote={(note, fromConnection) => {
                             if (fromConnection) setHistoryReturn({ chapter: ref, scrollY: historyScroll.current });
                             setHistoryFor(null);

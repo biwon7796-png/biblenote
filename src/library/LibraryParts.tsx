@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { citation, formatRanges, GROUPS, rangeHitsChapter, statusBadge, typeOf, type BookName, type Excerpt, type Resource, type ResourceType, type Section, type TypeGroup } from './model';
+import { citation, displayGroupOf, displayTypeLabel, DISPLAY_GROUPS, formatRanges, ORIGIN_LABEL, rangeHitsChapter, statusBadge, type BookName, type DisplayGroup, type Excerpt, type Resource, type ResourceType, type Section } from './model';
 import { getSection } from './store';
 import type { LibraryStore } from './useLibrary';
 import '../sermon/sermon.css'; // 공통 단추·탭·칩 (설교 화면과 같은 꼴)
@@ -14,11 +14,11 @@ export interface ExcerptCtx {
 
 /** 자료 유형·검토 상태 꼬리표 */
 export function ResourceBadges({ r, types }: { r: Resource; types: ResourceType[] }) {
-  const t = typeOf(types, r.type);
   const st = statusBadge(r);
   return (
     <span className="lib-badges">
-      <span className={`lib-type g-${t.group}`}>{t.label}</span>
+      <span className={`lib-type g-${displayGroupOf(types, r.type)}`}>{displayTypeLabel(types, r.type)}</span>
+      {r.origin && <span className="lib-origin">{ORIGIN_LABEL[r.origin]}</span>}
       {st && <span className="lib-status">{st}</span>}
       {r.ocr === 'needed' && <span className="lib-status">OCR 필요</span>}
     </span>
@@ -131,11 +131,11 @@ export function ResourceReader(p: ExcerptCtx & { resource: Resource; books: Book
 
 /** 연구 모드 오른쪽 [연구 자료] 탭 — 지금 장의 연결 자료와 언급 후보 */
 export function ResearchLibraryTab(p: ExcerptCtx & { lib: LibraryStore; books: BookName[]; book: string; chapter: number; chapterLabel: string; onOpenLibrary: (id?: string) => void }) {
-  const [group, setGroup] = useState<TypeGroup | 'all'>('all');
+  const [group, setGroup] = useState<DisplayGroup | 'all'>('all');
   const [openId, setOpenId] = useState<string | null>(null);
   const { linked, mentioned } = useMemo(() => p.lib.forChapter(p.book, p.chapter), [p.lib, p.book, p.chapter]);
-  const inGroup = (r: Resource) => group === 'all' || typeOf(p.lib.types, r.type).group === group;
-  const present = new Set([...linked, ...mentioned].map((r) => typeOf(p.lib.types, r.type).group));
+  const inGroup = (r: Resource) => group === 'all' || displayGroupOf(p.lib.types, r.type) === group;
+  const present = new Set([...linked, ...mentioned].map((r) => displayGroupOf(p.lib.types, r.type)));
   const open = openId ? p.lib.byId.get(openId) : null;
   const first = (r: Resource) => Math.max(0, r.sections.findIndex((s) => s.refs?.some((x) => rangeHitsChapter(x, p.book, p.chapter))));
   const item = (r: Resource, cand: boolean) => (
@@ -158,7 +158,7 @@ export function ResearchLibraryTab(p: ExcerptCtx & { lib: LibraryStore; books: B
         </button>
       </div>
       <div className="sm-chips" role="group" aria-label="자료 유형">
-        {GROUPS.filter((g) => g.key === 'all' || present.has(g.key as TypeGroup)).map((g) => (
+        {[{ key: 'all' as const, label: '전체' }, ...DISPLAY_GROUPS.filter((g) => present.has(g.key))].map((g) => (
           <button key={g.key} type="button" className={`sm-chip ${group === g.key ? 'on' : ''}`} aria-pressed={group === g.key} onClick={() => setGroup(g.key)}>
             {g.label}
           </button>
@@ -201,11 +201,10 @@ export function LibraryAnnotCard(p: { r: Resource; types: ResourceType[]; books:
     if (!p.open || !p.r.sections.length) return;
     void getSection(p.r.id, idx).then((s) => setSec(s ?? null));
   }, [p.open, p.r.id, idx, p.r.sections.length]);
-  const t = typeOf(p.types, p.r.type);
   return (
-    <section className={`annot lib-annot g-${t.group} ${p.open ? 'open' : ''}`} data-libannot={p.r.id}>
+    <section className={`annot lib-annot g-${displayGroupOf(p.types, p.r.type)} ${p.open ? 'open' : ''}`} data-libannot={p.r.id}>
       <button type="button" className="annot-head" aria-expanded={p.open} onClick={p.onToggle}>
-        <span className="annot-kicker">{t.label} —</span>
+        <span className="annot-kicker">{displayTypeLabel(p.types, p.r.type)} —</span>
         <span className="annot-title">{p.r.title}</span>
         <span className="annot-ref">({formatRanges(p.r.refs.filter((x) => rangeHitsChapter(x, p.book, p.chapter)), p.books) || '단락 연결'})</span>
         <span className="annot-chev" aria-hidden="true">

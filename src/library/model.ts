@@ -61,7 +61,7 @@ export function dedupeRanges(rs: ScriptureRange[]) {
 }
 
 // ── 자료 유형 (분류 이름일 뿐) ─────────────────────────────────────
-export type TypeGroup = 'worbs' | 'commentary' | 'lang' | 'history' | 'theology' | 'paper' | 'sermon' | 'personal' | 'visual' | 'other';
+export type TypeGroup = 'worbs' | 'commentary' | 'lang' | 'history' | 'theology' | 'paper' | 'sermon' | 'personal' | 'visual' | 'other' | 'geography' | 'reading' | 'education';
 export interface ResourceType {
   key: string;
   label: string;
@@ -91,6 +91,7 @@ export const DEFAULT_TYPES: ResourceType[] = [
   { key: 'personal', label: '개인 연구', group: 'personal' },
   { key: 'topic-verses', label: '주제 성구', group: 'personal' },
   { key: 'visual', label: '시각 자료', group: 'visual' },
+  { key: 'education', label: '교육 자료', group: 'education' },
   { key: 'external', label: '외부 참고 자료', group: 'other' },
 ];
 export const GROUPS: { key: TypeGroup | 'all'; label: string }[] = [
@@ -106,6 +107,52 @@ export const GROUPS: { key: TypeGroup | 'all'; label: string }[] = [
   { key: 'visual', label: '시각 자료' },
   { key: 'other', label: '기타' },
 ];
+
+// ── 화면 분류 (보편 분류) ─────────────────────────────────────────
+// 저장된 자료 유형(type)·유형 목록은 그대로 두고, 화면의 묶음·이름만 일반 사용자 용어로 보여 준다 (일괄 변환 없음).
+/** 전문 연구 프로젝트에서 온 유형 — 화면에서는 ‘개인 연구’ 로 묶어 보이고, 새 자료의 유형 고르기에는 내놓지 않는다.
+ *  원래 유형 키·출처·승인 정보는 자료에 그대로 남는다 (자료 상세의 ‘원래 자료 유형’ 에서 확인) */
+export const PRO_TYPES = new Set(['worbs', 'bics', 'book-profile', 'judaica']);
+export type DisplayGroup = 'personal' | 'commentary' | 'theology' | 'history' | 'geography' | 'reading' | 'sermon' | 'education' | 'visual' | 'other';
+export const DISPLAY_GROUPS: { key: DisplayGroup; label: string }[] = [
+  { key: 'personal', label: '개인 연구' },
+  { key: 'commentary', label: '성경 주석' },
+  { key: 'theology', label: '신학 자료' },
+  { key: 'history', label: '역사·문화' },
+  { key: 'geography', label: '성경 지리' },
+  { key: 'reading', label: '독서 기록' },
+  { key: 'sermon', label: '설교 자료' },
+  { key: 'education', label: '교육 자료' },
+  { key: 'visual', label: '시각 자료' },
+  { key: 'other', label: '기타 자료' },
+];
+/** 기본 유형 → 화면 분류 (원어 연구는 본문 해석 자료라 성경 주석에, 논문·목회는 신학 자료에) */
+const TYPE_DISPLAY: Record<string, DisplayGroup> = {
+  worbs: 'personal', bics: 'personal', 'book-profile': 'personal', judaica: 'personal', personal: 'personal', 'topic-verses': 'personal',
+  commentary: 'commentary', hebrew: 'commentary', greek: 'commentary', lexicon: 'commentary', grammar: 'commentary',
+  'biblical-theology': 'theology', systematic: 'theology', 'church-history': 'theology', pastoral: 'theology', paper: 'theology',
+  history: 'history', geography: 'geography', 'reading-note': 'reading', sermon: 'sermon', illustration: 'sermon',
+  education: 'education', visual: 'visual', external: 'other',
+};
+/** 사용자가 만든 유형: 그 유형의 묶음으로 */
+const GROUP_DISPLAY: Record<TypeGroup, DisplayGroup> = {
+  worbs: 'personal', personal: 'personal', commentary: 'commentary', lang: 'commentary', theology: 'theology', paper: 'theology',
+  history: 'history', geography: 'geography', reading: 'reading', sermon: 'sermon', education: 'education', visual: 'visual', other: 'other',
+};
+export function displayGroupOf(types: ResourceType[], key: string): DisplayGroup {
+  const t = types.find((x) => x.key === key);
+  if (t?.custom) return GROUP_DISPLAY[t.group] ?? 'other';
+  return TYPE_DISPLAY[key] ?? (t ? GROUP_DISPLAY[t.group] ?? 'other' : 'other');
+}
+export const displayGroupLabel = (g: DisplayGroup) => DISPLAY_GROUPS.find((x) => x.key === g)?.label ?? '기타 자료';
+/** 화면에 보이는 유형 이름: 전문 프로젝트 유형은 ‘개인 연구’ */
+export const displayTypeLabel = (types: ResourceType[], key: string) => (PRO_TYPES.has(key) ? '개인 연구' : typeOf(types, key).label);
+/** 새 자료·유형 바꾸기에 고를 수 있는 유형 (전문 프로젝트 유형 제외 — 이미 그 유형인 자료는 그대로 둔다) */
+export const selectableTypes = (types: ResourceType[]) => types.filter((t) => !PRO_TYPES.has(t.key));
+
+/** BibleNote 안에서 직접 쓴 장 개요의 출처 구분 (전문 승인과 무관 — AI 결과를 검증된 것으로 올리지 않는다) */
+export type Origin = 'personal' | 'ai';
+export const ORIGIN_LABEL: Record<Origin | 'external', string> = { personal: '개인 작성', ai: 'AI 연구 참고', external: '외부 연구 자료' };
 
 // ── 자료 ─────────────────────────────────────────────────────────
 export type Rights = 'private' | 'permitted' | 'public-domain' | 'restricted' | 'unknown';
@@ -192,6 +239,8 @@ export interface Resource {
   /** 원본 파일 상태: stored = 이 기기에 사본 보관, linked = 이번 세션에 파일 연결됨, fileHash = 원본 파일의 SHA-256 */
   file?: { stored: boolean; fileHash?: string; handle?: boolean };
   note?: string;
+  /** BibleNote 에서 직접 쓴 장 개요 (개인 작성 · AI 연구 참고). 없으면 가져온 자료. 선택 필드라 예전 앱은 무시한다 */
+  origin?: Origin;
   importedAt: string;
   updatedAt: string;
 }
@@ -278,6 +327,7 @@ export function normalizeResource(x: Partial<Resource> & { id: string }): Resour
     pdf: x.pdf && Number.isInteger(x.pdf.pages) ? { pages: x.pdf.pages, textPages: Number(x.pdf.textPages) || 0, printedOffset: Number.isInteger(x.pdf.printedOffset) ? x.pdf.printedOffset : undefined, bookmarks: Array.isArray(x.pdf.bookmarks) ? x.pdf.bookmarks.filter(Number.isInteger).slice(0, 500) : undefined } : undefined,
     file: x.file ? { stored: x.file.stored === true, fileHash: str(x.file.fileHash, 80), handle: x.file.handle === true } : undefined,
     note: str(x.note, 5000),
+    origin: x.origin === 'personal' || x.origin === 'ai' ? x.origin : undefined,
     importedAt: str(x.importedAt, 40) ?? new Date(0).toISOString(),
     updatedAt: str(x.updatedAt, 40) ?? new Date(0).toISOString(),
   };
