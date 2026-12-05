@@ -234,11 +234,39 @@ main(동기화 #16 · #18) 병합 · 도구 모음 사진 아이콘 추가 뒤 �
   - AI 글을 양식으로 바꾸는 규칙은 단순한 추정이라 사용자가 확인해야 한다.
   - 승인 표시는 상태 문자열 규칙에 의존한다. 다른 표기는 보수적으로 숨겨진다.
 
+## 6-6. Binder 2단계 — Markdown 가져오기 · 내보내기 (PR #37 · Draft, 운영 반영 전)
+
+원칙: **지식을 자유롭게 가져오고, 평생 축적하며, 언제든 다시 가지고 나갈 수 있다.** 설계 · 보존 범위 · 손실 목록은 [BINDER-PLAN.md](BINDER-PLAN.md) 2단계 절.
+
+- **새 파일**: `src/lib/markdown.ts`(HTML→MD · YAML front matter · 문서 읽기), `mdExport.ts`(자료별 문서 · 묶음), `mdImport.ts`(파일 · ZIP 읽기 · 미리보기 · 변환), `zip.ts`, `components/markdown/`(가져오기 · 내보내기 창, 목록 고르기 막대, `useMarkdownIO` 연결), `tests/markdown.cjs`.
+- **고친 파일**: `App.tsx`(연결만), `IdeasPanel` · `ResearchList` · `ResearchHistory` · `LibraryPanel` · `SermonUI` · `Pulpit`(단추 · 메뉴 · 고르기), `research.css` 한 줄, `package.json`(`test:markdown`).
+- **재사용**: `mdToHtml`(marked) · `prepareMedia`(그림 저장소) · `sanitizeRich` · `htmlToPlain` · `imageDataUrl`/`getImage` · 서재 `fromMarkdown` · 기존 저장소(`useIdeas` · `useStudyNotes` · `useLibrary` · `useSermons`) · 기존 ⋮ 메뉴 · 출력 창.
+- **저장 · 호환**: DB 버전 · 저장 키 · JSON 백업 형식 그대로. 가져오기는 항상 새 기록. 내보내기는 원본을 읽기만 한다.
+- **시험 중 찾아 고친 것**
+  1. 휴대폰(≤480px)에서 머리 줄 보조 단추가 숨겨져 가져오기가 안 보임 → 목록 위에 휴대폰 전용 단추.
+  2. 고르기 막대 class 가 기존 절 선택 막대(`.sel-bar`)와 겹쳐 화면 아래에 뜸 → `md-pick-*` 로 바꿈.
+  3. 휴대폰 가져오기 창에서 목록 · 미리보기가 겹침 → 위아래로 쌓고 창 본문을 스크롤 (시험에 겹침 판정 추가).
+  4. 300개 가져오기 52초 → 3초 (중복 판정 지문을 그릴 때마다 다시 계산하던 것을 한 번만).
+  5. 합친 파일의 제목 단계가 #→### 로 건너뜀 → `# 묶음 > ## 자료`.
+  6. 글자 이스케이프가 지나쳐 `\[합성\]` 처럼 읽기 어려움 → 문법으로 읽힐 자리만 이스케이프 (marked 로 27가지 왕복 확인).
+  7. Obsidian `![[그림]]` · 보관함 어디에 있는 그림이든 이름으로 찾기 추가.
+- **로컬 시험**
+  - 새 `markdown` **36/36** (최종 빌드 `index-C-XwCFos.js`) — 손실 기록: 성경 주소가 앱 표기로 바뀜(같은 본문), 형광펜 · 글자색 · 밑줄(HTML) 알림.
+  - 회귀(커밋 16d42bb 빌드 · 세 가지 빌드): e2e 32 · editor 29 · marks 27 · research 42 · sermon 55 · library 36 · selection 14 · explore 23 · guide 14 · sermon-print 11 · editor-format 19 · research-paste 23 · images 35 · ai-import 15 · chatgpt-diagram 15 · tts 21 · ideas 35 · research-history 10 · general-research 21 · orig-fonts 11 · sync 24 · image-sync 24 — **537/537**. 그 뒤 바뀐 것은 Markdown 내보내기 글자 이스케이프 · 합친 파일 제목 단계뿐(새 코드만 사용)이고 최종 빌드에서 markdown 36/36 다시 확인.
+  - PWA 갱신(main 28d61dd 빌드 → 최종 빌드, 같은 격리 프로필): **11/11**(새 서비스 워커 · 이전 번들 제거 · IndexedDB 완전 일치 · 오프라인) + 이전 판 자료(직접 쓴 개요 · 관련 본문 연결 · 연구 노트) Markdown 내보내기 **5/5**, 내보낸 뒤 원본 그대로.
+- **바꾸지 않은 것**: 운영 DB · Supabase · 결제 · 가입 정책 · 동기화 대상.
+- **HOLD 유지**: 실제 태블릿, 실제 기기 한글 IME, 운영 클라우드 동기화 검증. 이번 시험은 휴대폰 크기 에뮬레이션.
+- **남은 위험**
+  - 성경 주소는 적힌 대로가 아니라 앱 표기로 나간다(뜻은 같음). 앱이 읽지 못하는 주소 표기는 가져올 때 알리고 연결하지 않는다.
+  - Notion 은 내보내기 형식이 자주 바뀐다 — 지금은 속성 줄 · 32자리 id 이름 · 상대 경로 그림을 읽는다(데이터베이스 CSV 는 대상 아님).
+  - 아주 큰 ZIP(수천 개 · 수백 MB)은 브라우저 메모리에 한 번에 읽는다 — 글 하나 5MB 상한, 300개 · 372KB 에서 힙 40MB.
+  - 서재로 가져온 글은 개인 자료로만 들어간다(공개 · 전문 승인 표기는 사용자가 따로 판단).
+
 ## 7. 다음 할 일
 
 정상 운영 단계. **새로운 대규모 기능 확장은 당분간 중단한다.**
 
-1. 운영 안정화를 마친 뒤 Binder **Stage 2 — Markdown 가져오기 · 내보내기**([BINDER-PLAN.md](BINDER-PLAN.md))로 돌아간다.
+1. Binder Stage 2(Markdown 가져오기 · 내보내기)는 PR #37 Draft — Captain 검토 · 승인 뒤 병합 · 운영 반영, 운영 주소에서 `markdown` 시험과 PWA 갱신 확인(6-6). 그 다음 Stage 3 통합 내보내기.
 2. 향후 통합 내보내기와 클라우드 동기화 단계에서는 아이디어 노트뿐 아니라 아래 자료의 보존과 이동 가능성도 함께 검토한다.
    - 직접 쓴 장 개요(서재 `lib:` · `origin`)
    - 관련 본문 연결(`xref:`)

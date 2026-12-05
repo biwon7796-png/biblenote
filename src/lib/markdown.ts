@@ -37,12 +37,42 @@ export interface MdResult {
 // ── 글자 · 기호 처리 ─────────────────────────────────────────────
 
 /** Markdown 기호로 읽힐 글자를 \ 로 막는다 (한글 · 히브리어 · 헬라어 글자는 그대로) */
+/**
+ * 글자를 Markdown 문법으로 잘못 읽히지 않게 — 필요한 자리만 막는다 (사람 · AI 가 읽기 쉽게).
+ * 항상: \ ` * |  ·  [ ] 는 링크 · 각주로 읽힐 수 있을 때만(‘](’ ‘][’ ‘]:’ 또는 글 끝의 ‘]’),
+ * < 는 태그 · 자동 링크 시작(글자 · / · ! · ?) 앞에서만, _ 는 낱말 경계에서만, ~ 는 두 개 이상일 때만.
+ */
 export function escapeMd(t: string): string {
-  return t.replace(/([\\`*_[\]<>~|])/g, '\\$1');
+  const tildes = (t.match(/~/g) ?? []).length > 1;
+  let out = '';
+  const closes = new Set<number>();
+  for (let i = 0; i < t.length; i++) {
+    const c = t[i];
+    if (c === '[') {
+      const j = t.indexOf(']', i + 1);
+      if (j !== -1 && (j === t.length - 1 || '([:'.includes(t[j + 1]))) {
+        closes.add(j);
+        out += '\\[';
+        continue;
+      }
+    }
+    if (c === ']' && (closes.has(i) || i === t.length - 1 || '([:'.includes(t[i + 1] ?? ''))) {
+      out += '\\]';
+      continue;
+    }
+    if (c === '\\' || c === '`' || c === '*' || c === '|') out += `\\${c}`;
+    else if (c === '<' && /[A-Za-z/!?]/.test(t[i + 1] ?? '')) out += '\\<';
+    else if (c === '_' && !(/[\p{L}\p{N}]/u.test(t[i - 1] ?? '') && /[\p{L}\p{N}]/u.test(t[i + 1] ?? ''))) out += '\\_';
+    else if (c === '~' && tildes) out += '\\~';
+    else if (c === '&' && /^&(#\d+|#x[\da-f]+|[a-z][a-z\d]*);/i.test(t.slice(i))) out += '\\&';
+    else out += c;
+  }
+  return out;
 }
 /** 줄 첫머리에서 제목 · 목록 · 인용 · 구분선으로 읽히는 모양을 막는다 */
 function escapeLineStart(line: string): string {
   return line
+    .replace(/^(\s*)>/, '$1\\>')
     .replace(/^(\s*)(#{1,6})(\s)/, '$1\\$2$3')
     .replace(/^(\s*)([-+])(\s)/, '$1\\$2$3')
     .replace(/^(\s*)(\d{1,9})([.)])(\s)/, '$1$2\\$3$4')
