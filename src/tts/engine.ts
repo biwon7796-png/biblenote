@@ -24,9 +24,10 @@ const MICROSOFT_GENDER = new Map<string, NonNullable<VoiceInfo['gender']>>([
   ['heami', '여성'], ['soonbok', '여성'], ['haena', '여성'],
 ]);
 
+const microsoftName = /^Microsoft\s+([a-z]+)(?:\s+(?:Online\s+)?\(Natural\))?(?:\s+[-–]\s+Korean\s+\((?:Korea|Korean)\))?$/i;
+const modelId = /^ko-KR-([a-z]+?)(?:MultilingualNeural|Neural|:DragonHDLatestNeural|:MAI-Voice-2)$/i;
+
 function knownGender(voice: SpeechSynthesisVoice): VoiceInfo['gender'] {
-  const microsoftName = /^Microsoft\s+([a-z]+)(?:\s+(?:Online\s+)?\(Natural\))?(?:\s+[-–]\s+Korean\s+\((?:Korea|Korean)\))?$/i;
-  const modelId = /^ko-KR-([a-z]+?)(?:MultilingualNeural|Neural|:DragonHDLatestNeural|:MAI-Voice-2)$/i;
   const model = microsoftName.exec(voice.name)?.[1] ?? modelId.exec(voice.name)?.[1] ?? modelId.exec(voice.voiceURI)?.[1];
   return model ? MICROSOFT_GENDER.get(model.toLowerCase()) ?? null : null;
 }
@@ -75,10 +76,26 @@ function toInfo(all: SpeechSynthesisVoice[]): VoiceInfo[] {
 export function pickVoice(list: VoiceInfo[], wanted: string | undefined, online: boolean): VoiceInfo | null {
   const usable = online ? list : list.filter((v) => v.local);
   // 사용자가 고르기 전에는 기기 내장 음성부터 (본문을 밖으로 보내지 않고 오프라인에서도 되는 쪽)
-  return usable.find((v) => v.id === wanted) ?? usable.find((v) => v.local) ?? usable[0] ?? null;
+  return usable.find((v) => v.id === wanted) ?? usable.find((v) => v.local) ?? null;
 }
-/** 추천 표시: 이름이 품질을 밝힌 음성 중 가장 위 (실제 품질은 미리 듣고 판단) */
-export const recommended = (list: VoiceInfo[]) => list.find((v) => v.score >= 30) ?? null;
+
+/** 실제 노출된 모델을 추천한다. Google 한국어는 별도 후보이며 자연 음성으로 분류하지 않는다. */
+export function recommended(list: VoiceInfo[], online: boolean): VoiceInfo | null {
+  const natural = (v: VoiceInfo) => {
+    const name = microsoftName.exec(v.name)?.[1];
+    if (name && MICROSOFT_GENDER.has(name.toLowerCase()) && /\(Natural\)/i.test(v.name)) return true;
+    return [v.name, v.voice.voiceURI].some((value) => {
+      const model = modelId.exec(value)?.[1];
+      return !!model && MICROSOFT_GENDER.has(model.toLowerCase());
+    });
+  };
+  const googleKorean = (v: VoiceInfo) => /^Google\s+(?:한국의|한국어|Korean)(?:\s*\((?:대한민국|한국|South Korea|Korea)\))?$/i.test(v.name);
+  if (online) {
+    const remote = list.find((v) => !v.local && natural(v)) ?? list.find((v) => !v.local && googleKorean(v));
+    if (remote) return remote;
+  }
+  return list.find((v) => v.local && natural(v)) ?? null;
+}
 
 /**
  * 낭독용 글자: 화면의 본문은 그대로 두고, 읽을 때만 기호를 정리한다.

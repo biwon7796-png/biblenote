@@ -75,6 +75,26 @@ const VOICES = [
   { name: 'Samantha', lang: 'en-US', localService: true },
 ];
 const log = (p) => p.evaluate(() => window.__tts.log.filter((x) => x.text.trim()));
+async function confirmVoice(page, action, accept) {
+  const response = page.waitForEvent('dialog').then(async (dialog) => {
+    const message = dialog.message();
+    if (accept) await dialog.accept();
+    else await dialog.dismiss();
+    return message;
+  });
+  const [, message] = await Promise.all([action(), response]);
+  return message;
+}
+function waitForSavedVoice(page, voice) {
+  return page.waitForFunction((id) => new Promise((resolve) => {
+    const open = indexedDB.open('bible-study-notes');
+    open.onsuccess = () => {
+      const db = open.result;
+      const read = db.transaction('meta').objectStore('meta').get('settings');
+      read.onsuccess = () => { db.close(); resolve(read.result?.value?.tts?.voice === id); };
+    };
+  }), voice);
+}
 const clearLog = (p) => p.evaluate(() => (window.__tts.log = []));
 const curVerse = (p) => p.evaluate(() => [...document.querySelectorAll('.verse.tts-cur')].map((e) => Number(e.id.slice(1))));
 const where = (p) => p.locator('.tts .tts-where').innerText();
@@ -113,6 +133,9 @@ const idb = (p) => p.evaluate(() => new Promise((res) => { const r = indexedDB.o
   await check('한국어 음성 검색 · 기기 내장/온라인 구분 · 성별(알려진 이름만) · 추천 · 기본은 기기 내장', async () => {
     await p.click('.ch-listen');
     await p.waitForSelector('.tts .tts-play');
+    const offered = p.getByRole('button', { name: /추천 음성.*SunHi/ });
+    const disclosure = await confirmVoice(p, () => offered.click(), false);
+    assert(disclosure.includes('성경 본문') && disclosure.includes('음성 서비스 제공자에게 전송'), disclosure);
     await p.click('.tts button[aria-label="음성·반복·타이머 설정"]');
     const rows = await p.locator('.tts-voice').evaluateAll((xs) => xs.map((x) => ({ name: x.querySelector('.tts-vname').textContent, tags: [...x.querySelectorAll('.tts-tag')].map((t) => t.textContent), on: x.classList.contains('on') })));
     assert(rows.length === 3 && !rows.some((r) => r.name === 'Samantha'), JSON.stringify(rows));
@@ -121,6 +144,7 @@ const idb = (p) => p.evaluate(() => new Promise((res) => { const r = indexedDB.o
     const google = rows.find((r) => r.name.includes('Google'));
     assert(sunhi.tags.includes('온라인 · 인터넷 필요') && sunhi.tags.includes('여성') && sunhi.tags.includes('추천') && heami.tags.includes('기기 내장 · 오프라인 가능') && heami.on, JSON.stringify(rows));
     assert(!google.tags.includes('여성') && !google.tags.includes('남성'), '성별 추정 금지');
+    assert((await log(p)).every((x) => x.voice.includes('Heami')), '동의 전에는 기기 내장 음성만 사용');
     return rows.map((r) => `${r.name.split(' - ')[0]}[${r.tags.join('/')}]${r.on ? '✓' : ''}`).join(' · ');
   });
   await check('현재 장 듣기 — 장 이름 → 1절부터 · 절 강조 · 진행 · 본문 원문 그대로 · 개인 연구·필기 읽지 않음', async () => {
@@ -181,11 +205,15 @@ const idb = (p) => p.evaluate(() => new Promise((res) => { const r = indexedDB.o
     await p.click('.tts button[aria-label="일시정지"]');
     await p.click('.tts button[aria-label="음성·반복·타이머 설정"]');
     await clearLog(p);
-    await p.click('.tts-voice:has-text("SunHi") button:has-text("미리 듣기")');
+    const preview = () => p.click('.tts-voice:has-text("SunHi") button:has-text("미리 듣기")');
+    const notice = await confirmVoice(p, preview, false);
+    assert(notice.includes('성경 예문') && notice.includes('전송'), notice);
+    assert(!(await log(p)).length, '거절한 미리 듣기 전송');
+    await confirmVoice(p, preview, true);
     await p.waitForTimeout(200);
     const pv = (await log(p))[0];
-    await p.check('.tts-voice:has-text("SunHi") input');
-    await p.waitForSelector('.toast:has-text("음성 서비스 제공자에게 전송")');
+    const disclosure = await confirmVoice(p, () => p.check('.tts-voice:has-text("SunHi") input'), true);
+    assert(disclosure.includes('성경 본문') && disclosure.includes('전송'), disclosure);
     await p.waitForTimeout(1200);
     const s = (await idb(p)).meta.find((m) => m.key === 'settings').value.tts;
     assert(pv.text.startsWith('태초에 하나님이') && pv.voice.includes('SunHi') && s.voice === 'sunhi-online', JSON.stringify({ pv, s }));
@@ -292,7 +320,8 @@ const idb = (p) => p.evaluate(() => new Promise((res) => { const r = indexedDB.o
     const dis = await p.locator('.tts-voice:has-text("SunHi") input').isDisabled();
     await p.click('.tts button[aria-label="말씀 듣기 닫기"]');
     await ctx.setOffline(false);
-    assert(l.every((x) => x.voice.includes('Heami')) && dis, JSON.stringify(l.slice(0, 2)));
+    const stored = (await idb(p)).meta.find((m) => m.key === 'settings').value.tts.voice;
+    assert(l.every((x) => x.voice.includes('Heami')) && dis && stored === 'sunhi-online', JSON.stringify({ l, stored }));
     return '오프라인 → Heami(기기 내장) · 온라인 음성 비활성';
   });
   await check('순수 읽기에서도 말씀 듣기', async () => {
@@ -300,6 +329,8 @@ const idb = (p) => p.evaluate(() => new Promise((res) => { const r = indexedDB.o
     const vis = await p.locator('.ch-listen').isVisible();
     await clearLog(p);
     await p.click('.ch-listen');
+    const saved = p.getByRole('button', { name: /저장된 음성.*SunHi/ });
+    await confirmVoice(p, () => saved.click(), true);
     await p.waitForFunction(() => window.__tts.log.filter((x) => x.text.trim()).length >= 1);
     await p.click('.tts button[aria-label="말씀 듣기 닫기"]');
     await p.click('.pure-toggle');
@@ -377,6 +408,55 @@ const idb = (p) => p.evaluate(() => new Promise((res) => { const r = indexedDB.o
       ])));
       const expected = ['여성', '여성', null, '남성', null, null, '남성'];
       assert(fixtures.every((fixture, i) => labels[fixture.name] === expected[i]), JSON.stringify(labels));
+    } finally { await context.close(); }
+  });
+
+  await check('온라인 음성만 있을 때 Google 한국어 우선 추천 · 동의 전 무발화 · 이후 저장한 음성 우선', async () => {
+    const context = await browser.newContext();
+    try {
+      await context.addInitScript(fakeSpeech([VOICES[2], { name: 'Studio Natural', lang: 'ko-KR', localService: false }]));
+      const page = await context.newPage();
+      await page.goto(URL);
+      await page.locator('.ch-listen').click();
+      const googleOffer = page.getByRole('button', { name: /추천 음성.*Google/ });
+      await googleOffer.waitFor();
+      assert(!(await log(page)).length && await page.getByRole('button', { name: '재생', exact: true }).isDisabled(), '동의 전 낭독이 가능함');
+      await confirmVoice(page, () => googleOffer.click(), false);
+      assert(!(await log(page)).length, '거절한 낭독 전송');
+      await confirmVoice(page, () => googleOffer.click(), true);
+      await page.waitForFunction(() => window.__tts.log.some((line) => line.text.trim() && line.voice?.includes('Google')));
+      await waitForSavedVoice(page, 'google-ko');
+      await page.reload();
+      await page.locator('.ch-listen').click();
+      await page.evaluate((list) => window.__tts.setVoices(list), VOICES);
+      const savedOffer = page.getByRole('button', { name: /저장된 음성.*Google/ });
+      await savedOffer.waitFor();
+      assert(!(await log(page)).length && await page.getByRole('button', { name: /추천 음성.*SunHi/ }).count() === 0, '저장된 선택을 덮어씀');
+      await confirmVoice(page, () => savedOffer.click(), true);
+      await page.waitForFunction(() => window.__tts.log.some((line) => line.text.trim() && line.voice?.includes('Google')));
+      assert((await log(page)).every((line) => line.voice.includes('Google')), '저장한 음성과 낭독 음성이 다름');
+    } finally { await context.close(); }
+  });
+
+  await check('재생 중 늦은 추천은 표시에만 반영 · 현재 음성의 명시적 선택도 재시작 없이 저장', async () => {
+    const context = await browser.newContext();
+    try {
+      const first = { name: '한국어 기기 음성', lang: 'ko-KR', localService: true };
+      await context.addInitScript(fakeSpeech([first]));
+      const page = await context.newPage();
+      await page.goto(URL);
+      await page.locator('.ch-listen').click();
+      await page.waitForFunction(() => window.__tts.log.filter((line) => line.text.trim()).length >= 2);
+      await page.evaluate((list) => window.__tts.setVoices(list), [first, ...VOICES]);
+      await page.getByRole('button', { name: /추천 음성.*SunHi/ }).waitFor();
+      await page.waitForFunction(() => window.__tts.log.filter((line) => line.text.trim()).length >= 4);
+      await page.getByRole('button', { name: '음성·반복·타이머 설정' }).click();
+      await page.locator('.tts-voice.on input').click();
+      await waitForSavedVoice(page, first.name);
+      assert(await page.getByRole('button', { name: /추천 음성.*SunHi/ }).count() === 0, '직접 선택 뒤 최초 추천 유지');
+      const lines = await log(page);
+      assert(lines.every((line) => line.voice === first.name), JSON.stringify(lines));
+      assert(lines.filter((line) => line.text === '창세기 1장').length === 1, '목록 갱신으로 재생이 다시 시작됨');
     } finally { await context.close(); }
   });
 
