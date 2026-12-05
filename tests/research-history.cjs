@@ -116,6 +116,9 @@ async function check(name, run) {
       await content.getByLabel('연결 본문').selectOption('14:14');
       assert.equal(await content.locator('.rh-year').count(), 2);
       await content.getByText('태그별 연구 분포', { exact: true }).click();
+      // 연구 유형 태그는 정해진 순서로 앞에, 사용자 태그는 뒤에 (둘 다 그대로 보존)
+      const order = (await content.locator('.rh-tags button').allInnerTexts()).map((t) => t.replace(/ \d+$/, ''));
+      assert.deepEqual(order, ['모든 태그', '#원어 연구', '#정경 연결', '#개인 묵상', '#사용자 태그']);
       await content.getByRole('button', { name: '#사용자 태그 2' }).click();
       assert.equal(await content.locator('.rh-year').count(), 1);
       await content.getByRole('button', { name: '합성 첫 연구' }).waitFor();
@@ -135,6 +138,7 @@ async function check(name, run) {
       await content.getByText('시험 주제', { exact: false }).waitFor();
       await content.getByRole('button', { name: '노트 2개 보기' }).click();
       assert.equal(await content.getByLabel('연결 본문').inputValue(), '9:14');
+      await content.getByText('2개 기록', { exact: true }).waitFor();
       await content.getByRole('button', { name: '시험 문학 단위 · 창 22:9–14' }).click();
       await page.waitForFunction(() => document.getElementById('v9')?.getBoundingClientRect().top < innerHeight);
       await page.getByRole('button', { name: '이전 연구 위치로 돌아가기' }).click();

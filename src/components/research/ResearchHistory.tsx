@@ -2,6 +2,7 @@ import { useEffect, useId, useMemo, useState } from 'react';
 import { citation, dedupeRanges, formatRange, needsVerify, rangeHitsChapter, rangeVersesIn, type Resource, type ScriptureRange } from '../../library/model';
 import { getSection } from '../../library/store';
 import { formatRefs, isEmptyStudy, normalizeRefs, verseRuns, versesIn } from '../../lib/refs';
+import { RESEARCH_TAG_SUGGESTIONS } from '../../lib/researchTags';
 import type { ChapterRef, StudyNote, TranslationIndex, VerseRef } from '../../types';
 
 type Span = readonly [first: number, last: number];
@@ -92,7 +93,12 @@ export default function ResearchHistory(p: Props) {
   const timeline = useId();
   const ids = new Map<string, number>();
   for (const note of notes) for (const name of new Set(note.tags ?? [])) ids.set(name, (ids.get(name) ?? 0) + 1);
-  const tags = [...ids].sort(([a], [b]) => a.localeCompare(b, 'ko'));
+  // 연구 유형(권장 태그)은 정해진 순서로 앞에, 사용자 태그는 가나다순으로 뒤에 — 어떤 태그도 숨기거나 바꾸지 않는다
+  const typeOrder = new Map<string, number>(RESEARCH_TAG_SUGGESTIONS.map((t, i) => [t, i]));
+  const typeTags = [...ids].filter(([name]) => typeOrder.has(name)).sort(([a], [b]) => typeOrder.get(a)! - typeOrder.get(b)!);
+  const userTags = [...ids].filter(([name]) => !typeOrder.has(name)).sort(([a], [b]) => a.localeCompare(b, 'ko'));
+  const tags = [...typeTags, ...userTags];
+  const tagGroups: [string, [string, number][]][] = [['연구 유형', typeTags], ['사용자 태그', userTags]];
   const activeTag = ids.has(tag) ? tag : '';
   const scoped = notes.filter((n) => (!activeTag || n.tags?.includes(activeTag)) && (!span || versesIn(n, chapter).some((v) => within(v, span))));
   const years = new Map<string, StudyNote[]>();
@@ -139,15 +145,18 @@ export default function ResearchHistory(p: Props) {
         <summary>태그별 연구 분포</summary>
         <div className="rh-tags" role="group" aria-label="태그로 연구 기록 필터링">
           <button type="button" aria-pressed={!activeTag} onClick={() => setTag('')}>모든 태그</button>
-          {tags.map(([name, count]) => <button type="button" aria-pressed={activeTag === name} key={name} onClick={() => setTag(activeTag === name ? '' : name)}>#{name} {count}</button>)}
+          {tagGroups.map(([group, list]) => !!list.length && <span className="rh-tag-group" key={group}>
+            <small className="rh-meta">{group}</small>
+            {list.map(([name, count]) => <button type="button" aria-pressed={activeTag === name} key={name} onClick={() => setTag(activeTag === name ? '' : name)}>#{name} {count}</button>)}
+          </span>)}
         </div>
       </details>}
     </section>
     <section className="rh-group" aria-labelledby={timeline}>
       <h2 id={timeline} tabIndex={-1}>연도별 연구 기록</h2>
       <label className="rh-label">연결 본문 <select value={span ? `${span[0]}:${span[1]}` : ''} onChange={(e) => {
-        const verse = Number(e.target.value.split(':')[0]);
-        setSpan(verse ? [verse, verse] : null);
+        const [first, last] = e.target.value.split(':').map(Number);
+        setSpan(first ? [first, last || first] : null);
       }}>
         <option value="">장 전체</option>
         {span && span[0] !== span[1] && <option value={`${span[0]}:${span[1]}`}>{span[0]}–{span[1]}절 (문학 단위)</option>}
