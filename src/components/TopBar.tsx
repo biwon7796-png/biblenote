@@ -25,6 +25,9 @@ interface Props {
   /** 연구 서재 열기 (모든 보기 모드에서) */
   onLibrary: () => void;
   libraryOpen: boolean;
+  /** 아이디어 노트 열기 (본문에 묶이지 않는 연구 공간) */
+  onIdeas: () => void;
+  ideasOpen: boolean;
   /** 성구 검색 열기 (장 선택 창의 검색칸) */
   onSearch: (q: string) => void;
   /** 사용 안내 · 도움말 메뉴 */
@@ -172,6 +175,12 @@ export function TopBar(p: Props) {
               <path d="M4 4.5h3.2v15H4zM8.6 4.5h3.2v15H8.6z" />
               <path d="M13.4 5.6l3-1 4.4 13.9-3 1z" />
               <path d="M4 8h3.2M8.6 8h3.2M4 16h3.2M8.6 16h3.2" />
+            </svg>
+          </button>
+          <button type="button" className={`icon-btn ${p.ideasOpen ? 'active' : ''}`} aria-label="아이디어 노트" aria-pressed={p.ideasOpen} title="아이디어 노트" data-ideas-btn="1" onClick={p.onIdeas}>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true">
+              <path d="M9 18h6M10 21h4" />
+              <path d="M12 3a6 6 0 0 0-3.6 10.8c.7.5 1.1 1.3 1.1 2.2h5c0-.9.4-1.7 1.1-2.2A6 6 0 0 0 12 3z" />
             </svg>
           </button>
           <button type="button" className="icon-btn" aria-label="출력" title="출력 · PDF" onClick={p.onPrint}>

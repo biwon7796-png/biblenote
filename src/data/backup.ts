@@ -7,6 +7,8 @@ import { sanitizeRich } from '../editor/format';
 import { normalizeRefs } from '../lib/refs';
 import { RESEARCH_COLORS } from '../types';
 import { normalizeSermon, type Sermon } from '../sermon/model';
+import { getAllIdeas } from '../ideas/store';
+import { normalizeIdea, type IdeaRecord } from '../ideas/model';
 
 /** 백업 형식 ID — 앱 이름(BibleNote)과 무관한 고정값. 바꾸면 기존 백업을 복원할 수 없다. */
 export const BACKUP_FORMAT = 'bible-study-notes-backup';
@@ -16,10 +18,11 @@ export interface BackupFile {
   schemaVersion: number;
   appVersion: string;
   exportedAt: string;
-  counts: { underlines: number; notes: number; studyNotes: number; sermons?: number; library?: number; libraryFiles?: number; images?: number };
+  counts: { underlines: number; notes: number; studyNotes: number; sermons?: number; library?: number; libraryFiles?: number; images?: number; ideas?: number };
   /** sermons: 설교 프로젝트 · library: 연구 서재(자료 정보·본문 조각·선택한 원본 파일) — 예전 백업에는 없다 */
   /** images: 연구 노트 · 설교 원고 속 그림 (내용 해시 id · Base64) — 예전 백업에는 없다 */
-  data: { underlines: Underline[]; notes: VerseNote[]; studyNotes: StudyNote[]; sermons?: Sermon[]; library?: LibraryBackup; images?: ImageBackup[] };
+  /** ideas: 아이디어 노트 (머리 + 본문 한 건씩) — 예전 백업에는 없고, 예전 앱은 이 칸을 무시한다 */
+  data: { underlines: Underline[]; notes: VerseNote[]; studyNotes: StudyNote[]; sermons?: Sermon[]; library?: LibraryBackup; images?: ImageBackup[]; ideas?: IdeaRecord[] };
 }
 
 /** 백업 파일 형식 마이그레이션: n → n+1. 새 스키마가 생기면 단계를 덧붙인다. */
@@ -38,6 +41,7 @@ const toBase64 = (b: Blob) =>
  *  includeImages: 연구 노트 · 원고 속 그림 (기본 넣음 — 노트 내용의 일부) */
 export async function createBackup(includeFiles = false, includeImages = true): Promise<BackupFile> {
   const data = await getAll();
+  const ideas = await getAllIdeas();
   const lib = await getAllLibraryRows(includeFiles);
   const images = includeImages ? await Promise.all((await getAllImages()).filter((x) => x.value?.blob).map(async (x) => ({ id: x.id, type: x.value.type, w: x.value.w, h: x.value.h, pw: x.value.pw, ph: x.value.ph, kind: x.value.kind, data: await toBase64(x.value.blob) }))) : undefined;
   const files = includeFiles ? await Promise.all(lib.files.map(async (f) => ({ id: f.id, name: f.value.name, type: f.value.type, size: f.value.size, hash: f.value.hash, data: await toBase64(f.value.blob) }))) : undefined;
@@ -46,8 +50,8 @@ export async function createBackup(includeFiles = false, includeImages = true): 
     schemaVersion: DATA_SCHEMA_VERSION,
     appVersion: __APP_VERSION__,
     exportedAt: new Date().toISOString(),
-    counts: { underlines: data.underlines.length, notes: data.notes.length, studyNotes: data.studyNotes.length, sermons: data.sermons.length, library: lib.resources.length, libraryFiles: files?.length ?? 0, images: images?.length ?? 0 },
-    data: { ...data, library: { resources: lib.resources, sections: lib.sections, files, types: lib.types }, ...(images ? { images } : {}) },
+    counts: { underlines: data.underlines.length, notes: data.notes.length, studyNotes: data.studyNotes.length, sermons: data.sermons.length, library: lib.resources.length, libraryFiles: files?.length ?? 0, images: images?.length ?? 0, ideas: ideas.length },
+    data: { ...data, ideas, library: { resources: lib.resources, sections: lib.sections, files, types: lib.types }, ...(images ? { images } : {}) },
   };
 }
 
@@ -152,6 +156,16 @@ export function parseBackup(text: string): BackupFile {
       .filter((x) => x && typeof x.id === 'string' && IMG_ID.test(x.id) && typeof x.type === 'string' && IMG_TYPES.has(x.type) && typeof x.data === 'string' && /^[A-Za-z0-9+/=]*$/.test(x.data))
       .map((x) => ({ id: x.id, type: x.type, w: Math.max(1, Math.min(20000, Math.round(Number(x.w)) || 1)), h: Math.max(1, Math.min(20000, Math.round(Number(x.h)) || 1)), pw: Number(x.pw) || undefined, ph: Number(x.ph) || undefined, kind: x.kind === 'photo' || x.kind === 'diagram' ? x.kind : 'image', data: x.data }));
   } else delete b.data.images;
+  // 아이디어 노트(선택): 형식대로 다시 만들고, 서식 HTML 은 허용 목록으로 정제
+  if (Array.isArray(b.data.ideas)) {
+    b.data.ideas = b.data.ideas
+      .filter((x) => x && typeof x.id === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(x.id))
+      .map((x) => {
+        const n = normalizeIdea(x);
+        if (n.rich) n.rich = sanitizeRich(n.rich);
+        return n;
+      });
+  } else delete b.data.ideas;
   return b;
 }
 

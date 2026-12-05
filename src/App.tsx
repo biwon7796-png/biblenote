@@ -20,6 +20,8 @@ import { PrintDocument, pageCss, type PrintOptions } from './components/PrintDoc
 import { SettingsPanel } from './components/SettingsPanel';
 import { loadEditor } from './editor/load';
 import { whenImagesReady } from './editor/images';
+import { useIdeas } from './ideas/useIdeas';
+import type { IdeaRecord } from './ideas/model';
 import { useSermons } from './sermon/useSermons';
 import { findDuplicate, pastSermons, relatedStudies, type Material, type MaterialSource, type Sermon } from './sermon/model';
 import type { WorkView } from './sermon/SermonUI';
@@ -54,6 +56,9 @@ const SermonPrintDocument = lazy(() => pulpitMod().then((m) => ({ default: m.Ser
 // 연구 서재는 열 때 불러온다
 const libParts = () => import('./library/LibraryParts');
 const LibraryPanel = lazy(() => import('./library/LibraryPanel').then((m) => ({ default: m.LibraryPanel })));
+const ideasUI = () => import('./ideas/IdeasPanel');
+const IdeasPanel = lazy(() => ideasUI().then((m) => ({ default: m.IdeasPanel })));
+const IdeaPicker = lazy(() => ideasUI().then((m) => ({ default: m.IdeaPicker })));
 const ResearchLibraryTab = lazy(() => libParts().then((m) => ({ default: m.ResearchLibraryTab })));
 const LibraryAnnotCard = lazy(() => libParts().then((m) => ({ default: m.LibraryAnnotCard })));
 const exploreMod = () => import('./explore/ExplorePanel');
@@ -88,6 +93,10 @@ export default function App() {
   const study = useStudyNotes();
   const sermons = useSermons();
   const lib = useLibrary();
+  const ideas = useIdeas(ref?.translationId ?? 'krv');
+  const [ideasOpen, setIdeasOpen] = useState(false);
+  const [ideaFocus, setIdeaFocus] = useState<string | null>(null);
+  const [ideaPick, setIdeaPick] = useState<HTMLElement | null>(null);
   const [libOpen, setLibOpen] = useState(false);
   const [libFocus, setLibFocus] = useState<string | null>(null);
   const [libSheet, setLibSheet] = useState(false);
@@ -834,6 +843,17 @@ export default function App() {
   // ── 성경 탐구: 성구 검색 · 탐구 메뉴 (사용자가 누를 때만 동작, 외부로 자동 전송 없음) ──
   const closeExplore = () => (setSearchQ(null), setExplore(null));
   const goVerse = (r: VerseRef) => (closeExplore(), goRefs([r]));
+  /** 아이디어 노트 열기 (특정 노트로) — 연구 서재와 같은 전체 화면이라 서재는 닫는다 */
+  const openIdea = (id?: string) => (setIdeaFocus(id ?? null), setLibOpen(false), setIdeasOpen(true));
+  /** 아이디어 노트 → 설교 자료함 (원본은 그대로, 발췌는 자료에서 따로 고칠 수 있다) */
+  const addIdeaMaterial = (r: IdeaRecord) =>
+    addMaterial({
+      type: 'memo',
+      title: r.title.trim() || '제목 없는 아이디어',
+      excerpt: r.body,
+      note: [r.author, r.source].filter(Boolean).length ? `출처: ${[r.author, r.source].filter(Boolean).join(' · ')}` : '',
+      source: { kind: 'idea', ideaId: r.id, title: r.title, at: nowIso() },
+    });
   const verseTextOf = (r: VerseRef) => (text && ref && r.book === ref.book && r.chapter === ref.chapter ? text.verses.find((v) => v.v === r.verse)?.t : undefined);
   /** 여러 절로 새 연구 노트 (첫 절의 장에 둔다). extra: 미리 채울 본문·태그 */
   const studyFromRefs = (refs: VerseRef[], extra?: { html: string; plain: string; title: string; tags: string[] }) => {
@@ -1049,6 +1069,8 @@ export default function App() {
           toast(`관련 본문에 더했습니다 — ${refsLabel(fresh)}`);
         }}
         onAddVerseHits={addVerseHitsMaterial}
+        onAddIdea={(el) => setIdeaPick(el)}
+        onOpenIdea={openIdea}
         onPeekStudy={setPeek}
         onPrint={() => setSermonPrintOpen(true)}
         onPulpit={() => (flushSaves(), setPulpitOpen(true))}
@@ -1175,8 +1197,10 @@ export default function App() {
         onMode={setMode}
         modeExtras={modeExtras}
         pure={pure}
-        onLibrary={() => (libOpen ? setLibOpen(false) : openLibrary())}
+        onLibrary={() => (libOpen ? setLibOpen(false) : (setIdeasOpen(false), openLibrary()))}
         libraryOpen={libOpen}
+        onIdeas={() => (ideasOpen ? setIdeasOpen(false) : openIdea())}
+        ideasOpen={ideasOpen}
         onSearch={(q) => (setExplore(null), setSearchQ(q))}
         onHelp={(el) => setHelpEl(helpEl ? null : el)}
         helpOpen={!!helpEl}
@@ -1608,6 +1632,26 @@ export default function App() {
           />
         </Suspense>
       )}
+      {ideasOpen && (
+        <Suspense fallback={<div className="lib" aria-busy="true" />}>
+          <IdeasPanel
+            store={ideas}
+            refLabel={refsLabel}
+            resolveRefs={resolveSermonRefs}
+            focusId={ideaFocus}
+            onGo={(r) => (setIdeasOpen(false), goVerse(r))}
+            sermonTitle={activeSermon ? activeSermon.title || '제목 없는 설교' : null}
+            onAddToSermon={addIdeaMaterial}
+            onClose={() => setIdeasOpen(false)}
+            toast={toast}
+          />
+        </Suspense>
+      )}
+      {ideaPick && (
+        <Suspense fallback={null}>
+          <IdeaPicker store={ideas} anchor={ideaPick} refLabel={refsLabel} onClose={() => setIdeaPick(null)} onPick={(h) => void ideas.get(h.id).then((r) => r && addIdeaMaterial(r))} />
+        </Suspense>
+      )}
       {libOpen && (
         <Suspense fallback={<div className="lib" aria-busy="true" />}>
           <LibraryPanel {...exCtx} lib={lib} books={index?.books ?? []} selection={selRanges} focusId={libFocus} initialQuery={libQuery} usage={libUsage} onClose={() => setLibOpen(false)} toast={toast} />
@@ -1879,6 +1923,7 @@ export default function App() {
             study.reload();
             sermons.reload();
             lib.reload();
+            void ideas.reload();
           }}
           toast={toast}
           sync={sync}

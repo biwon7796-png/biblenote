@@ -2,6 +2,7 @@ import { openDB, type DBSchema, type IDBPDatabase, type IDBPTransaction, type St
 import { ALL_TOUR_IDS } from '../guide/tours';
 import { DEFAULT_SETTINGS, type Settings, type StudyNote, type Underline, type VerseNote } from '../types';
 import type { Sermon } from '../sermon/model';
+import { splitIdea, type IdeaHead, type IdeaRecord } from '../ideas/model';
 
 /**
  * IndexedDB 스키마.
@@ -147,7 +148,7 @@ export interface ImageBackup {
   data: string;
 }
 /** 병합 복원: 같은 ID 는 수정일이 더 최근인 쪽을 남긴다. 기존 자료를 지우지 않는다. */
-export async function mergeAll(data: Omit<Awaited<ReturnType<typeof getAll>>, 'sermons'> & { sermons?: Sermon[]; library?: LibraryBackup; images?: ImageBackup[] }) {
+export async function mergeAll(data: Omit<Awaited<ReturnType<typeof getAll>>, 'sermons'> & { sermons?: Sermon[]; library?: LibraryBackup; images?: ImageBackup[]; ideas?: IdeaRecord[] }) {
   const db = await getDB();
   const tx = db.transaction(['underlines', 'notes', 'studyNotes', 'meta'], 'readwrite');
   const result = { added: 0, updated: 0, kept: 0 };
@@ -175,6 +176,19 @@ export async function mergeAll(data: Omit<Awaited<ReturnType<typeof getAll>>, 's
       continue;
     }
     await meta.put({ key: SERMON + sm.id, value: sm });
+  }
+  // 아이디어 노트도 같은 규칙 — 머리(idea:)와 본문(ideab:)을 함께 바꾼다
+  for (const r of data.ideas ?? []) {
+    const cur = (await meta.get('idea:' + r.id))?.value as IdeaHead | undefined;
+    if (!cur) result.added++;
+    else if (cur.updatedAt < r.updatedAt) result.updated++;
+    else {
+      result.kept++;
+      continue;
+    }
+    const { head, body } = splitIdea(r);
+    await meta.put({ key: 'idea:' + r.id, value: head });
+    await meta.put({ key: 'ideab:' + r.id, value: body });
   }
   // 연구 서재: 자료가 새것이거나 더 최근일 때만 그 자료의 본문 조각·원본까지 바꾼다
   const lib = data.library;
