@@ -367,7 +367,8 @@ const newNote = async (page, title) => {
     fs.writeFileSync(bad, JSON.stringify(b));
     await fp.click('button[aria-label="설정"]');
     await fp.setInputFiles('[data-testid="restore-input"]', bad);
-    await fp.waitForSelector('.toast:has-text("복원했습니다")');
+    // 앞 복원의 ‘복원했습니다’ 알림이 아직 떠 있을 수 있으므로 알림 대신 복원된 기록을 기다린다
+    await until(fp, async () => (await ideasOf(fp)).some((i) => i.id === 'evil-1'), '위험 값 백업 복원');
     await fp.keyboard.press('Escape');
     const x = (await ideasOf(fp)).find((i) => i.id === 'evil-1');
     assert(x && !/script|onerror/i.test(x.rich) && x.links.length === 1 && x.refs.length === 0 && x.tags.join() === '좋음', JSON.stringify(x));
