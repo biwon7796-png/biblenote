@@ -19,9 +19,11 @@ interface Props {
   onRestored: () => void;
   toast: (msg: string) => void;
   sync?: SyncApi;
+  /** 통합 내보내기 · 출력 (Markdown · Word · 인쇄/PDF) */
+  onExportAll?: () => void;
 }
 
-export function SettingsPanel({ settings, update, index, persisted, onClose, onRestored, toast, onHelp, sync }: Props) {
+export function SettingsPanel({ settings, update, index, persisted, onClose, onRestored, toast, onHelp, sync, onExportAll }: Props) {
   const [withFiles, setWithFiles] = useState(false);
   const [withImages, setWithImages] = useState(true);
   const file = useRef<HTMLInputElement>(null);
@@ -97,6 +99,18 @@ export function SettingsPanel({ settings, update, index, persisted, onClose, onR
         </section>
 
         {sync?.configured && <SyncSection sync={sync} toast={toast} />}
+
+        {onExportAll && (
+          <section className="sheet-sec">
+            <h3>내보내기 · 인쇄</h3>
+            <p className="sheet-note">필기 · 연구 노트 · 아이디어 · 서재 · 장 개요 · 관련 본문 연결 · 설교를 전체 · 성경책 · 장 · 태그 · 기간으로 골라 Markdown · Word(.docx) · 인쇄/PDF 문서로 냅니다. 원본은 바뀌지 않습니다.</p>
+            <div className="btn-row">
+              <button type="button" className="btn" onClick={onExportAll}>
+                통합 내보내기 · 출력
+              </button>
+            </div>
+          </section>
+        )}
 
         <section className="sheet-sec">
           <h3>백업과 복원</h3>
