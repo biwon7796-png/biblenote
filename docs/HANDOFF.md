@@ -82,6 +82,7 @@ BASE_PATH=/biblenote/ npx vite preview --port 4173 --strictPort
 for t in e2e editor marks research sermon library selection explore guide sermon-print editor-format tts research-paste orig-fonts visual-qa images ai-import; do APP_URL=http://localhost:4173/biblenote/ node tests/$t.cjs | tail -1; done
 ```
 
+- 동기화 시험(가짜 Supabase · `VITE_SUPABASE_URL=http://localhost:54321` 빌드를 4180 에): `for t in sync image-sync cloud-plans; do APP_URL=http://localhost:4180/biblenote/ node tests/$t.cjs | tail -1; done` · SQL: `tests/sql/*.sql` (각 파일 머리 주석).
 - 서비스 워커 업그레이드: 이전 빌드를 띄우고 `node tests/sw-update.cjs before <폴더>` → 같은 주소에 새 빌드 → `node tests/sw-update.cjs after <폴더>`.
 - `sermon-print` 는 poppler(pdfinfo·pdftotext·pdffonts·pdftoppm)와 Python PIL 이 필요하다.
 - 기존 시험은 `tests/_noguide.cjs` 로 자동 안내를 끈다(앱 저장 설정은 그대로).
@@ -161,6 +162,15 @@ main(동기화 #16 · #18) 병합 · 도구 모음 사진 아이콘 추가 뒤 �
   - 기록: 질문 · ‘AI 답변 — 서비스, 날짜 · 검증되지 않은 참고 자료’ 머리글 · **답변 HTML 그대로** · 구분선 · ‘나의 정리’. 제목 · 성구 연결 · 태그(‘AI 답변(검증 필요)’)는 전과 같다. 저장 전 `sanitizeRich` 로 저장 형식에 맞춘다.
   - 함께 고침(두 경로 공통): 원본 문서의 `<figure><img><figcaption>` 캡션이 그림 캡션이 되지 않고 따로 문단으로 남던 것 → 그림 캡션으로 (`media.ts takeCaption`).
 - 시험: `tests/ai-import.cjs`(새) — 모의 ChatGPT · Claude(Markdown) · Gemini · Mermaid · 그림+캡션 답변을 AI 칸으로 기록한 결과와 연구 노트에 직접 붙여넣은 결과가 같은 방식에서 **HTML 이 글자 하나까지 같음**(4가지 방식) · 제목/성구/태그 · 새로고침 · 백업/복원 · 휴대폰. `tests/image-sync.cjs` 에 AI 답변 노트 → 휴대폰 동기화 1건. `tests/explore.cjs` 는 AI 답변 입력을 새 편집기로.
+
+## 6-4. BibleNote Cloud — 여러 사용자 · 이용 권한 기반 (별도 PR · 실제 DB 미적용)
+
+설계 · 플랜 · 한도 · 보안: [docs/SYNC.md 10절](SYNC.md).
+
+- 새 파일: `supabase/migrations/0006_bn_cloud_plans.sql`(플랜 · 한도 · 관리자 함수 — **미적용**), `supabase/migrations/0007_bn_invite_signups.sql`(초대 가입 — 신규 가입 정책 변경, **별도 승인 뒤에만**), `src/components/CloudAdmin.tsx`(관리자 화면, 관리자일 때만 불러옴), `tests/cloud-plans.cjs`, `tests/sql/cloud-plans-check.sql`
+- 고친 파일: `src/sync/client.ts`(`bn_me` · 서버 오류 코드 `bn_read_only` · `bn_quota`), `src/sync/engine.ts`(받기 전용 동기화), `src/sync/imageSync.ts`(올리기 끄기 · 계정 그림 한도), `src/sync/useSync.ts`(이용 권한 · ‘받기 전용’ 상태), `src/components/SyncSection.tsx`(이용 권한 · 사용량 · 만료 안내 · 관리자 칸), `src/styles/app.css`, `tests/sync-fake-server.cjs`(플랜 흉내 — 기본 꺼짐이라 기존 시험은 예전 서버 그대로)
+- 시험 (같은 빌드): 20개 영역 **508/508** — 기존 15종 401 · images 35 · ai-import 13 · sync 21 · image-sync 24 · cloud-plans 14. SQL 3종 통과 (`cloud-plans-check` ALL PASS).
+- 적용 순서(승인 뒤): 0006 → 앱 배포(이미 예전 서버와 호환) → 관리자 화면 확인 → (가입 공개 승인 시) 0007.
 
 ## 7. 다음 할 일
 

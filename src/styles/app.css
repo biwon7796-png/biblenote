@@ -459,6 +459,7 @@ button { font: inherit; color: inherit; }
 .sync-dot.s-offline { background: #9a9187; }
 .sync-dot.s-conflict, .sync-dot.s-account, .sync-dot.s-expired, .sync-dot.s-consent { background: #c26a2e; }
 .sync-dot.s-error { background: #b2463a; }
+.sync-dot.s-readonly { background: #7d7f86; }
 .sync-sec .btn-row { margin-top: 12px; }
 .sync-sec .check { margin-top: 10px; }
 .sync-state.s-synced { color: #3d7049; }
@@ -470,6 +471,19 @@ button { font: inherit; color: inherit; }
 }
 .sync-conf ul { margin: 6px 0 0; padding-left: 18px; }
 .sync-more { margin-top: 14px; font-size: 13px; }
+/* 이용 권한 · 관리자 (BibleNote Cloud) */
+.sync-state.s-readonly { color: var(--ink-2); }
+.sync-plan { margin: 6px 0 10px; }
+.cloud-admin { margin-top: 8px; }
+.ca-users, .ca-invites { list-style: none; padding: 0; margin: 8px 0; }
+.ca-user { border-top: 1px solid var(--rule); padding: 8px 0; }
+.ca-usage { font-size: 12px; margin: 2px 0 4px; }
+.ca-plan { display: inline-block; font-size: 11px; padding: 1px 6px; border-radius: 8px; border: 1px solid var(--rule); }
+.ca-plan.p-EXPIRED, .ca-plan.p-NONE { color: #a85a24; }
+.ca-edit { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; margin-top: 6px; }
+.ca-edit input[type="number"] { width: 5.5em; }
+.ca-edit input[type="email"] { min-width: 0; flex: 1 1 14em; }
+.ca-invite h4 { margin: 12px 0 4px; font-size: 13px; }
 .sync-more summary { cursor: pointer; color: var(--ink-2); }
 .sync-img { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--rule, rgba(70, 52, 30, 0.12)); }
 .sync-img .check { margin-top: 0; }
