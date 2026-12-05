@@ -30,7 +30,9 @@
     "test:images": "node tests/images.cjs",
     "test:image-sync": "node tests/image-sync.cjs",
     "test:ai-import": "node tests/ai-import.cjs",
-    "test:chatgpt-diagram": "node tests/chatgpt-diagram.cjs"
+    "test:chatgpt-diagram": "node tests/chatgpt-diagram.cjs",
+    "test:research-history": "node tests/research-history.cjs",
+    "test:general-research": "node tests/general-research.cjs"
   },
   "dependencies": {
     "@fontsource-variable/noto-sans-kr": "5.3.1",

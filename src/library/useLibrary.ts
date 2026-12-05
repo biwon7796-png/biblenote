@@ -59,6 +59,12 @@ export function useLibrary() {
         setAll(cur.current);
         await putResource(next);
       },
+      /** BibleNote 안에서 직접 쓴 자료(장 개요 등)를 그대로 저장 — 가져오기 갱신 규칙(태그·주제 합치기)을 거치지 않는다 */
+      async saveOwn(r: Resource, sections: Section[]) {
+        await saveResource(r, sections);
+        cur.current = [r, ...(cur.current ?? []).filter((x) => x.id !== r.id)];
+        setAll(cur.current);
+      },
       async remove(id: string) {
         await deleteResource(id);
         setAll((xs) => xs?.filter((x) => x.id !== id) ?? xs);

@@ -9,6 +9,7 @@ import { RESEARCH_COLORS } from '../types';
 import { normalizeSermon, type Sermon } from '../sermon/model';
 import { getAllIdeas } from '../ideas/store';
 import { normalizeIdea, type IdeaRecord } from '../ideas/model';
+import { getAllLinks, normalizeLink, type PassageLink } from '../lib/passageLinks';
 
 /** 백업 형식 ID — 앱 이름(BibleNote)과 무관한 고정값. 바꾸면 기존 백업을 복원할 수 없다. */
 export const BACKUP_FORMAT = 'bible-study-notes-backup';
@@ -18,11 +19,11 @@ export interface BackupFile {
   schemaVersion: number;
   appVersion: string;
   exportedAt: string;
-  counts: { underlines: number; notes: number; studyNotes: number; sermons?: number; library?: number; libraryFiles?: number; images?: number; ideas?: number };
+  counts: { underlines: number; notes: number; studyNotes: number; sermons?: number; library?: number; libraryFiles?: number; images?: number; ideas?: number; xrefs?: number };
   /** sermons: 설교 프로젝트 · library: 연구 서재(자료 정보·본문 조각·선택한 원본 파일) — 예전 백업에는 없다 */
   /** images: 연구 노트 · 설교 원고 속 그림 (내용 해시 id · Base64) — 예전 백업에는 없다 */
   /** ideas: 아이디어 노트 (머리 + 본문 한 건씩) — 예전 백업에는 없고, 예전 앱은 이 칸을 무시한다 */
-  data: { underlines: Underline[]; notes: VerseNote[]; studyNotes: StudyNote[]; sermons?: Sermon[]; library?: LibraryBackup; images?: ImageBackup[]; ideas?: IdeaRecord[] };
+  data: { underlines: Underline[]; notes: VerseNote[]; studyNotes: StudyNote[]; sermons?: Sermon[]; library?: LibraryBackup; images?: ImageBackup[]; ideas?: IdeaRecord[]; xrefs?: PassageLink[] };
 }
 
 /** 백업 파일 형식 마이그레이션: n → n+1. 새 스키마가 생기면 단계를 덧붙인다. */
@@ -42,6 +43,7 @@ const toBase64 = (b: Blob) =>
 export async function createBackup(includeFiles = false, includeImages = true): Promise<BackupFile> {
   const data = await getAll();
   const ideas = await getAllIdeas();
+  const xrefs = await getAllLinks();
   const lib = await getAllLibraryRows(includeFiles);
   const images = includeImages ? await Promise.all((await getAllImages()).filter((x) => x.value?.blob).map(async (x) => ({ id: x.id, type: x.value.type, w: x.value.w, h: x.value.h, pw: x.value.pw, ph: x.value.ph, kind: x.value.kind, data: await toBase64(x.value.blob) }))) : undefined;
   const files = includeFiles ? await Promise.all(lib.files.map(async (f) => ({ id: f.id, name: f.value.name, type: f.value.type, size: f.value.size, hash: f.value.hash, data: await toBase64(f.value.blob) }))) : undefined;
@@ -50,8 +52,8 @@ export async function createBackup(includeFiles = false, includeImages = true): 
     schemaVersion: DATA_SCHEMA_VERSION,
     appVersion: __APP_VERSION__,
     exportedAt: new Date().toISOString(),
-    counts: { underlines: data.underlines.length, notes: data.notes.length, studyNotes: data.studyNotes.length, sermons: data.sermons.length, library: lib.resources.length, libraryFiles: files?.length ?? 0, images: images?.length ?? 0, ideas: ideas.length },
-    data: { ...data, ideas, library: { resources: lib.resources, sections: lib.sections, files, types: lib.types }, ...(images ? { images } : {}) },
+    counts: { underlines: data.underlines.length, notes: data.notes.length, studyNotes: data.studyNotes.length, sermons: data.sermons.length, library: lib.resources.length, libraryFiles: files?.length ?? 0, images: images?.length ?? 0, ideas: ideas.length, xrefs: xrefs.length },
+    data: { ...data, ideas, xrefs, library: { resources: lib.resources, sections: lib.sections, files, types: lib.types }, ...(images ? { images } : {}) },
   };
 }
 
@@ -166,6 +168,9 @@ export function parseBackup(text: string): BackupFile {
         return n;
       });
   } else delete b.data.ideas;
+  // 관련 본문 연결(선택): 형식대로만
+  if (Array.isArray(b.data.xrefs)) b.data.xrefs = b.data.xrefs.map(normalizeLink).filter((x): x is PassageLink => !!x);
+  else delete b.data.xrefs;
   return b;
 }
 

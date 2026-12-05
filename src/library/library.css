@@ -33,6 +33,11 @@
 .lib-type.g-sermon { background: #ecdad6; color: #7a2a26; }
 .lib-type.g-personal { background: #dcecd9; color: #355a2f; }
 .lib-type.g-visual { background: #d6ece6; color: #285a4c; }
+.lib-type.g-geography { background: #e4e8d2; color: #4c5520; }
+.lib-type.g-reading { background: #dfe3ee; color: #36446a; }
+.lib-type.g-education { background: #f0e6c8; color: #6a531a; }
+.lib-type.g-other { background: var(--paper-2, #f1ebe0); color: var(--ink-2, #5c5145); }
+.lib-origin { display: inline-block; margin-left: 4px; padding: 0 6px; border: 1px solid currentColor; border-radius: 999px; font-size: 11px; color: var(--ink-2); }
 .lib-status { font-size: 10.5px; padding: 1px 6px; border-radius: 5px; background: #f8e4dc; color: #7a2a26; white-space: nowrap; }
 p.lib-status { display: inline-block; white-space: normal; font-size: 12px; margin: 4px 0; }
 
@@ -90,7 +95,7 @@ p.lib-status { display: inline-block; white-space: normal; font-size: 12px; marg
 
 /* 주석 모드 서재 카드 */
 .lib-annot { --rc: #c9b28f; border-style: dashed; background: var(--surface-soft, #fbf6ec); }
-.lib-annot.g-worbs { --rc: #c98b84; }
+.lib-annot.g-personal { --rc: #9cbf93; }
 .lib-annot .annot-kicker { color: var(--brand); }
 .lib-annot-h { margin: 0 0 4px; font-size: 14px; }
 

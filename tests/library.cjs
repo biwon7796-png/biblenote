@@ -450,8 +450,10 @@ const CAFE = fx('library.json', JSON.stringify({ libraryName: '[합성] 북카�
     await page.selectOption('select[aria-label="저자"]', '시험 저자 J');
     assert((await page.locator('.lib-side > .lib-rows .lib-row').count()) === 1, '저자 필터');
     await page.selectOption('select[aria-label="저자"]', '');
-    await page.selectOption('select[aria-label="자료 유형"]', 'worbs');
-    assert((await page.locator('.lib-side > .lib-rows .lib-row').count()) === 1, '유형 필터');
+    // 유형 필터는 보편 분류: 전문 프로젝트(WORBS) 자료는 ‘개인 연구’ 에서 찾는다
+    await page.selectOption('select[aria-label="자료 유형"]', 'personal');
+    const personal = await page.locator('.lib-side > .lib-rows .lib-row .rx-item-title').allInnerTexts();
+    assert(personal.length === 2 && personal.includes('[합성] WORBS 형식 시험 연구') && personal.includes('[합성] 개인 독서 노트'), `유형 필터 ${JSON.stringify(personal)}`);
     await page.selectOption('select[aria-label="자료 유형"]', '');
     const linked = await q('롬 4:17');
     const cands = await page.locator('.lib-rows.cand .rx-item-title').allInnerTexts();
@@ -492,8 +494,9 @@ const CAFE = fx('library.json', JSON.stringify({ libraryName: '[합성] 북카�
     const cands = await page.locator('.lib-items.cand .rx-item-title').allInnerTexts();
     assert(['[합성] 모리아 산 단락 연구', '[합성] WORBS 형식 시험 연구', '[합성] 개인 독서 노트', '[합성] 준비하시는 하나님', '[합성] 성경 지리 메모'].every((t) => linked.includes(t)), JSON.stringify(linked));
     assert(cands.includes('[합성] 모리아 지형 메모') && !linked.includes('[합성] 모리아 지형 메모'), JSON.stringify(cands));
-    await page.click('.lib-tab .sm-chip:has-text("WORBS")');
-    assert((await page.locator('.lib-items:not(.cand) .lib-item').count()) === 1, 'WORBS 필터');
+    await page.click('.lib-tab .sm-chip:has-text("개인 연구")');
+    const personal = await page.locator('.lib-items:not(.cand) .lib-item .rx-item-title').allInnerTexts();
+    assert(personal.length === 2 && personal.includes('[합성] WORBS 형식 시험 연구') && personal.includes('[합성] 개인 독서 노트'), `개인 연구(WORBS 포함) 필터 ${JSON.stringify(personal)}`);
     await page.click('.lib-tab .sm-chip:has-text("전체")');
     return `연결 ${linked.length} · 후보 ${cands.length}`;
   });

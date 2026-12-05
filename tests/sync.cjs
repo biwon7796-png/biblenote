@@ -575,6 +575,25 @@ async function relogin(p, user = 'user-a') {
     return `6번 더 동기화 · 추가 전송 0 · 보낼 변경 0`;
   });
 
+  await check('동기화 범위 — 기기 전용 자료(관련 본문 연결 · 직접 쓴 장 개요)는 보내지 않음 · 보낼 변경으로 세지 않음 · 기존 동기화 그대로', async () => {
+    const put = (p, rows) => p.evaluate((rows) => new Promise((res, rej) => { const r = indexedDB.open('bible-study-notes'); r.onsuccess = () => { const tx = r.result.transaction('meta', 'readwrite'); for (const x of rows) x.del ? tx.objectStore('meta').delete(x.key) : tx.objectStore('meta').put(x); tx.oncomplete = () => (r.result.close(), res()); tx.onerror = () => rej(tx.error); }; }), rows);
+    const now = new Date().toISOString();
+    const rows = [
+      { key: 'xref:xref-sync-probe', value: { id: 'xref-sync-probe', from: { book: 'GEN', c1: 22, v1: 2 }, to: [{ book: 'HEB', c1: 11, v1: 17 }], reason: '[합성] 기기 전용', createdAt: now, updatedAt: now } },
+      { key: 'lib:outline-sync-probe', value: { id: 'outline-sync-probe', title: '[합성] 장 개요', type: 'personal', origin: 'personal', source: { kind: 'manual' }, refs: [{ book: 'GEN', c1: 22 }], crossRefs: [], mentions: [], topics: [], tags: [], langs: [], lemmas: [], sections: [], chars: 0, hash: 'own:outline-sync-probe', rights: 'private', importedAt: now, updatedAt: now } },
+    ];
+    await put(desk, rows);
+    const before = (await ctl('/__test/dump')).calls.pushedItems;
+    await syncNow(desk);
+    const dump = await ctl('/__test/dump');
+    assert(dump.calls.pushedItems === before, `pushed ${dump.calls.pushedItems - before}`);
+    assert(!dump.rows.some((r) => /sync-probe/.test(r.id) || /sync-probe/.test(JSON.stringify(r.data ?? {}))), 'probe uploaded');
+    assert(Number(await (await openSettings(desk), desk.locator('[data-testid="sync-pending"]').innerText())) === 0, 'pending');
+    await closeSettings(desk);
+    await put(desk, rows.map((x) => ({ key: x.key, del: true })));
+    return '보낸 항목 0 · 서버 기록 0 · 보낼 변경 0';
+  });
+
   await check('서버 장애 — 이 기기 저장 · 사용은 그대로, 오류 표시 · 복구되면 실패한 것만 다시 보냄', async () => {
     await ctl('/__test/down?on=1');
     const x = (await all(desk, 'studyNotes')).find((y) => y.id === 'sy-p1');

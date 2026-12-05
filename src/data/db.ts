@@ -3,6 +3,7 @@ import { ALL_TOUR_IDS } from '../guide/tours';
 import { DEFAULT_SETTINGS, type Settings, type StudyNote, type Underline, type VerseNote } from '../types';
 import type { Sermon } from '../sermon/model';
 import { splitIdea, type IdeaHead, type IdeaRecord } from '../ideas/model';
+import type { PassageLink } from '../lib/passageLinks';
 
 /**
  * IndexedDB 스키마.
@@ -165,7 +166,7 @@ export async function mergeAll(data: Parameters<typeof mergeInto>[1]) {
     throw new Error('복원하지 못했습니다 — 이 기기의 자료는 바뀌지 않았습니다. 저장 공간을 확인하고 다시 시도하세요.');
   }
 }
-async function mergeInto(tx: IDBPTransaction<NotesDB, ('underlines' | 'notes' | 'studyNotes' | 'meta')[], 'readwrite'>, data: Omit<Awaited<ReturnType<typeof getAll>>, 'sermons'> & { sermons?: Sermon[]; library?: LibraryBackup; images?: ImageBackup[]; ideas?: IdeaRecord[] }) {
+async function mergeInto(tx: IDBPTransaction<NotesDB, ('underlines' | 'notes' | 'studyNotes' | 'meta')[], 'readwrite'>, data: Omit<Awaited<ReturnType<typeof getAll>>, 'sermons'> & { sermons?: Sermon[]; library?: LibraryBackup; images?: ImageBackup[]; ideas?: IdeaRecord[]; xrefs?: PassageLink[] }) {
   const result = { added: 0, updated: 0, kept: 0 };
   for (const store of ['underlines', 'notes', 'studyNotes'] as const) {
     const s = tx.objectStore(store);
@@ -204,6 +205,17 @@ async function mergeInto(tx: IDBPTransaction<NotesDB, ('underlines' | 'notes' | 
     const { head, body } = splitIdea(r);
     await meta.put({ key: 'idea:' + r.id, value: head });
     await meta.put({ key: 'ideab:' + r.id, value: body });
+  }
+  // 관련 본문 연결도 같은 규칙 (예전 백업에는 없다)
+  for (const l of data.xrefs ?? []) {
+    const cur = (await meta.get('xref:' + l.id))?.value as PassageLink | undefined;
+    if (!cur) result.added++;
+    else if (cur.updatedAt < l.updatedAt) result.updated++;
+    else {
+      result.kept++;
+      continue;
+    }
+    await meta.put({ key: 'xref:' + l.id, value: l });
   }
   // 연구 서재: 자료가 새것이거나 더 최근일 때만 그 자료의 본문 조각·원본까지 바꾼다
   const lib = data.library;
