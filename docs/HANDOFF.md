@@ -82,6 +82,7 @@ BASE_PATH=/biblenote/ npx vite preview --port 4173 --strictPort
 for t in e2e editor marks research sermon library selection explore guide sermon-print editor-format tts research-paste orig-fonts visual-qa images ai-import; do APP_URL=http://localhost:4173/biblenote/ node tests/$t.cjs | tail -1; done
 ```
 
+- 통합 내보내기: `APP_URL=… node tests/binder-export.cjs` (python-docx · LibreOffice `soffice` · poppler 필요).
 - 서비스 워커 업그레이드: 이전 빌드를 띄우고 `node tests/sw-update.cjs before <폴더>` → 같은 주소에 새 빌드 → `node tests/sw-update.cjs after <폴더>`.
 - `sermon-print` 는 poppler(pdfinfo·pdftotext·pdffonts·pdftoppm)와 Python PIL 이 필요하다.
 - 기존 시험은 `tests/_noguide.cjs` 로 자동 안내를 끈다(앱 저장 설정은 그대로).
@@ -379,7 +380,7 @@ main(동기화 #16 · #18) 병합 · 도구 모음 사진 아이콘 추가 뒤 �
 
 원칙: 원본 자료는 읽기만 한다 · 모두 무료 · 이 기기 안에서 처리(외부 API · 유료 서버 없음) · 새 의존성 없음. 설계 · 보존/손실 목록은 [BINDER-PLAN.md](BINDER-PLAN.md) 3단계 절.
 
-- **사용 경로**: 설정 → `내보내기 · 인쇄` → `통합 내보내기 · 출력` → 범위(전체 · 성경책 · 장 · 태그/주제 · 기간) · 자료 유형 7종 · 뺄 자료 해제 → `다음: 형식 고르기` → 기존 내보내기 창에서 **Markdown · Word · 인쇄/PDF**. 개별 · 선택 내보내기(연구 노트 ⋮ · 아이디어 편집기 · 목록 `여러 개 고르기` · 설교 · 서재)는 2단계 경로 그대로이고, 같은 창에서 형식만 고른다.
+- **사용 경로**: 설정 → (`백업과 복원` 아래) `내보내기 · 인쇄` → `통합 내보내기 · 출력` → 범위(전체 · 성경책 · 장 · 태그/주제 · 기간) · 자료 유형 7종 · 뺄 자료 해제 → `다음: 형식 고르기` → 기존 내보내기 창에서 **Markdown · Word · 인쇄/PDF**. 개별 · 선택 내보내기(연구 노트 ⋮ · 아이디어 편집기 · 목록 `여러 개 고르기` · 설교 · 서재)는 2단계 경로 그대로이고, 같은 창에서 형식만 고른다.
 - **재사용(새로 만들지 않음)**: 2단계 `mdExport.ts` 문서 · `MdExportDialog` · `useMarkdownIO` · 고르기 막대 · `zip.ts`, `sanitizeRich` · `richForPrint` · `mdToHtml`, 설교 인쇄 `sermon/print.ts`(용지 · 여백 · 글꼴 · `@page`) · `.sp` 인쇄 CSS · `whenImagesReady`, 성경 본문 `resolveRefs`, JSON 백업(`data/backup.ts`) 그대로.
 - **새 파일**: `src/lib/docx.ts`(OOXML 직접 작성) · `src/lib/docModel.ts`(문서 구성 · 머리 정보 · 성경 본문 글) · `src/components/export/`(`ExportCenter.tsx` 통합 창 · `binder.ts` 자료 목록/범위 · `DocPrint.tsx` 인쇄 · `export.css`) · `tests/binder-export.cjs` · `tests/lib/docx-check.py`.
 - **고친 파일**: `lib/mdExport.ts`(HTML 대상 모드 · 개인 필기 문서 · 성경 본문 블록), `components/markdown/MdExport.tsx`(형식 단추 · 문서 구성 · 용지 · 미리보기 · 분할), `useMarkdownIO.tsx`(통합 창 연결 · 성경 본문 · 아이디어는 `peek` 로 읽기만), `ideas/useIdeas.ts`(`peek` 추가), `SettingsPanel.tsx` · `App.tsx`(단추 · 연결), `data/backup.ts` · `library/model.ts`(아래 결함 2), `package.json`(`test:binder-export`).
@@ -389,8 +390,17 @@ main(동기화 #16 · #18) 병합 · 도구 모음 사진 아이콘 추가 뒤 �
   2. **JSON 백업 복원에서 장 개요 단락의 성경 범위(`refs`)가 빠짐(기존 결함)**: 백업 파일에는 있으나 복원 정규화가 `text · title · page · printed · kind` 만 남겼음 → `normalizeRanges` 로 검증해 함께 복원. (복원 전후 Word 비교 시험으로 발견)
   3. 연구 노트 서식 본문의 제목 단계가 문서 제목(제목 1) 아래에서 건너뜀 → 가장 높은 제목을 제목 2(설교 원고는 3)로 맞춤.
   4. 2단계 시험이 읽는 손실 안내 이름이 바뀜 → Markdown 에서는 기존 이름 그대로.
+  6. 설정 화면 절 순서(동기화 → 백업) 회귀 → 새 절을 백업 뒤로.
   5. 시험 증거: 창이 열리는 효과(0.15초) 도중 화면을 찍어 반투명으로 보임 → 효과가 끝난 뒤 찍도록 시험 보강(앱 결함 아님).
-- **로컬 시험** — RESULTS_PLACEHOLDER
+- **로컬 시험** — **새 `binder-export` 31/31** (최종 빌드 `index-CwDiuybi.js`)
+  - Word 혼합 8개: 문단 128 · 표 1(가로/세로 병합 · 머리 줄) · 링크 3 · 50KB, 오른쪽→왼쪽 묶음 4 · bidi 문단 3, python-docx 편집 후 다시 열림, LibreOffice 변환 8쪽.
+  - 인쇄 A4 210×297mm 8쪽 · A5 148×210mm 8쪽 (히브리어 · 헬라어 글꼴 내장, 앱 UI 없음).
+  - 대량: 아이디어 300개 + 장문 약 6만 자 → Word 3부 · 인쇄 4부, 3부 만들기 366ms · 1부 484KB · 힙 23MB.
+  - JSON 백업 → 새 프로필 복원 → 같은 Word(128문단 같음). 원본 7KB 전체 비교 같음. 위험 코드 실행 0 · 외부 요청 0 · 콘솔 오류 0.
+  - 회귀(같은 코드, 설정 화면 절 순서만 다른 직전 빌드): markdown 38 · ideas 35 · e2e 32 · editor 29 · marks 27 · research 42 · sermon 55 · library 36 · selection 14 · explore 23 · guide 14 · sermon-print 11 · editor-format 19 · research-paste 23 · images 35 · ai-import 15 · chatgpt-diagram 15 · tts 21 · research-history 10 · general-research 21 · orig-fonts 11 · research-colors 17 · curve-link 16 · theme 15 · visual-qa 44 · sermon-edit 84 · sync 24 · image-sync 24(가짜 서버 빌드) — **750/750**, 새 시험 포함 **781/781**.
+    - 처음 실행에서 `sync` 23/24: 설정 화면에서 ‘개인 클라우드 동기화’ 바로 다음이 ‘백업과 복원’ 이어야 하는데 새 ‘내보내기 · 인쇄’ 절이 끼어듦 → 새 절을 ‘백업과 복원’ 뒤로 옮김(기존 순서 그대로).
+    - 옮긴 뒤 최종 빌드에서 다시: binder-export 31 · markdown 38 · visual-qa 44 · guide 14 · e2e 32 · sync 24 모두 통과.
+  - **PWA 갱신 · 기존 자료 보존**(main `b968d25` 빌드 `index-DbCKjZKl.js` → 최종 빌드, 같은 격리 프로필): 이전 판에 합성 자료 7종 넣고 화면 확인 2/2 → `sw-update` **11/11**(새 서비스 워커 · 이전 번들 제거 · IndexedDB 완전 일치 · 오프라인) → 새 판에서 이전 판 자료 8개가 통합 목록에 · Word 내려받기 · 인쇄 호출 뒤 원본 그대로 **6/6**.
 - **실제 출력 확인(눈으로)**: `docs/samples/binder/`(Word · LibreOffice 변환 PDF · 인쇄 A4/A5 PDF · 성경 본문 포함 Word · 개별 연구 노트 Word), `docs/screenshots/binder/`(`word-libreoffice-1.png` · `print-A4-*.png` · `print-A5-*.png` · 창 화면 1440 · 820 · 390 · 320 × 테마). 히브리어 오른쪽→왼쪽 · 발음 기호, 헬라어, 표 병합 · 칸 색, 그림 · 캡션, 링크 주소 표기, 앱 UI 없음 확인.
 - **HOLD** (검증하지 않음 — PASS 로 보고하지 않는다)
   - **PDF 직접 생성은 구현하지 않음**: PDF 는 브라우저 인쇄 창의 ‘PDF로 저장’ 으로 만든다. 시험은 Chromium 인쇄 매체 PDF(`page.pdf`)로 대신 확인했다 — 실제 브라우저 인쇄 창 · 실제 프린터 · Safari/iOS 인쇄는 확인하지 않았다.
