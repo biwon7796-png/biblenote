@@ -199,7 +199,8 @@ export async function pendingCount(): Promise<number> {
 }
 
 /** 한 번 동기화 (받기 → 합치기 → 보내기). 앱은 호출 전에 저장 대기열을 비운다(flushSaves). */
-export async function syncOnce(api: Api, userId: string, email?: string): Promise<SyncReport> {
+/** readOnly: 받기만 하고 보내지 않는다 (이용 기간 만료 · 클라우드 쓰기 없는 플랜 — 바뀐 것은 이 기기에 남아 다시 구독하면 보냄) */
+export async function syncOnce(api: Api, userId: string, email?: string, opts: { readOnly?: boolean } = {}): Promise<SyncReport> {
   const st = await loadState();
   if (st.userId && st.userId !== userId) throw new AccountMismatch(st.email ?? st.userId);
   st.userId = userId;
@@ -319,7 +320,7 @@ export async function syncOnce(api: Api, userId: string, email?: string): Promis
   }
 
   // 2) 보내기 (바뀐 것만, 200 건씩) — 그사이 다른 기기가 보냈으면 충돌로 돌아와 다시 처리 (최대 3번)
-  for (let round = 0; round < 3; round++) {
+  for (let round = 0; round < (opts.readOnly ? 0 : 3); round++) {
     const fresh = await collect(st.scopes);
     const items: PushItem[] = [];
     for (const [key, l] of fresh) {

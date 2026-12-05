@@ -30,6 +30,7 @@
     "test:images": "node tests/images.cjs",
     "test:image-sync": "node tests/image-sync.cjs",
     "test:ai-import": "node tests/ai-import.cjs",
+    "test:cloud-plans": "node tests/cloud-plans.cjs",
     "test:chatgpt-diagram": "node tests/chatgpt-diagram.cjs"
   },
   "dependencies": {

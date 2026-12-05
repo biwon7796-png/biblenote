@@ -1,8 +1,12 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { STATUS_LABEL, type SyncApi } from '../sync/useSync';
 import { downloadBackup } from '../data/backup';
 import { getAll, getAllSermons } from '../data/db';
 import { CLOUD_BUDGET, LEVELS, ORPHAN_DAYS, type Cleanup } from '../sync/imageSync';
+import type { Me, Plan } from '../sync/client';
+
+const CloudAdmin = lazy(() => import('./CloudAdmin'));
+const PLAN_NAME: Record<Plan, string> = { ADMIN: '관리자', PREMIUM: '프리미엄', TRIAL: '체험', FREE: '무료 (이 기기 기능)', EXPIRED: '만료', NONE: '승인 전' };
 
 const fmt = (iso?: string) => (iso ? new Date(iso).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '없음');
 const KIND: Record<string, string> = { study: '연구 노트', note: '필기', underline: '밑줄', sermon: '설교' };
@@ -50,6 +54,8 @@ export function SyncSection({ sync, toast }: { sync: SyncApi; toast: (m: string)
               </>
             )}
           </p>
+
+          {sync.me && <PlanPanel me={sync.me} sync={sync} toast={toast} />}
 
           {status === 'consent' && <ConsentPanel sync={sync} toast={toast} />}
 
@@ -365,6 +371,53 @@ function ImageSync({ sync, toast }: { sync: SyncApi; toast: (m: string) => void 
                 </button>
               </div>
             </div>
+          )}
+        </details>
+      )}
+    </div>
+  );
+}
+
+/** 이용 권한 · 사용량 (서버가 판단) · 받기 전용 안내 · 관리자 기능 */
+function PlanPanel({ me, sync, toast }: { me: Me; sync: SyncApi; toast: (m: string) => void }) {
+  const [adminOpen, setAdminOpen] = useState(false);
+  const until = me.cloud_until ? new Date(me.cloud_until).toLocaleDateString('ko-KR') : null;
+  const pct = (a: number, b: number) => (b > 0 ? Math.min(100, Math.round((a / b) * 100)) : 100);
+  return (
+    <div className="sync-plan" data-testid="sync-plan" data-plan={me.effective} data-active={me.active ? '1' : '0'}>
+      <p className="sheet-note">
+        이용 권한 <b>{PLAN_NAME[me.effective]}</b>
+        {until && (me.effective === 'TRIAL' || me.effective === 'PREMIUM') && ` · ${until}까지`}
+        {me.effective === 'EXPIRED' && until && ` · ${until}에 끝남`}
+        {me.active && (
+          <>
+            <br />
+            <span data-testid="sync-usage">
+              기록 {me.record_count}건 {mb(me.record_bytes)} / {mb(me.record_quota)} ({pct(me.record_bytes, me.record_quota)}%) · 그림 {me.image_count}개 {mb(me.image_bytes)} / {mb(me.image_quota)} ({pct(me.image_bytes, me.image_quota)}%)
+            </span>
+          </>
+        )}
+      </p>
+      {me.allowed && !me.active && (
+        <div className="sync-warn" role="status" data-testid="sync-readonly">
+          클라우드 이용 기간이 아닙니다. 이 기기의 성경 · 연구 노트 · 설교 기능은 모두 그대로 쓸 수 있고, 아무것도 지워지지 않습니다. 클라우드에 있는 자료는 계속 받아 이 기기에 둘 수 있고, 백업 파일로 내보낼 수 있습니다. 이 기기에서 바꾼 것은 새로 보내지 않고 이 기기에 남아 있다가, 다시 이용하면 이어서 보냅니다.
+          <div className="btn-row">
+            <button type="button" className="btn" onClick={sync.actions.syncNow}>
+              클라우드 자료 받아 오기
+            </button>
+            <button type="button" className="btn" onClick={async () => (await downloadBackup(false), toast('백업 파일을 저장했습니다'))}>
+              백업 파일로 내보내기
+            </button>
+          </div>
+        </div>
+      )}
+      {me.admin && (
+        <details className="sync-more" data-testid="sync-admin" onToggle={(e) => setAdminOpen((e.target as HTMLDetailsElement).open)}>
+          <summary>관리자 — 사용자 · 권한 · 초대</summary>
+          {adminOpen && (
+            <Suspense fallback={<p className="sheet-note sheet-muted">읽는 중…</p>}>
+              <CloudAdmin toast={toast} />
+            </Suspense>
           )}
         </details>
       )}

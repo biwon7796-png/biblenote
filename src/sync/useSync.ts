@@ -2,12 +2,12 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { getDB } from '../data/db';
 import { createBackup } from '../data/backup';
 import { setMissingReason } from '../editor/images';
-import { AuthExpired, completeLogin, imageStorage, loadSession, logout as signOut, rpc, startLogin, syncConfigured, type Session } from './client';
+import { AuthExpired, completeLogin, fetchMe, NotAllowed, imageStorage, loadSession, logout as signOut, QuotaFull, ReadOnly, rpc, startLogin, syncConfigured, type Me, type Session } from './client';
 import { AccountMismatch, CloudWiped, loadState, pendingCount, resetSyncMarks, saveState, syncOnce, type Api, type PushItem, type PushResult, type SyncReport, type SyncState } from './engine';
 import { cloudEntry, FAIL_TEXT, loadFails } from './imageIndex';
 import { cleanupCandidates, imageInfo, imagesChanged, imageWork, runCleanup, syncImages, type Cleanup, type ImageInfo } from './imageSync';
 
-export type SyncStatus = 'off' | 'consent' | 'syncing' | 'synced' | 'pending' | 'offline' | 'conflict' | 'error' | 'account' | 'expired';
+export type SyncStatus = 'off' | 'consent' | 'syncing' | 'synced' | 'pending' | 'offline' | 'conflict' | 'error' | 'account' | 'expired' | 'readonly';
 export const STATUS_LABEL: Record<SyncStatus, string> = {
   off: '이 기기에만 저장',
   consent: '동기화 시작 전 — 확인 필요',
@@ -19,6 +19,7 @@ export const STATUS_LABEL: Record<SyncStatus, string> = {
   error: '동기화 오류 — 기기에 저장됨',
   account: '계정 확인 필요',
   expired: '다시 로그인 필요',
+  readonly: '받기 전용 — 클라우드 이용 기간 아님',
 };
 
 const api: Api = {
@@ -55,7 +56,11 @@ export function useSync(p: { flush: () => void; onApplied: () => void; toast: (m
   const [mismatch, setMismatch] = useState<string | null>(null);
   const [images, setImages] = useState<ImageInfo | null>(null);
   const [progress, setProgress] = useState<{ dir: 'up' | 'down'; done: number; total: number } | null>(null);
+  /** 서버가 판단한 이용 권한 · 사용량 (플랜 기능이 없는 서버면 null) */
+  const [me, setMe] = useState<Me | null>(null);
   const busy = useRef(false);
+  /** 받기 전용 상태 (보낼 변경이 있어도 자주 다시 시도하지 않음 — 몇 분마다 받기만) */
+  const ro = useRef(false);
   const retryNext = useRef(false);
   const again = useRef<boolean | 'auto'>(false);
   const cb = useRef(p);
@@ -118,19 +123,26 @@ export function useSync(p: { flush: () => void; onApplied: () => void; toast: (m
           await (await getDB()).put('meta', { key: PREBACKUP, value: backup });
           await saveState({ ...st0, preBackupAt: backup.exportedAt });
         }
-        const r = await syncOnce(api, s.user.id, s.user.email);
+        // 이용 권한은 서버가 판단한다 — 살아 있지 않으면 받기만 (자료는 이 기기에 남고 다시 구독하면 이어서 보냄)
+        const m = await fetchMe();
+        setMe(m);
+        // 허용 목록 밖(승인 전) — 예전처럼 ‘아직 허용되지 않음’ 으로 알린다
+        if (m && !m.allowed) throw new NotAllowed();
+        const readOnly = !!m && !m.active;
+        ro.current = readOnly;
+        const r = await syncOnce(api, s.user.id, s.user.email, { readOnly });
         if (r.changedLocal) cb.current.onApplied();
         // 그림 파일 (사용자가 켠 경우만) — 노트 동기화가 끝난 다음 (같은 계정 · 클라우드 삭제 확인 뒤)
         let ir: Awaited<ReturnType<typeof syncImages>> | null = null;
         const s1 = await loadState();
         if (s1.images?.on) {
           try {
-            ir = await syncImages(api, imageStorage(s.user.id), { scopes: s1.scopes, device: s1.deviceId, seen: s1.lastRev, retry: retryNext.current, onProgress: setProgress });
+            ir = await syncImages(api, imageStorage(s.user.id), { scopes: s1.scopes, device: s1.deviceId, seen: s1.lastRev, retry: retryNext.current, onProgress: setProgress, upload: !readOnly, quota: m ? m.image_quota : undefined });
             retryNext.current = false;
             const s2 = await loadState();
-            await saveState({ ...s2, images: { ...s2.images!, lastSync: new Date().toISOString(), lastError: ir.paused ? '클라우드 무료 용량이 거의 차 새 그림 올리기를 멈췄습니다' : undefined } });
+            await saveState({ ...s2, images: { ...s2.images!, lastSync: new Date().toISOString(), lastError: ir.paused ? '클라우드 저장 한도에 가까워 새 그림 올리기를 멈췄습니다' : undefined } });
           } catch (e) {
-            if (e instanceof CloudWiped || e instanceof AuthExpired) throw e;
+            if (e instanceof CloudWiped || e instanceof AuthExpired || e instanceof ReadOnly) throw e;
             const s2 = await loadState();
             await saveState({ ...s2, images: { ...s2.images!, lastError: (e as Error).message } });
             if (manual) cb.current.toast(`그림을 동기화하지 못했습니다 — ${(e as Error).message}. 그림은 이 기기에 그대로 있습니다`);
@@ -139,8 +151,9 @@ export function useSync(p: { flush: () => void; onApplied: () => void; toast: (m
           }
         }
         const { st, n, ni } = await refreshInfo();
-        setStatus(st.conflicts.length ? 'conflict' : n || ni ? 'pending' : 'synced');
-        if (manual || r.conflicts || r.restoredEdits) {
+        setStatus(st.conflicts.length ? 'conflict' : readOnly ? 'readonly' : n || ni ? 'pending' : 'synced');
+        if (manual && readOnly) cb.current.toast(`받기만 했습니다${r.pulled ? ` (받음 ${r.pulled})` : ''} — 클라우드 이용 기간이 아니어서 이 기기 변경은 보내지 않았습니다. 자료는 이 기기에 그대로 있습니다`);
+        else if (manual || r.conflicts || r.restoredEdits) {
           const bits = [r.pulled && `받음 ${r.pulled}`, r.pushed && `보냄 ${r.pushed}`, ir?.up && `그림 올림 ${ir.up}`, ir?.down && `그림 받음 ${ir.down}`, ir?.failed && `그림 실패 ${ir.failed}`, r.merged && `자동 병합 ${r.merged}`, r.conflicts && `충돌 ${r.conflicts} (양쪽 보존)`, r.restoredEdits && `삭제·수정 엇갈림 ${r.restoredEdits} (수정본 살림)`].filter(Boolean);
           cb.current.toast(`동기화 완료${bits.length ? ' — ' + bits.join(' · ') : ' — 바뀐 것 없음'}`);
         }
@@ -154,7 +167,14 @@ export function useSync(p: { flush: () => void; onApplied: () => void; toast: (m
           setMismatch(e.previous);
           setStatus('account');
         } else if (e instanceof AuthExpired) setStatus('expired');
-        else {
+        else if (e instanceof ReadOnly) {
+          // 동기화하는 사이에 기간이 끝남 — 다음부터 받기만
+          ro.current = true;
+          setMe((x) => (x ? { ...x, active: false } : x));
+          setStatus('readonly');
+          if (manual) cb.current.toast(e.message);
+        } else {
+          if (e instanceof QuotaFull) void fetchMe().then(setMe, () => {});
           setStatus(navigator.onLine ? 'error' : 'offline');
           const st = await loadState();
           await saveState({ ...st, lastError: (e as Error).message });
@@ -189,6 +209,7 @@ export function useSync(p: { flush: () => void; onApplied: () => void; toast: (m
       }
       const s = await loadSession();
       setSession(s);
+      if (s) void fetchMe().then(setMe, () => {});
       const { st } = await refreshInfo();
       if (s && st.auto) void run();
       else setStatus(s ? 'pending' : 'off');
@@ -209,6 +230,7 @@ export function useSync(p: { flush: () => void; onApplied: () => void; toast: (m
       if (document.visibilityState !== 'visible' || busy.current) return;
       const { n, ni } = await refreshInfo();
       if (!navigator.onLine) return setStatus('offline');
+      if (ro.current) return;
       if (auto() && n + ni > 0) void run();
       else if (n + ni > 0) setStatus('pending');
     }, 15000);
@@ -331,6 +353,12 @@ export function useSync(p: { flush: () => void; onApplied: () => void; toast: (m
       await refreshInfo();
       return n;
     },
+    /** 이용 권한 · 사용량 다시 읽기 */
+    refreshMe: async () => {
+      const m = await fetchMe().catch(() => null);
+      setMe(m);
+      return m;
+    },
     downloadPreBackup: async () => {
       const v = (await (await getDB()).get('meta', PREBACKUP))?.value;
       if (!v) return;
@@ -342,6 +370,6 @@ export function useSync(p: { flush: () => void; onApplied: () => void; toast: (m
       setTimeout(() => (a.remove(), URL.revokeObjectURL(a.href)), 1500);
     },
   };
-  return { configured, session, state, pending, images, progress, status: configured && session ? (online ? status : 'offline') : 'off', mismatch, actions };
+  return { configured, session, state, pending, images, progress, me, status: configured && session ? (online ? status : 'offline') : 'off', mismatch, actions };
 }
 export type SyncApi = ReturnType<typeof useSync>;

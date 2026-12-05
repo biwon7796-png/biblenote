@@ -113,13 +113,75 @@ async function authed(call: (tok: string) => Promise<Response>): Promise<Respons
   }
   return r;
 }
-export type RpcName = 'bn_pull' | 'bn_push' | 'bn_wipe' | 'bn_image_usage';
+export type RpcName = 'bn_pull' | 'bn_push' | 'bn_wipe' | 'bn_image_usage' | 'bn_me' | 'bn_admin_users' | 'bn_admin_set' | 'bn_admin_invite' | 'bn_admin_revoke_invite';
+/** 이용 기간이 끝났거나 클라우드 쓰기가 없는 플랜 — 받기 · 내보내기만 (서버 bn_push 의 'bn_read_only') */
+export class ReadOnly extends Error {
+  constructor() {
+    super('이용 기간이 끝나 클라우드에 새로 보내지 않습니다 (받기 · 내보내기는 가능)');
+  }
+}
+/** 이 계정 또는 프로젝트 전체의 클라우드 저장 한도에 이름 (서버 'bn_quota') */
+export class QuotaFull extends Error {
+  constructor() {
+    super('클라우드 저장 한도에 이르러 새 자료를 보내지 못했습니다');
+  }
+}
+/** 서버가 돌려준 BibleNote 오류 코드 → 사용자에게 보일 말 (관리자 기능) */
+const SERVER_MSG: Record<string, string> = {
+  bn_admin_only: '관리자만 할 수 있습니다',
+  bn_not_self: '자기 계정의 플랜은 여기서 바꿀 수 없습니다',
+  bn_admin_protected: '관리자 계정은 여기서 바꿀 수 없습니다',
+  bn_bad_plan: '알 수 없는 플랜입니다',
+  bn_trial_needs_end: '체험은 끝나는 날짜가 필요합니다',
+  bn_no_user: '그런 사용자가 없습니다',
+};
 /** 로그인한 사용자 권한으로 RPC 호출 */
 export async function rpc<T>(fn: RpcName, body: unknown): Promise<T> {
   const r = await authed((tok) => fetch(`${SYNC_URL}/rest/v1/rpc/${fn}`, { method: 'POST', headers: { apikey: ANON, Authorization: `Bearer ${tok}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body) }));
-  if (r.status === 403) throw new NotAllowed();
-  if (!r.ok) throw new Error(`동기화 서버 오류 (${r.status})`);
+  if (!r.ok) {
+    const msg = String(((await r.json().catch(() => null)) as { message?: string } | null)?.message ?? '');
+    if (msg === 'bn_read_only') throw new ReadOnly();
+    if (msg === 'bn_quota') throw new QuotaFull();
+    if (SERVER_MSG[msg]) throw new Error(SERVER_MSG[msg]);
+    if (r.status === 403) throw new NotAllowed();
+    if (r.status === 404) throw new MissingRpc(fn);
+    if (r.status === 400 && /violates check constraint|invalid input/i.test(msg)) throw new Error('값이 허용 범위를 벗어났습니다');
+    throw new Error(`동기화 서버 오류 (${r.status})`);
+  }
   return (await r.json()) as T;
+}
+/** 서버에 아직 없는 함수 (예: 플랜 기능 적용 전 서버) */
+export class MissingRpc extends Error {
+  constructor(fn: string) {
+    super(`서버에 ${fn} 기능이 아직 없습니다`);
+  }
+}
+
+/** 이 계정의 이용 권한 · 사용량 (서버가 판단 — supabase/migrations/0006_bn_cloud_plans.sql) */
+export type Plan = 'FREE' | 'TRIAL' | 'PREMIUM' | 'EXPIRED' | 'ADMIN' | 'NONE';
+export interface Me {
+  allowed: boolean;
+  plan: Plan;
+  effective: Plan;
+  cloud_until: string | null;
+  active: boolean;
+  admin: boolean;
+  image_quota: number;
+  record_quota: number;
+  image_bytes: number;
+  image_count: number;
+  record_bytes: number;
+  record_count: number;
+  project: { image_bytes: number; image_limit: number; record_bytes: number; record_limit: number };
+}
+/** 내 상태 — 플랜 기능이 없는 서버면 null (그때는 예전처럼 허용 목록만으로 동작) */
+export async function fetchMe(): Promise<Me | null> {
+  try {
+    return await rpc<Me>('bn_me', {});
+  } catch (e) {
+    if (e instanceof MissingRpc) return null;
+    throw e;
+  }
 }
 
 /**

@@ -130,7 +130,7 @@ export const imagesChanged = (ids?: string[]) => dispatchEvent(new CustomEvent('
  * 한 번: 올릴 것 올리고 → 받을 것 받는다. engine.syncOnce 가 성공한 다음에만 부른다 (같은 계정 · 클라우드 삭제 확인 뒤).
  * @param seen 이 기기가 받아 본 마지막 판 (삭제와 겹친 업로드 거절용)
  */
-export async function syncImages(api: Api, store: ImageStorage, o: { scopes: Scopes; device: string; seen: number; retry?: boolean; onProgress?: Progress }): Promise<ImageReport> {
+export async function syncImages(api: Api, store: ImageStorage, o: { scopes: Scopes; device: string; seen: number; retry?: boolean; onProgress?: Progress; upload?: boolean; quota?: number }): Promise<ImageReport> {
   const rep: ImageReport = { up: 0, down: 0, skipped: 0, failed: 0 };
   const [local, used, cloud] = await Promise.all([localImages(), usedImageIds(o.scopes), cloudIndex()]);
   let fails = await loadFails();
@@ -152,7 +152,8 @@ export async function syncImages(api: Api, store: ImageStorage, o: { scopes: Sco
   for (const c of cloud.values()) if (!c.deleted) cloudBytes += c.size ?? 0;
 
   // 1) 올리기 — 클라우드 파일 먼저, 그다음 그림 정보 기록 (기록이 있으면 파일도 있다)
-  const ups = [...used].filter((id) => local.has(id) && !live(cloud.get(id)) && !(STICKY.includes(fails[id]?.reason as FailReason)));
+  // 올리기는 이용 권한이 있을 때만 (upload === false → 받기만)
+  const ups = o.upload === false ? [] : [...used].filter((id) => local.has(id) && !live(cloud.get(id)) && !(STICKY.includes(fails[id]?.reason as FailReason)));
   for (const [i, id] of ups.entries()) {
     o.onProgress?.({ dir: 'up', done: i, total: ups.length });
     const l = local.get(id)!;
@@ -165,7 +166,8 @@ export async function syncImages(api: Api, store: ImageStorage, o: { scopes: Sco
       await setFail(id, 'up', 'too-big');
       continue;
     }
-    if ((cloudBytes + size) / CLOUD_BUDGET >= LEVELS.stop) {
+    // 무료 플랜 보호 단계 또는 이 계정의 그림 한도 (서버가 정한 값) 중 낮은 쪽
+    if ((cloudBytes + size) / CLOUD_BUDGET >= LEVELS.stop || (o.quota != null && cloudBytes + size > o.quota)) {
       // 무료 용량 보호: 새 그림 올리기만 멈춘다 (받기 · 노트 동기화는 계속)
       rep.paused = 'quota';
       for (const rest of ups.slice(i)) fails[rest] = { dir: 'up', reason: 'quota', at: now(), tries: (fails[rest]?.tries ?? 0) + 1 };
