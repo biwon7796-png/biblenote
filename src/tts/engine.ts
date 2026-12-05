@@ -4,7 +4,7 @@
  * 음성은 기기·브라우저가 실제로 알려 주는 목록(getVoices)만 쓴다. 브라우저 이름으로 ‘자연 음성이 있다’ 고 단정하지 않는다.
  *  - localService = true  → 기기 내장 음성 (오프라인에서도 낭독 가능)
  *  - localService = false → 온라인 음성 (인터넷 필요, 읽을 본문이 음성 서비스 제공자에게 전송될 수 있음)
- * 성별은 API 가 알려 주지 않는다 → 널리 알려진 음성 이름일 때만 표시하고, 그 밖에는 ‘알 수 없음’.
+ * 성별은 API가 알려 주지 않으므로 공식 음성 목록과 일치할 때만 표시한다.
  */
 export interface VoiceInfo {
   id: string;
@@ -17,36 +17,40 @@ export interface VoiceInfo {
   voice: SpeechSynthesisVoice;
 }
 
-/** 널리 알려진 한국어 음성 이름 → 성별 (목록에 없으면 표시하지 않음) */
-const KNOWN_GENDER: [RegExp, '여성' | '남성'][] = [
-  [/sun-?hi|선희/i, '여성'],
-  [/in-?joon|인준/i, '남성'],
-  [/hyunsu|현수/i, '남성'],
-  [/ji-?min|지민/i, '여성'],
-  [/seo-?hyeon|서현/i, '여성'],
-  [/bong-?jin|봉진/i, '남성'],
-  [/gook-?min|국민/i, '남성'],
-  [/yu-?jin|유진/i, '여성'],
-  [/heami|해미/i, '여성'],
-  [/yuna|유나/i, '여성'],
-  [/sora|소라/i, '여성'],
-  [/minsu|민수/i, '남성'],
-];
+// Microsoft의 Windows 및 Azure 공개 음성 목록에 있는 한국어 모델만 사용한다.
+const MICROSOFT_GENDER = new Map<string, NonNullable<VoiceInfo['gender']>>([
+  ['sunhi', '여성'], ['injoon', '남성'], ['hyunsu', '남성'], ['jimin', '여성'],
+  ['seohyeon', '여성'], ['bongjin', '남성'], ['gookmin', '남성'], ['yujin', '여성'],
+  ['heami', '여성'], ['soonbok', '여성'], ['haena', '여성'],
+]);
+
+function knownGender(voice: SpeechSynthesisVoice): VoiceInfo['gender'] {
+  const microsoftName = /^Microsoft\s+([a-z]+)(?:\s+(?:Online\s+)?\(Natural\))?(?:\s+[-–]\s+Korean\s+\((?:Korea|Korean)\))?$/i;
+  const modelId = /^ko-KR-([a-z]+?)(?:MultilingualNeural|Neural|:DragonHDLatestNeural|:MAI-Voice-2)$/i;
+  const model = microsoftName.exec(voice.name)?.[1] ?? modelId.exec(voice.name)?.[1] ?? modelId.exec(voice.voiceURI)?.[1];
+  return model ? MICROSOFT_GENDER.get(model.toLowerCase()) ?? null : null;
+}
 
 export const ttsSupported = () => typeof window !== 'undefined' && 'speechSynthesis' in window && typeof SpeechSynthesisUtterance !== 'undefined';
 
-/** 한국어 음성 목록 (기기가 늦게 알려 주는 경우 voiceschanged 를 최대 3초 기다림) */
-export function loadVoices(): Promise<VoiceInfo[]> {
-  if (!ttsSupported()) return Promise.resolve([]);
+/** 목록이 처음 나타나거나 갱신될 때마다 알린다. 처음 빈 목록은 최대 3초 기다린다. */
+export function watchVoices(onChange: (voices: VoiceInfo[]) => void): () => void {
   const synth = window.speechSynthesis;
-  const read = () => toInfo(synth.getVoices());
-  const now = read();
-  if (synth.getVoices().length) return Promise.resolve(now);
-  return new Promise((res) => {
-    const done = () => (synth.removeEventListener('voiceschanged', done), res(read()));
-    synth.addEventListener('voiceschanged', done);
-    window.setTimeout(done, 3000);
-  });
+  let reported = false;
+  const read = (force = false) => {
+    const voices = synth.getVoices();
+    if (!reported && !force && !voices.length) return;
+    reported = true;
+    onChange(toInfo(voices));
+  };
+  const changed = () => read();
+  synth.addEventListener('voiceschanged', changed);
+  read();
+  const timer = window.setTimeout(() => { if (!reported) read(true); }, 3000);
+  return () => {
+    window.clearTimeout(timer);
+    synth.removeEventListener('voiceschanged', changed);
+  };
 }
 
 function toInfo(all: SpeechSynthesisVoice[]): VoiceInfo[] {
@@ -62,7 +66,7 @@ function toInfo(all: SpeechSynthesisVoice[]): VoiceInfo[] {
       if (v.default) score += 5;
       if (v.localService) score += 3;
       if (/compact|espeak/i.test(name)) score -= 20;
-      return { id: v.voiceURI || name, name, lang: v.lang, local: v.localService, gender: KNOWN_GENDER.find(([re]) => re.test(name))?.[1] ?? null, score, voice: v };
+      return { id: v.voiceURI || name, name, lang: v.lang, local: v.localService, gender: knownGender(v), score, voice: v };
     })
     .sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
 }

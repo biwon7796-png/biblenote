@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ChapterText } from '../types';
-import { chunks, loadVoices, pickVoice, recommended, speakOnce, speakText, ttsSupported, type VoiceInfo } from './engine';
+import { chunks, pickVoice, recommended, speakOnce, speakText, ttsSupported, watchVoices, type VoiceInfo } from './engine';
 import './tts.css';
 
 /** 저장되는 말씀 듣기 설정 (settings.tts) — 성경 본문·연구 기록과 별개 */
@@ -91,11 +91,12 @@ export function TtsPlayer(p: {
 
   useEffect(() => {
     if (!ttsSupported()) return setVoices([]);
-    void loadVoices().then(setVoices);
+    const unwatch = watchVoices(setVoices);
     const on = () => setOnline(navigator.onLine);
     addEventListener('online', on);
     addEventListener('offline', on);
     return () => {
+      unwatch();
       removeEventListener('online', on);
       removeEventListener('offline', on);
     };

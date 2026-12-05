@@ -11,9 +11,10 @@ const fs = require('fs');
 const path = require('path');
 
 const URL = process.env.APP_URL || 'http://localhost:4173/';
-const OUT = path.join(__dirname, '../docs/screenshots');
+const OUT = process.env.TTS_TEST_OUTPUT || path.join(__dirname, '../docs/screenshots');
 const TMP = path.join(__dirname, '../.test-output');
 fs.mkdirSync(TMP, { recursive: true });
+fs.mkdirSync(OUT, { recursive: true });
 
 const results = [];
 async function check(name, fn) {
@@ -33,11 +34,14 @@ const assert = (c, m) => { if (!c) throw new Error(m); };
 /** 시험용 음성 엔진 (소리 없음). voices: 이 기기가 알려 준다고 가정하는 목록 */
 function fakeSpeech(voices) {
   return `(() => {
-    const voices = ${JSON.stringify(voices)}.map((v) => ({ ...v, voiceURI: v.voiceURI ?? v.name, default: !!v.default }));
+    const normalize = (list) => list.map((v) => ({ ...v, voiceURI: v.voiceURI ?? v.name, default: !!v.default }));
+    let voices = normalize(${JSON.stringify(voices)});
     const T = (window.__tts = { log: [], failNext: null, msPerChar: 2, speaking: null });
     class U { constructor(t) { this.text = t; this.rate = 1; this.volume = 1; this.voice = null; this.lang = ''; } }
     window.SpeechSynthesisUtterance = U;
     const L = {};
+    T.setVoices = (list) => { voices = normalize(list); for (const f of L.voiceschanged ?? []) f(new Event('voiceschanged')); };
+    T.voiceListeners = () => L.voiceschanged?.length ?? 0;
     let q = [];
     const next = () => {
       if (T.speaking || !q.length) return;
@@ -329,6 +333,51 @@ const idb = (p) => p.evaluate(() => new Promise((res) => { const r = indexedDB.o
     const t = await q.locator('.tts-none').innerText({ timeout: 8000 });
     await c2.close();
     assert(t.includes('한국어 음성'), t);
+  });
+
+  await check('재생기를 열어 둔 채 늦게 추가·제거되는 한국어 음성 반영 및 닫을 때 구독 해제', async () => {
+    const context = await browser.newContext();
+    try {
+      await context.addInitScript(fakeSpeech([]));
+      const page = await context.newPage();
+      await page.goto(URL);
+      await page.locator('.ch-listen').click();
+      await page.locator('.tts-none').waitFor({ timeout: 8000 });
+      await page.evaluate((list) => window.__tts.setVoices(list), VOICES);
+      await page.getByRole('button', { name: '일시정지' }).click();
+      await page.getByRole('button', { name: '음성·반복·타이머 설정' }).click();
+      await page.locator('.tts-vname').filter({ hasText: 'SunHi' }).waitFor();
+      await clearLog(page);
+      await page.evaluate((list) => window.__tts.setVoices(list), [VOICES[1]]);
+      await page.locator('.tts-vname').filter({ hasText: 'SunHi' }).waitFor({ state: 'detached' });
+      assert(await page.locator('.tts-vname').count() === 1 && !(await log(page)).length, '목록만 바뀌어야 함');
+      assert(await page.evaluate(() => window.__tts.voiceListeners()) === 1, '음성 구독 수');
+      await page.getByRole('button', { name: '말씀 듣기 닫기' }).click();
+      await page.waitForFunction(() => window.__tts.voiceListeners() === 0);
+    } finally { await context.close(); }
+  });
+
+  await check('공식 Microsoft 모델이 확인될 때만 성별 표기', async () => {
+    const context = await browser.newContext();
+    try {
+      const fixtures = [VOICES[0], VOICES[1], VOICES[2],
+        { name: 'Microsoft InJoon Online (Natural) - Korean (Korea)', lang: 'ko-KR', localService: false },
+        { name: 'Studio SunHi', lang: 'ko-KR', localService: true },
+        { name: 'Microsoft InJoon Clone', lang: 'ko-KR', localService: true },
+        { name: '표시 이름 검증', voiceURI: 'ko-KR-HyunsuMultilingualNeural', lang: 'ko-KR', localService: false },
+      ];
+      await context.addInitScript(fakeSpeech(fixtures));
+      const page = await context.newPage();
+      await page.goto(URL);
+      await page.locator('.ch-listen').click();
+      await page.getByRole('button', { name: '음성·반복·타이머 설정' }).click();
+      const labels = await page.locator('.tts-voice').evaluateAll((rows) => Object.fromEntries(rows.map((row) => [
+        row.querySelector('.tts-vname').textContent,
+        [...row.querySelectorAll('.tts-tag')].map((tag) => tag.textContent).find((tag) => tag === '남성' || tag === '여성') ?? null,
+      ])));
+      const expected = ['여성', '여성', null, '남성', null, null, '남성'];
+      assert(fixtures.every((fixture, i) => labels[fixture.name] === expected[i]), JSON.stringify(labels));
+    } finally { await context.close(); }
   });
 
   // 휴대전화
