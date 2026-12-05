@@ -102,7 +102,35 @@ export interface ZipEntry {
 }
 
 /** ZIP 목록 (중앙 디렉터리 기준). 지원하지 않는 항목은 skipped 에 이름을 남긴다 */
-export async function readZip(buf: ArrayBuffer, limits = { files: 2000, bytes: 200 * 1024 * 1024 }): Promise<{ entries: ZipEntry[]; skipped: string[] }> {
+/** 안전하지 않은 이름: 절대 경로 · 드라이브 · 상위 폴더(..) · 제어 문자. 이 앱은 디스크에 풀지 않지만 이름을 경로로 쓰므로 받지 않는다 */
+export function unsafeZipName(name: string): boolean {
+  const n = name.replace(/\\/g, '/');
+  // eslint-disable-next-line no-control-regex
+  return /^\//.test(n) || /^[A-Za-z]:/.test(n) || n.split('/').includes('..') || /[\u0000-\u001f\u007f]/.test(n);
+}
+
+/** 압축 해제 결과를 상한까지만 읽는다 — 목록에 적힌 크기를 속인 압축 폭탄도 상한에서 멈춘다 */
+async function inflateCapped(data: Uint8Array, cap: number): Promise<Uint8Array> {
+  const reader = new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader();
+  const chunks: Uint8Array[] = [];
+  let n = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    n += value.length;
+    if (n > cap) {
+      await reader.cancel().catch(() => {});
+      throw new Error('압축을 푼 크기가 너무 큽니다');
+    }
+    chunks.push(value);
+  }
+  const out = new Uint8Array(n);
+  let o = 0;
+  for (const c of chunks) (out.set(c, o), (o += c.length));
+  return out;
+}
+
+export async function readZip(buf: ArrayBuffer, limits = { files: 2000, bytes: 200 * 1024 * 1024, entry: 50 * 1024 * 1024 }): Promise<{ entries: ZipEntry[]; skipped: string[] }> {
   const v = new DataView(buf);
   const u8 = new Uint8Array(buf);
   let eocd = -1;
@@ -120,6 +148,8 @@ export async function readZip(buf: ArrayBuffer, limits = { files: 2000, bytes: 2
   const entries: ZipEntry[] = [];
   const skipped: string[] = [];
   let total = 0;
+  // 실제로 풀어 낸 바이트 합계 (목록의 크기 표기를 믿지 않는다)
+  let used = 0;
   for (let i = 0; i < count && p + 46 <= buf.byteLength; i++) {
     if (v.getUint32(p, true) !== 0x02014b50) break;
     const flags = v.getUint16(p + 8, true);
@@ -141,7 +171,11 @@ export async function readZip(buf: ArrayBuffer, limits = { files: 2000, bytes: 2
     })();
     p += 46 + nlen + xlen + clen;
     if (name.endsWith('/')) continue;
-    if (flags & 1 || (method !== 0 && method !== 8) || entries.length >= limits.files || (total += usize) > limits.bytes) {
+    if (unsafeZipName(name)) {
+      skipped.push(`${name} (안전하지 않은 경로)`);
+      continue;
+    }
+    if (flags & 1 || (method !== 0 && method !== 8) || entries.length >= limits.files || usize > limits.entry || (total += usize) > limits.bytes || lho + 30 > buf.byteLength) {
       skipped.push(name);
       continue;
     }
@@ -151,11 +185,14 @@ export async function readZip(buf: ArrayBuffer, limits = { files: 2000, bytes: 2
         const ln = v.getUint16(lho + 26, true);
         const lx = v.getUint16(lho + 28, true);
         const start = lho + 30 + ln + lx;
+        if (v.getUint32(lho, true) !== 0x04034b50 || start + csize > buf.byteLength) throw new Error('ZIP 항목이 손상되었습니다');
         const data = u8.slice(start, start + csize);
-        if (method === 0) return data;
-        const ds = new DecompressionStream('deflate-raw');
-        const out = await new Response(new Blob([data]).stream().pipeThrough(ds)).arrayBuffer();
-        return new Uint8Array(out);
+        // 한 항목: 적힌 크기와 항목 상한 중 작은 쪽 · 전체: 남은 상한까지만
+        const cap = Math.min(usize, limits.entry, limits.bytes - used);
+        const out = method === 0 ? (data.length > cap ? null : data) : await inflateCapped(data, cap);
+        if (!out) throw new Error('압축을 푼 크기가 너무 큽니다');
+        used += out.length;
+        return out;
       },
     });
   }

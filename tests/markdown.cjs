@@ -46,11 +46,11 @@ function makeZip(files, deflate = false) {
   const locals = []; const cds = []; let off = 0;
   for (const f of files) {
     const name = Buffer.from(f.name, 'utf8'); const raw = Buffer.isBuffer(f.data) ? f.data : Buffer.from(f.data, 'utf8');
-    const data = deflate ? zlib.deflateRawSync(raw) : raw; const crc = crc32(raw);
+    const data = deflate ? zlib.deflateRawSync(raw) : raw; const crc = crc32(raw); const usize = f.lie ?? raw.length;
     const lh = Buffer.alloc(30); lh.writeUInt32LE(0x04034b50, 0); lh.writeUInt16LE(20, 4); lh.writeUInt16LE(0x0800, 6); lh.writeUInt16LE(deflate ? 8 : 0, 8);
-    lh.writeUInt32LE(crc, 14); lh.writeUInt32LE(data.length, 18); lh.writeUInt32LE(raw.length, 22); lh.writeUInt16LE(name.length, 26);
+    lh.writeUInt32LE(crc, 14); lh.writeUInt32LE(data.length, 18); lh.writeUInt32LE(usize, 22); lh.writeUInt16LE(name.length, 26);
     const cd = Buffer.alloc(46); cd.writeUInt32LE(0x02014b50, 0); cd.writeUInt16LE(20, 4); cd.writeUInt16LE(20, 6); cd.writeUInt16LE(0x0800, 8); cd.writeUInt16LE(deflate ? 8 : 0, 10);
-    cd.writeUInt32LE(crc, 16); cd.writeUInt32LE(data.length, 20); cd.writeUInt32LE(raw.length, 24); cd.writeUInt16LE(name.length, 28); cd.writeUInt32LE(off, 42);
+    cd.writeUInt32LE(crc, 16); cd.writeUInt32LE(data.length, 20); cd.writeUInt32LE(usize, 24); cd.writeUInt16LE(name.length, 28); cd.writeUInt32LE(off, 42);
     locals.push(lh, name, data); cds.push(cd, name); off += 30 + name.length + data.length;
   }
   const cdBuf = Buffer.concat(cds); const end = Buffer.alloc(22); end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(files.length, 8); end.writeUInt16LE(files.length, 10);
@@ -418,6 +418,50 @@ const STYLED_MD = `# 서식 손실 시험
     return `그림 ${figs}개 → 앱 그림 저장소`;
   });
 
+  await check('ZIP 안전: 압축 폭탄(크기 속임) · 큰 항목 · 위험 경로(.. · 절대 · 드라이브 · \\) 건너뜀 · 같은 이름 그림은 고르지 않음', async () => {
+    const zeros = Buffer.alloc(80 * 1024 * 1024); // 80MB → 압축하면 수십 KB
+    const PNGB = Buffer.from(await page.evaluate(() => { const c = document.createElement('canvas'); c.width = 30; c.height = 30; const g = c.getContext('2d'); g.fillStyle = '#a33'; g.fillRect(0, 0, 30, 30); return c.toDataURL('image/png').split(',')[1]; }), 'base64');
+    const zip = makeZip([
+      { name: '폭탄.md', data: zeros, lie: 1000 },
+      { name: '큰 글.md', data: zeros },
+      { name: '../밖으로.md', data: '# 밖' },
+      { name: '/절대.md', data: '# 절대' },
+      { name: 'C:/드라이브.md', data: '# 드라이브' },
+      { name: 'a\\..\\..\\역슬래시.md', data: '# 역' },
+      { name: '정상/안전한 글.md', data: '# 안전한 글\n\n![[같은 이름.png]]\n\n![](같은%20이름.png)\n' },
+      { name: '정상/같은 이름.png', data: PNG },
+      { name: '다른/같은 이름.png', data: PNGB },
+      { name: '루트 글.md', data: '# 루트 글\n\n![[같은 이름.png]]\n' },
+    ], true);
+    assert(zip.length < 2 * 1024 * 1024, `ZIP ${zip.length}`);
+    await page.locator('.lib.idea').getByRole('button', { name: '가져오기', exact: true }).click();
+    const t0 = Date.now();
+    await importDlg.getByLabel('Markdown 파일').setInputFiles({ name: 'unsafe.zip', mimeType: 'application/zip', buffer: zip });
+    await until(page, async () => (await importDlg.locator('.md-draft').count()) === 2, '안전한 글 2개만', 20000);
+    const ms = Date.now() - t0;
+    const titles = await importDlg.locator('.md-draft-main b').allInnerTexts();
+    assert(titles.sort().join('|') === '루트 글|안전한 글', titles.join('|'));
+    await importDlg.locator('.md-skipped summary').click();
+    const sk = await importDlg.locator('.md-skipped').innerText();
+    for (const k of ['폭탄.md', '큰 글.md', '밖으로.md', '절대.md', '드라이브.md', '역슬래시.md']) assert(sk.includes(k), `건너뜀 목록에 ${k} 없음\n${sk}`);
+    assert(/안전하지 않은 경로/.test(sk) && /너무 큽니다/.test(sk), sk);
+    // 같은 폴더의 그림은 정확히 · 루트 글의 ![[같은 이름.png]] 은 두 폴더 중 고르지 않고 알림
+    await importDlg.locator('.md-draft-main').filter({ hasText: '루트 글' }).click();
+    const notes = await importDlg.getByRole('list', { name: '가져오기 안내' }).innerText().catch(() => '');
+    await importDlg.locator('.md-draft-main').filter({ hasText: '안전한 글' }).click();
+    const src = await importDlg.locator('.md-draft').filter({ hasText: '안전한 글' }).count();
+    await saveImport(2);
+    await closeImport();
+    const all = await ideasOf(page);
+    const safe = all.find((x) => x.title === '안전한 글'); const root = all.find((x) => x.title === '루트 글');
+    const figs = (safe.rich.match(/<figure[^>]*data-img="([^"]+)"/g) || []);
+    assert(figs.length === 2 && new Set(figs).size === 1, `같은 폴더 그림 ${figs.length}`);
+    assert(!/<figure[^>]*data-img/.test(root.rich), '루트 글이 어느 한 그림을 임의로 골랐음');
+    const heap = await page.evaluate(() => (performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : null));
+    assert(heap == null || heap < 400, `메모리 ${heap}MB`);
+    return `건너뜀 6 · ${ms}ms · 힙 ${heap ?? '?'}MB · 안내 “${notes.split('\n').find((l) => l.includes('같은 이름')) ?? '-'}” (${src})`;
+  });
+
   // ── 내보내기 ──
   let singleMd;
   await check('아이디어 한 개 내보내기 (편집기 아래 Markdown) → YAML 머리 정보 · 본문 · .md 내려받기', async () => {
@@ -543,6 +587,21 @@ const STYLED_MD = `# 서식 손실 시험
     assert(a.text === b.text, `글자 다름\n${a.text}\n${b.text}`);
     assert(JSON.stringify(orig.tags) === JSON.stringify(copy.tags) && orig.refs.length === copy.refs.length && orig.source === copy.source && orig.studiedAt === copy.studiedAt, '머리 정보 왕복');
     return `새 자료 1 · 원본 변경 0 · Rich→MD→Rich 구조 · 글자 같음`;
+  });
+
+  await check('같은 제목 두 개를 ZIP 으로 내보내면 파일 이름이 겹치지 않음 (… (2).md)', async () => {
+    await page.locator('.lib.idea').getByRole('button', { name: '여러 개 고르기' }).click();
+    const boxes = page.getByLabel('창세기 22장 — 모리아 산 연구 고르기');
+    assert((await boxes.count()) === 2, `같은 제목 ${await boxes.count()}`);
+    await boxes.nth(0).check(); await boxes.nth(1).check();
+    await page.locator('.md-pick-bar .md-pick-go').click();
+    await exportPreview();
+    const z = readZip((await download()).buf);
+    const names = [...z.keys()].filter((k) => k.endsWith('.md'));
+    assert(names.length === 2 && new Set(names).size === 2 && names.some((n) => / \(2\)\.md$/.test(n)), names.join(', '));
+    await closeExport();
+    await page.locator('.md-pick-bar').getByRole('button', { name: '취소' }).click();
+    return names.join(' · ');
   });
 
   await check('JSON 백업 호환: 가져온 자료가 백업에 들어가고 새 프로필에서 그대로 복원', async () => {

@@ -30,7 +30,7 @@ import { sermonPageCss, type SermonPrintPrefs } from './sermon/print';
 import { now as nowIso, uid as newId } from './lib/util';
 import { useStudyNotes, type StudyPatch } from './data/useStudyNotes';
 import { useMarkdownIO } from './components/markdown/useMarkdownIO';
-import { colorOf as studyColor, formatRefs, isEmptyStudy, numText, versesIn, verseRuns } from './lib/refs';
+import { colorOf as studyColor, paint, formatRefs, isEmptyStudy, numText, versesIn, verseRuns } from './lib/refs';
 import type { StudyMarks, VerseStudy } from './components/Chapter';
 import type { StudyNote, StudySource, ViewMode } from './types';
 import { useLibrary } from './library/useLibrary';
@@ -1732,7 +1732,7 @@ export default function App() {
           </Suspense>
         </div>
       )}
-      {research && wide && !pure && <CurveOverlay activeId={activeNote && !fullscreen && s.panels.editorOpen ? activeId : null} version={`${byVerse.size}:${listW}:${editorW}:${s.panels.listOpen}:${s.panels.editorOpen}:${s.fontSize}:${chapterStudies.length}:${text?.chapter}`} />}
+      {research && wide && !pure && <CurveOverlay activeId={activeNote && !fullscreen && s.panels.editorOpen ? activeId : null} color={activeNote ? paint(studyColor(activeNote)) : undefined} version={`${byVerse.size}:${listW}:${editorW}:${s.panels.listOpen}:${s.panels.editorOpen}:${s.fontSize}:${chapterStudies.length}:${text?.chapter}`} />}
       {((research && selected.size > 0) || rangeNote) && (
         <SelectionBar
           style={selBarBox ?? undefined}
@@ -1778,7 +1778,7 @@ export default function App() {
             const n = study.byId.get(id);
             if (!n) return null;
             return (
-              <button key={id} type="button" className="badge-pop-item" style={{ ['--rc' as string]: studyColor(n) }} onClick={() => (sermonMode ? setPeek(id) : activate(id), setBadgePop(null))}>
+              <button key={id} type="button" className="badge-pop-item" style={{ ['--rc' as string]: paint(studyColor(n)) }} onClick={() => (sermonMode ? setPeek(id) : activate(id), setBadgePop(null))}>
                 <span className="rx-num">{numText(numMap.get(id))}</span> {n.title.trim() || '제목 없음'} <span className="rx-item-ref">{refLabel(n)}</span>
               </button>
             );

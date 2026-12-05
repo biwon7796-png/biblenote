@@ -46,13 +46,18 @@ const resolvePath = (dir: string, rel: string) => {
 };
 
 /** 묶음 안 상대 경로 그림을 data: 로 (그림이 이 Markdown 과 함께 들어온 경우만 — 외부 주소는 그대로 두고 자동으로 받지 않는다) */
-async function inlineRelativeImages(md: string, dir: string, images: Map<string, Uint8Array>): Promise<{ md: string; found: number; missing: number }> {
+async function inlineRelativeImages(md: string, dir: string, images: Map<string, Uint8Array>): Promise<{ md: string; found: number; missing: number; ambiguous: number }> {
   let found = 0;
   let missing = 0;
   // Obsidian 그림 넣기 (![[그림.png]] · ![[그림.png|300]]) → 표준 Markdown 그림
   md = md.replace(/!\[\[([^\]|\n]+?\.(?:png|jpe?g|gif|webp|svg|avif|bmp))(?:\|[^\]\n]*)?\]\]/gi, (_m, name: string) => `![${name.replace(/^.*\//, '')}](${encodeURI(name.trim())})`);
-  const byName = new Map<string, Uint8Array>();
-  for (const [k, v] of images) byName.set(k.replace(/^.*\//, '').normalize('NFC'), v);
+  // 이름만으로 찾기는 이름이 하나뿐일 때만 — 다른 폴더의 같은 이름 그림은 어느 것인지 알 수 없으므로 고르지 않는다
+  const byName = new Map<string, Uint8Array | null>();
+  for (const [k, v] of images) {
+    const b = k.replace(/^.*\//, '').normalize('NFC');
+    byName.set(b, byName.has(b) ? null : v);
+  }
+  let ambiguous = 0;
   const re = /!\[([^\]\n]*)\]\(\s*<?([^)\s>]+)>?(\s+"[^"]*")?\s*\)/g;
   const jobs: Promise<[string, string]>[] = [];
   for (const m of md.matchAll(re)) {
@@ -65,8 +70,10 @@ async function inlineRelativeImages(md: string, dir: string, images: Map<string,
       path = resolvePath(dir, src);
     }
     // Obsidian 은 보관함 어디에 있든 파일 이름만으로 그림을 찾는다 — 같은 경로가 없으면 이름으로 한 번 더
-    const data = images.get(path) ?? images.get(path.normalize('NFC')) ?? byName.get(path.replace(/^.*\//, '').normalize('NFC'));
+    const base = path.replace(/^.*\//, '').normalize('NFC');
+    const data = images.get(path) ?? images.get(path.normalize('NFC')) ?? byName.get(base);
     if (!data) {
+      if (byName.get(base) === null) ambiguous++;
       missing++;
       continue;
     }
@@ -75,7 +82,7 @@ async function inlineRelativeImages(md: string, dir: string, images: Map<string,
   }
   let out = md;
   for (const [a, b] of await Promise.all(jobs)) out = out.replace(a, b);
-  return { md: out, found, missing };
+  return { md: out, found, missing, ambiguous };
 }
 
 /** 고른 파일들 → 초안 (ZIP 은 안의 .md 를 모두, 같은 ZIP 안 그림은 함께) */
@@ -88,9 +95,23 @@ export async function readMarkdownFiles(files: File[]): Promise<{ drafts: MdDraf
         const { entries, skipped: sk } = await readZip(await f.arrayBuffer());
         skipped.push(...sk.map((s) => `${f.name}: ${s}`));
         const images = new Map<string, Uint8Array>();
-        for (const e of entries) if (IMG.test(e.name) && !/(^|\/)__MACOSX\//.test(e.name)) images.set(e.name.normalize('NFC'), await e.read());
+        for (const e of entries)
+          if (IMG.test(e.name) && !/(^|\/)__MACOSX\//.test(e.name)) {
+            try {
+              images.set(e.name.normalize('NFC'), await e.read());
+            } catch (err) {
+              skipped.push(`${f.name}: ${e.name} (${(err as Error).message})`);
+            }
+          }
         for (const e of entries.filter((x) => MD.test(x.name) && !/(^|\/)__MACOSX\//.test(x.name))) {
-          const raw = new TextDecoder().decode(await e.read());
+          let bytes: Uint8Array;
+          try {
+            bytes = await e.read();
+          } catch (err) {
+            skipped.push(`${f.name}: ${e.name} (${(err as Error).message})`);
+            continue;
+          }
+          const raw = new TextDecoder().decode(bytes);
           if (raw.length > MAX_TEXT) {
             skipped.push(`${e.name} (5MB 초과)`);
             continue;
@@ -99,7 +120,7 @@ export async function readMarkdownFiles(files: File[]): Promise<{ drafts: MdDraf
           const r = await inlineRelativeImages(raw, dir, images);
           const notes = [];
           if (r.found) notes.push(`묶음 안의 그림 ${r.found}개를 함께 가져옴`);
-          if (r.missing) notes.push(`그림 ${r.missing}개는 묶음 안에서 찾지 못함`);
+          if (r.missing) notes.push(`그림 ${r.missing}개는 묶음 안에서 찾지 못함${r.ambiguous ? ` (같은 이름 그림이 여러 폴더에 있어 고르지 않음 ${r.ambiguous}개)` : ''}`);
           drafts.push(draftOf(r.md, e.name.normalize('NFC'), notes));
         }
         const others = entries.filter((x) => !MD.test(x.name) && !IMG.test(x.name)).length;

@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ChapterText, Underline, VerseNote, ViewMode } from '../types';
-import { numText } from '../lib/refs';
+import { numText, paint } from '../lib/refs';
 import { segmentVerse } from '../lib/segments';
 import { autosize, handleIndentKey } from '../lib/util';
 import { PenDots } from './Popover';
@@ -147,7 +147,7 @@ function Verse(
           key={l.id}
           type="button"
           className={`vbadge ${l.id === st.activeId ? 'on' : ''}`}
-          style={{ ['--rc' as string]: l.color }}
+          style={{ ['--rc' as string]: paint(l.color) }}
           aria-label={`연구 ${numText(l.num)}`}
           data-study-badge={l.id}
           onClick={(e) => st.onBadges([l.id], e.currentTarget)}
@@ -177,7 +177,7 @@ function Verse(
       className={`verse ${st.selected.has(p.verse) ? 'selected' : ''} ${active ? 'v-active' : ''}`}
       id={`v${p.verse}`}
       data-verse={p.verse}
-      style={active ? { ['--rc' as string]: active.color } : undefined}
+      style={active ? { ['--rc' as string]: paint(active.color) } : undefined}
     >
       {st.showBrackets && links.length > 0 && (
         <span className="vbars" aria-hidden="true">
@@ -185,7 +185,7 @@ function Verse(
             <span
               key={l.id}
               className={`vbar ${l.start ? 'start' : ''} ${l.end ? 'end' : ''} ${l.id === st.activeId ? 'on' : ''}`}
-              style={{ ['--rc' as string]: l.color, ['--i' as string]: i }}
+              style={{ ['--rc' as string]: paint(l.color), ['--i' as string]: i }}
               data-bar={l.id}
             />
           ))}
