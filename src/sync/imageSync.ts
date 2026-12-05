@@ -279,6 +279,8 @@ export async function cleanupCandidates(store: ImageStorage, scopes: Scopes, pen
   const db = await getDB();
   const orphan = ((await db.get('meta', ORPHAN))?.value as Record<string, string> | undefined) ?? {};
   const used = await usedImageIds(scopes);
+  // 아이디어 노트(아직 동기화 안 함 · 4단계)가 쓰는 그림도 정리 후보에서 뺀다 — 올리지는 않고 지키기만
+  for (const row of await db.getAll('meta', IDBKeyRange.bound('ideab:', 'ideab:￿'))) refsIn(row.value, used);
   const cloud = await cloudIndex();
   const old = Date.now() - ORPHAN_DAYS * 864e5;
   const ids = Object.entries(orphan).filter(([id, at]) => !used.has(id) && live(cloud.get(id)) && Date.parse(at) < old).map(([id]) => id);

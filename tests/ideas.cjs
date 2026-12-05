@@ -375,6 +375,136 @@ const newNote = async (page, title) => {
   });
   await fresh.close();
 
+  // ── 무결성 · 그림 ──────────────────────────────────────────────
+  console.log('\n[무결성 · 그림]');
+  /** 저장소 쓰기를 실패시킨다: 아이디어 본문(ideab:)을 쓰는 순간 그 트랜잭션을 중단 (디스크 가득 · 저장 오류와 같은 결과) */
+  const failIdeaBodies = (page, on) => page.evaluate((on) => {
+    if (!window.__origPut) {
+      window.__origPut = IDBObjectStore.prototype.put;
+      IDBObjectStore.prototype.put = function (v, k) {
+        const req = window.__origPut.call(this, v, k);
+        const key = k ?? (v && v.key);
+        if (window.__failIdea && typeof key === 'string' && key.startsWith('ideab:')) this.transaction.abort();
+        return req;
+      };
+    }
+    window.__failIdea = on;
+  }, on);
+  /** 머리(idea:)와 본문(ideab:)이 짝을 이루는지 */
+  const pairs = (page) => idb(page, (db) => new Promise((res) => {
+    const q = db.transaction('meta').objectStore('meta').getAllKeys(IDBKeyRange.bound('idea', 'ideb'));
+    q.onsuccess = () => {
+      const h = new Set(q.result.filter((k) => k.startsWith('idea:')).map((k) => k.slice(5)));
+      const b = new Set(q.result.filter((k) => k.startsWith('ideab:')).map((k) => k.slice(6)));
+      res({ heads: h.size, bodies: b.size, lone: [...h].filter((x) => !b.has(x)).concat([...b].filter((x) => !h.has(x))) });
+    };
+  }));
+  const imgInfo = (page, id) => idb(page, (db, id) => new Promise((res) => {
+    const q = db.transaction('meta').objectStore('meta').get('img:' + id);
+    q.onsuccess = () => res(q.result ? { size: q.result.value.blob.size, type: q.result.value.type, w: q.result.value.w } : null);
+  }), id);
+  const ic = await browser.newContext({ viewport: { width: 1280, height: 860 }, acceptDownloads: true });
+  const ip = await ic.newPage();
+  cur = ip;
+  track(ip, 'img');
+  await ip.goto(URL);
+  await ready(ip);
+  let imgId, imgNoteId, imgBackup, imgSize;
+  await check('그림이 든 아이디어 노트: 붙여넣기 → 이 기기 그림 저장 · 노트에 참조', async () => {
+    await openPanel(ip);
+    await newNote(ip, '[테스트] 그림 노트 — 성막 배치도');
+    await ip.locator(ED).click();
+    await ip.keyboard.type('성막 배치 그림 설명');
+    await ip.evaluate((sel) => {
+      const c = document.createElement('canvas');
+      c.width = 320; c.height = 200;
+      const g = c.getContext('2d');
+      g.fillStyle = '#c84'; g.fillRect(0, 0, 320, 200); g.fillStyle = '#fff'; g.font = '28px sans-serif'; g.fillText('성막', 120, 110);
+      const bin = Uint8Array.from(atob(c.toDataURL('image/png').split(',')[1]), (ch) => ch.charCodeAt(0));
+      const dt = new DataTransfer();
+      dt.items.add(new File([bin], 'tabernacle.png', { type: 'image/png' }));
+      const el = document.querySelector(sel);
+      el.focus();
+      el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
+    }, ED);
+    await ip.waitForFunction((sel) => { const i = document.querySelector(`${sel} img[data-img]`); return i && i.complete && i.naturalWidth > 0; }, ED, { timeout: 10000 });
+    imgId = await ip.locator(`${ED} img[data-img]`).first().getAttribute('data-img');
+    const r = await until(ip, async () => (await ideasOf(ip)).find((x) => x.title.includes('그림 노트') && x.rich?.includes(imgId) && x.body.includes('성막 배치')), '그림 노트 저장');
+    imgNoteId = r.id;
+    const info = await imgInfo(ip, imgId);
+    assert(info && info.type === 'image/png' && info.size > 0, JSON.stringify(info));
+    imgSize = info.size;
+    return `그림 ${imgId.slice(0, 8)}… · ${info.size}B · ${info.w}px`;
+  });
+  await check('저장 실패(트랜잭션 중단) → 머리 · 본문 둘 다 예전 그대로, 안내 표시 · 다시 저장되면 둘 다 새것', async () => {
+    const before = (await ideasOf(ip)).find((x) => x.id === imgNoteId);
+    await failIdeaBodies(ip, true);
+    await ip.locator(ED).click();
+    await ip.keyboard.press('End');
+    await ip.keyboard.type(' 실패시험문구');
+    await ip.waitForSelector('.idea-save-err', { timeout: 5000 });
+    await ip.waitForTimeout(600);
+    const mid = (await ideasOf(ip)).find((x) => x.id === imgNoteId);
+    assert(mid.updatedAt === before.updatedAt && mid.snippet === before.snippet && !mid.body.includes('실패시험문구'), '반쪽 저장: ' + JSON.stringify({ u: [before.updatedAt, mid.updatedAt], s: mid.snippet }));
+    await failIdeaBodies(ip, false);
+    const after = await until(ip, async () => (await ideasOf(ip)).find((x) => x.id === imgNoteId && x.body.includes('실패시험문구') && x.snippet.includes('실패시험문구')), '재시도 저장', 8000);
+    await until(ip, async () => !(await ip.locator('.idea-save-err').count()), '안내 사라짐');
+    const pr = await pairs(ip);
+    assert(!pr.lone.length && after.rich.includes(imgId), JSON.stringify(pr));
+    return `실패 중 DB 변경 0 · 재시도 뒤 머리 · 본문 함께 갱신 · 짝 ${pr.heads}/${pr.bodies}`;
+  });
+  await check('그림 노트 JSON 백업: 노트 서식의 그림 참조 + 그림 내용(Base64) 함께', async () => {
+    await ip.click('button[aria-label="아이디어 노트 닫기"]');
+    await ip.click('button[aria-label="설정"]');
+    const [dl] = await Promise.all([ip.waitForEvent('download'), ip.click('button:has-text("JSON 백업 내려받기")')]);
+    imgBackup = path.join(TMP, 'backup-img.json');
+    await dl.saveAs(imgBackup);
+    await ip.keyboard.press('Escape');
+    const b = JSON.parse(fs.readFileSync(imgBackup, 'utf8'));
+    const n = b.data.ideas.find((x) => x.id === imgNoteId);
+    const im = (b.data.images || []).find((x) => x.id === imgId);
+    assert(n && n.rich.includes(imgId) && im && Buffer.from(im.data, 'base64').length === imgSize, JSON.stringify({ n: !!n, im: !!im, counts: b.counts }));
+    return `ideas ${b.counts.ideas} · images ${b.counts.images} · ${imgSize}B 일치`;
+  });
+  await ic.close();
+
+  const rc = await browser.newContext({ viewport: { width: 1280, height: 860 } });
+  const rp2 = await rc.newPage();
+  cur = rp2;
+  track(rp2, 'img-restore');
+  await rp2.goto(URL);
+  await ready(rp2);
+  await check('복원 도중 실패 → 아무것도 쓰지 않음 (노트 · 그림 모두 0, 반쪽 없음)', async () => {
+    await failIdeaBodies(rp2, true);
+    await rp2.click('button[aria-label="설정"]');
+    await rp2.setInputFiles('[data-testid="restore-input"]', imgBackup);
+    await rp2.waitForSelector('.toast:has-text("복원하지 못했습니다")');
+    await rp2.keyboard.press('Escape');
+    const pr = await pairs(rp2);
+    const info = await imgInfo(rp2, imgId);
+    assert(pr.heads === 0 && pr.bodies === 0 && !info, JSON.stringify({ pr, info }));
+    await failIdeaBodies(rp2, false);
+    return '‘복원하지 못했습니다 — 이 기기의 자료는 바뀌지 않았습니다’ · 머리 0 · 본문 0 · 그림 0';
+  });
+  await check('빈 기기에 복원 → 그림 노트 · 그림 원본 그대로 (표시 · 크기 · 내용 동일)', async () => {
+    await rp2.click('button[aria-label="설정"]');
+    await rp2.setInputFiles('[data-testid="restore-input"]', imgBackup);
+    await rp2.waitForSelector('.toast:has-text("복원했습니다")');
+    await rp2.keyboard.press('Escape');
+    const info = await imgInfo(rp2, imgId);
+    assert(info && info.size === imgSize && info.type === 'image/png', JSON.stringify(info));
+    const pr = await pairs(rp2);
+    assert(!pr.lone.length && pr.heads === 1, JSON.stringify(pr));
+    await openPanel(rp2);
+    await rp2.click(`[data-idea="${imgNoteId}"]`);
+    await rp2.waitForFunction((sel) => { const i = document.querySelector(`${sel} img[data-img]`); return i && i.complete && i.naturalWidth > 0; }, ED, { timeout: 10000 });
+    const body = await rp2.locator(ED).innerText();
+    assert(body.includes('실패시험문구'), '본문');
+    await rp2.screenshot({ path: path.join(OUT, "restored-image.png") });
+    return `그림 ${info.size}B 동일 · 표시 정상 · 짝 ${pr.heads}/${pr.bodies}`;
+  });
+  await rc.close();
+
   // ── 1만 건 ────────────────────────────────────────────────────
   console.log('\n[대량: 아이디어 노트 10,000건]');
   const big = await browser.newContext({ viewport: { width: 1440, height: 900 } });

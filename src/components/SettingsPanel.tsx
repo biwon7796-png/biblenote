@@ -147,7 +147,7 @@ export function SettingsPanel({ settings, update, index, persisted, onClose, onR
             <input type="checkbox" checked={withFiles} onChange={(e) => setWithFiles(e.target.checked)} /> 연구 서재의 원본 파일(PDF 등)도 백업에 넣기 <span className="sheet-muted">— 기본은 색인·연결 정보만 (개인 백업 전용, 공유 금지)</span>
           </label>
           <label className="check sheet-check">
-            <input type="checkbox" checked={withImages} onChange={(e) => setWithImages(e.target.checked)} /> 연구 노트 · 설교 원고의 그림도 백업에 넣기 <span className="sheet-muted">— 기본 켬. 끄면 백업 파일이 작아지지만, 그 백업으로 복원한 기기에는 그림 자리만 남습니다</span>
+            <input type="checkbox" checked={withImages} onChange={(e) => setWithImages(e.target.checked)} /> 연구 노트 · 설교 원고 · 아이디어 노트의 그림도 백업에 넣기 <span className="sheet-muted">— 기본 켬. 끄면 백업 파일이 작아지지만, 그 백업으로 복원한 기기에는 그림 자리만 남습니다</span>
           </label>
           <p className="sheet-note">복원은 기존 자료를 지우지 않고 합칩니다. 같은 노트는 더 최근에 고친 쪽이 남습니다.</p>
         </section>

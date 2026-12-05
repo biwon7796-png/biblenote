@@ -18,29 +18,35 @@ export async function saveIdea(r: IdeaRecord) {
   const { head, body } = splitIdea(r);
   const db = await getDB();
   const tx = db.transaction('meta', 'readwrite');
-  void tx.store.put({ key: HEAD + r.id, value: head });
-  void tx.store.put({ key: BODY + r.id, value: body });
+  // 요청 하나가 실패하면 트랜잭션 전체가 취소된다 — 오류는 tx.done 하나로 받는다
+  const quiet = () => {};
+  tx.store.put({ key: HEAD + r.id, value: head }).catch(quiet);
+  tx.store.put({ key: BODY + r.id, value: body }).catch(quiet);
   await tx.done;
   return head;
 }
 export async function deleteIdea(id: string) {
   const db = await getDB();
   const tx = db.transaction('meta', 'readwrite');
-  void tx.store.delete(HEAD + id);
-  void tx.store.delete(BODY + id);
+  tx.store.delete(HEAD + id).catch(() => {});
+  tx.store.delete(BODY + id).catch(() => {});
   await tx.done;
 }
+/** 머리와 본문을 한 읽기 트랜잭션으로 (저장 도중에 읽어도 짝이 어긋나지 않게) */
 export async function getIdea(id: string): Promise<IdeaRecord | null> {
-  const db = await getDB();
-  const h = (await db.get('meta', HEAD + id))?.value as IdeaHead | undefined;
+  const tx = (await getDB()).transaction('meta');
+  const [hr, br] = await Promise.all([tx.store.get(HEAD + id), tx.store.get(BODY + id)]);
+  await tx.done;
+  const h = hr?.value as IdeaHead | undefined;
   if (!h) return null;
-  const b = await getIdeaBody(id);
+  const b = (br?.value as IdeaBody | undefined) ?? { id, body: '' };
   return { ...h, body: b.body, ...(b.rich ? { rich: b.rich } : {}) };
 }
 /** 백업용: 모든 노트를 머리+본문으로 */
 export async function getAllIdeas(): Promise<IdeaRecord[]> {
-  const db = await getDB();
-  const [heads, bodies] = await Promise.all([db.getAll('meta', range(HEAD)), db.getAll('meta', range(BODY))]);
+  const tx = (await getDB()).transaction('meta');
+  const [heads, bodies] = await Promise.all([tx.store.getAll(range(HEAD)), tx.store.getAll(range(BODY))]);
+  await tx.done;
   const by = new Map(bodies.map((r) => [(r.value as IdeaBody).id, r.value as IdeaBody]));
   return heads.map((r) => {
     const h = r.value as IdeaHead;

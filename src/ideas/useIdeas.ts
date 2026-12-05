@@ -11,6 +11,8 @@ import { deleteIdea, getAllIdeaHeads, getIdea, saveIdea } from './store';
 export function useIdeas(translationId: string) {
   const [heads, setHeads] = useState<IdeaHead[] | null>(null);
   const [savedAt, setSavedAt] = useState<string | null>(null);
+  /** 마지막 저장이 실패했는지 (내용은 메모리에 남아 있고 3초 뒤 다시 저장한다) */
+  const [saveError, setSaveError] = useState(false);
   /** 편집 중인 노트들의 전체 기록 (본문 포함) */
   const open = useRef(new Map<string, IdeaRecord>());
   const loading = useRef<Promise<void> | null>(null);
@@ -32,8 +34,15 @@ export function useIdeas(translationId: string) {
     const persist = async (id: string) => {
       const r = open.current.get(id);
       if (!r) return;
-      await saveIdea(r);
-      setSavedAt(new Date().toISOString());
+      try {
+        await saveIdea(r); // 머리 · 본문 한 트랜잭션 — 실패하면 둘 다 예전 그대로
+        setSavedAt(new Date().toISOString());
+        setSaveError(false);
+      } catch (e) {
+        console.warn('아이디어 노트 저장 실패', e);
+        setSaveError(true);
+        saveLater(`idea:${id}`, () => persist(id), 3000);
+      }
     };
     return {
       /** 편집할 노트 (본문 포함) — 처음 열 때 저장소에서 읽는다 */
@@ -85,6 +94,6 @@ export function useIdeas(translationId: string) {
     };
   }, [translationId]);
 
-  return { heads, ready: heads !== null, savedAt, load, reload, ...api };
+  return { heads, ready: heads !== null, savedAt, saveError, load, reload, ...api };
 }
 export type IdeaStore = ReturnType<typeof useIdeas>;

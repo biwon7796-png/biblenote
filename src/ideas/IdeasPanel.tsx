@@ -344,6 +344,11 @@ function IdeaEditor(p: IdeasPanelProps & { id: string; onBack: () => void; onDel
         <span>작성 {day(rec.createdAt)}</span>
         <span>수정 {day(rec.updatedAt)}</span>
         <span>{rec.body.replace(/\s/g, '').length.toLocaleString()}자</span>
+        {store.saveError && (
+          <span className="idea-save-err" role="alert">
+            이 기기에 저장하지 못했습니다 · 다시 시도 중
+          </span>
+        )}
         <span className="rx-spacer" />
         {p.onAddToSermon && (
           <button type="button" className="sm-btn" disabled={!p.sermonTitle} title={p.sermonTitle ? `‘${p.sermonTitle}’ 자료함에 담기` : '설교 준비 모드에서 설교를 먼저 고르세요'} onClick={() => (void store.flush(rec.id), p.onAddToSermon!(rec))}>

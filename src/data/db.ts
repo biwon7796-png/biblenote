@@ -148,9 +148,24 @@ export interface ImageBackup {
   data: string;
 }
 /** 병합 복원: 같은 ID 는 수정일이 더 최근인 쪽을 남긴다. 기존 자료를 지우지 않는다. */
-export async function mergeAll(data: Omit<Awaited<ReturnType<typeof getAll>>, 'sermons'> & { sermons?: Sermon[]; library?: LibraryBackup; images?: ImageBackup[]; ideas?: IdeaRecord[] }) {
+/** 복원 병합 — 한 트랜잭션: 중간에 실패하면 아무것도 쓰지 않는다 (이 기기 자료 그대로) */
+export async function mergeAll(data: Parameters<typeof mergeInto>[1]) {
   const db = await getDB();
   const tx = db.transaction(['underlines', 'notes', 'studyNotes', 'meta'], 'readwrite');
+  tx.done.catch(() => {}); // 실패는 아래에서 한 번만 알린다
+  try {
+    return await mergeInto(tx, data);
+  } catch (e) {
+    try {
+      tx.abort();
+    } catch {
+      /* 이미 끝남 */
+    }
+    console.warn('복원 실패', e);
+    throw new Error('복원하지 못했습니다 — 이 기기의 자료는 바뀌지 않았습니다. 저장 공간을 확인하고 다시 시도하세요.');
+  }
+}
+async function mergeInto(tx: IDBPTransaction<NotesDB, ('underlines' | 'notes' | 'studyNotes' | 'meta')[], 'readwrite'>, data: Omit<Awaited<ReturnType<typeof getAll>>, 'sermons'> & { sermons?: Sermon[]; library?: LibraryBackup; images?: ImageBackup[]; ideas?: IdeaRecord[] }) {
   const result = { added: 0, updated: 0, kept: 0 };
   for (const store of ['underlines', 'notes', 'studyNotes'] as const) {
     const s = tx.objectStore(store);
