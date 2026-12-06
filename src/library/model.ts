@@ -262,20 +262,23 @@ export function statusBadge(r: Pick<Resource, 'authority' | 'ocr'>): string | nu
 }
 
 /** 저장된 기록을 현재 형식으로 (백업 복원·예전 기록) — 모르는 값은 버린다 */
+/** 성경 범위 목록 정규화 (백업 복원 · 자료 읽기 공용) */
+export const normalizeRanges = (v: unknown): ScriptureRange[] =>
+  Array.isArray(v)
+    ? v
+        .filter((r) => r && typeof r.book === 'string' && /^[0-9A-Z]{3}$/.test(r.book))
+        .map((r) => {
+          const o: ScriptureRange = { book: r.book };
+          for (const k of ['c1', 'v1', 'c2', 'v2'] as const) if (Number.isInteger(r[k]) && r[k] > 0 && r[k] < 1000) o[k] = r[k];
+          return o;
+        })
+        .slice(0, 500)
+    : [];
+
 export function normalizeResource(x: Partial<Resource> & { id: string }): Resource {
   const str = (v: unknown, max = 500) => (typeof v === 'string' ? v.slice(0, max) : undefined);
   const arr = (v: unknown, max = 200) => (Array.isArray(v) ? [...new Set(v.filter((t): t is string => typeof t === 'string').map((t) => t.trim().slice(0, 80)).filter(Boolean))].slice(0, max) : []);
-  const ranges = (v: unknown): ScriptureRange[] =>
-    Array.isArray(v)
-      ? v
-          .filter((r) => r && typeof r.book === 'string' && /^[0-9A-Z]{3}$/.test(r.book))
-          .map((r) => {
-            const o: ScriptureRange = { book: r.book };
-            for (const k of ['c1', 'v1', 'c2', 'v2'] as const) if (Number.isInteger(r[k]) && r[k] > 0 && r[k] < 1000) o[k] = r[k];
-            return o;
-          })
-          .slice(0, 500)
-      : [];
+  const ranges = normalizeRanges;
   const rights: Rights = (['private', 'permitted', 'public-domain', 'restricted', 'unknown'] as const).includes(x.rights as Rights) ? (x.rights as Rights) : 'unknown';
   const src = (x.source ?? {}) as ResourceSource;
   const kinds: SourceKind[] = ['file', 'reference', 'package', 'excerpt', 'manual', 'url'];

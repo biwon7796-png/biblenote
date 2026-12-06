@@ -1,7 +1,7 @@
 import { DATA_SCHEMA_VERSION, getAll, mergeAll, type ImageBackup, type LibraryBackup } from './db';
 import { getAllImages, IMG_ID, IMG_TYPES } from '../editor/images';
 import { getAllLibraryRows } from '../library/store';
-import { normalizeResource, type Resource } from '../library/model';
+import { normalizeRanges, normalizeResource, type Resource } from '../library/model';
 import type { StudyNote, Underline, VerseNote } from '../types';
 import { sanitizeRich } from '../editor/format';
 import { normalizeRefs } from '../lib/refs';
@@ -146,7 +146,7 @@ export function parseBackup(text: string): BackupFile {
         .filter((x) => x && typeof x.key === 'string' && /^[A-Za-z0-9_-]{1,64}:\d{6}$/.test(x.key) && ids.has(x.key.slice(0, x.key.lastIndexOf(':'))))
         .map((x) => {
           const v = (x.value ?? {}) as Record<string, unknown>;
-          return { key: x.key, value: { text: str(v.text, 500000) ?? '', title: str(v.title, 300), page: Number.isInteger(v.page) ? v.page : undefined, printed: str(v.printed, 20), kind: str(v.kind, 20) } };
+          return { key: x.key, value: { text: str(v.text, 500000) ?? '', title: str(v.title, 300), page: Number.isInteger(v.page) ? v.page : undefined, printed: str(v.printed, 20), kind: str(v.kind, 20), ...(Array.isArray(v.refs) ? { refs: normalizeRanges(v.refs) } : {}) } };
         }),
       files: Array.isArray(L.files) ? L.files.filter((f) => f && ids.has(f.id) && typeof f.data === 'string' && /^[A-Za-z0-9+/=]*$/.test(f.data)).map((f) => ({ id: f.id, name: str(f.name, 300) ?? '', type: str(f.type, 100) ?? '', size: Number(f.size) || 0, hash: str(f.hash, 80) ?? '', data: f.data })) : undefined,
       types: Array.isArray(L.types) ? (L.types as { key?: unknown; label?: unknown; group?: unknown; custom?: unknown }[]).filter((t) => t && typeof t.key === 'string' && typeof t.label === 'string').map((t) => ({ key: String(t.key).slice(0, 60), label: String(t.label).slice(0, 60), group: typeof t.group === 'string' ? t.group : 'other', custom: t.custom === true })) : null,
