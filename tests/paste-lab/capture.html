@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>붙여넣기 진단</title>
+<style>
+/* VOICE: 조용한 점검표 — 할 일 세 줄, 칸 하나, 결과 한 줄
+   IDEA: 실험 기록지 — 붙여넣으면 휴대폰이 넘긴 그대로 적힌다
+   PICTURE: 붙여넣기 칸 자체가 화면의 중심
+   COLOUR and TYPE: 흰 종이 · 먹색 글자 · 확인 초록 하나, 시스템 글꼴
+   LAYOUT: 한 줄 기둥, 휴대폰 우선 */
+:root{color-scheme:light dark;--bg:light-dark(#fbfaf7,#16181b);--ink:light-dark(#1f1d1a,#ece8e1);--mut:light-dark(#6b665e,#a29c92);--rule:light-dark(#d9d4cb,#3a3d42);--box:light-dark(#fff,#1f2226);--ok:light-dark(#22703f,#7fd19b);--warn:light-dark(#a3271f,#ff9a8f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;overflow-x:clip}
+main{max-width:720px;margin:0 auto;padding:20px max(16px,env(safe-area-inset-left)) 48px}
+h1{font-size:26px;line-height:1.1;margin:4px 0 8px}
+.sub{color:var(--mut);font-size:14px;margin:4px 0}
+ol{padding-left:20px;margin:10px 0 14px}li{margin:3px 0}
+#pad{border:1.5px solid var(--rule);border-radius:12px;background:var(--box);min-height:200px;padding:12px 14px;outline:none;white-space:pre-wrap;overflow-wrap:anywhere}
+#pad:focus{border-color:var(--ink)}
+#pad:empty::before{content:"여기를 눌러 붙여넣기";color:var(--mut)}
+.res{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+.res span{font-size:13.5px;padding:3px 10px;border-radius:999px;border:1px solid var(--rule)}
+.res .y{border-color:var(--ok);color:var(--ok)}.res .n{border-color:var(--warn);color:var(--warn)}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+button{font:inherit;min-height:44px;padding:0 18px;border-radius:10px;border:1px solid var(--ink);background:var(--box);color:var(--ink);cursor:pointer}
+button.p{background:var(--ink);color:var(--bg)}
+button:focus-visible{outline:3px solid var(--ok);outline-offset:2px}
+details{margin-top:12px}summary{cursor:pointer;color:var(--mut)}
+#log{font:12.5px/1.5 ui-monospace,Menlo,monospace;padding-left:18px;max-height:260px;overflow:auto}
+textarea{width:100%;height:150px;margin-top:10px;font:12px ui-monospace,Menlo,monospace;border:1px solid var(--rule);border-radius:8px;background:var(--box);color:var(--ink);padding:8px}
+</style>
+</head>
+<body>
+<main>
+<h1>붙여넣기 진단</h1>
+<p class="sub">휴대폰이 붙여넣을 때 실제로 넘기는 내용(클립보드 형식 · 입력 방식)을 기록합니다. 저장하지 않고, 어디로도 보내지 않습니다.</p>
+<ol>
+<li>ChatGPT 앱에서 답변 아래 <b>복사</b> 단추를 누릅니다.</li>
+<li>아래 칸을 길게 눌러 <b>붙여넣기</b> → <b>진단 보고서 복사</b>.</li>
+<li><b>지우고 다시</b> 뒤, 키보드의 <b>클립보드 칸</b>에서 같은 답변을 눌러 넣고 → 다시 <b>진단 보고서 복사</b>.</li>
+<li>복사한 보고서 두 개를 대화창에 붙여넣어 보내 주세요.</li>
+</ol>
+<div id="pad" contenteditable="true" role="textbox" aria-multiline="true" aria-label="붙여넣기 시험 칸"></div>
+<div class="res" id="res" role="status" aria-label="받은 내용"></div>
+<div class="btns">
+<button type="button" class="p" id="copy">진단 보고서 복사</button>
+<button type="button" id="reset">지우고 다시</button>
+</div>
+<p class="sub" id="msg"></p>
+<details><summary id="sum">기록 0개</summary><ul id="log"></ul></details>
+<textarea id="rep" readonly aria-label="진단 보고서"></textarea>
+</main>
+<script>
+{
+const MAX = 60000;
+const pad = document.getElementById('pad'), res = document.getElementById('res'), logEl = document.getElementById('log'), rep = document.getElementById('rep'), sum = document.getElementById('sum'), msg = document.getElementById('msg');
+let t0 = performance.now(), log = [];
+const cut = (s, n = MAX) => (s == null ? s : s.length > n ? s.slice(0, n) + '…(+' + (s.length - n) + ')' : s);
+const at = () => Math.round(performance.now() - t0);
+function dt(d) {
+  if (!d) return null;
+  const types = Array.from(d.types || []), data = {};
+  for (const ty of types) { if (ty === 'Files') continue; try { data[ty] = cut(d.getData(ty)); } catch (e) { data[ty] = '(읽기 실패 ' + e.message + ')'; } }
+  return { types, data, files: Array.from(d.files || []).map((f) => ({ name: f.name, type: f.type, size: f.size })) };
+}
+/** Markdown · HTML 구조 신호 — 무엇이 왔는지 한눈에 */
+function signals(text, html) {
+  const t = text || '';
+  return {
+    html: !!html,
+    htmlStruct: /<(h[1-6]|ul|ol|table|strong|b|blockquote)\b/i.test(html || ''),
+    mdHeading: /(^|\n)#{1,6}\s/.test(t),
+    mdBold: /\*\*[^*\n]+\*\*/.test(t),
+    mdList: /(^|\n)\s*([-*+]|\d+[.)])\s/.test(t),
+    mdTable: /(^|\n)\s*\|?\s*:?-{3,}/.test(t),
+    bullets: /(^|\n)\s*[•·●▪◦]\s/.test(t),
+    lines: t ? t.split('\n').length : 0,
+  };
+}
+let last = null;
+function add(e) {
+  log.push(e); if (log.length > 300) log.shift();
+  const li = document.createElement('li');
+  li.textContent = [e.t + 'ms', e.type, e.inputType || '', e.dataLen != null ? e.dataLen + '자' : '', e.lines ? e.lines + '줄' : '', e.clip ? '형식: ' + e.clip.types.join(', ') : '', e.dt ? '형식: ' + e.dt.types.join(', ') : '', e.prevented != null ? '막힘 ' + e.prevented : ''].filter(Boolean).join(' · ');
+  logEl.appendChild(li);
+  render();
+}
+function render() {
+  sum.textContent = '기록 ' + log.length + '개';
+  res.textContent = '';
+  const s = last ? last.sig : null;
+  const chip = (txt, ok) => { const sp = document.createElement('span'); sp.textContent = txt; if (ok != null) sp.className = ok ? 'y' : 'n'; res.appendChild(sp); };
+  if (!s) chip('아직 붙여넣지 않음');
+  else {
+    chip('경로: ' + last.via);
+    chip('HTML ' + (s.html ? (s.htmlStruct ? '있음(구조)' : '있음') : '없음'), s.htmlStruct);
+    chip('# 제목 ' + (s.mdHeading ? '있음' : '없음'));
+    chip('** 굵게 ' + (s.mdBold ? '있음' : '없음'));
+    chip('목록 ' + (s.mdList ? '있음' : s.bullets ? '• 기호' : '없음'));
+    chip('표 구분줄 ' + (s.mdTable ? '있음' : '없음'));
+    chip(s.lines + '줄');
+  }
+  rep.value = JSON.stringify({ 진단: 'BibleNote 붙여넣기 기록', 시각: new Date().toString(), 기기: navigator.userAgent, 화면: innerWidth + '×' + innerHeight + '@' + devicePixelRatio, 요약: last, 이벤트: log, 칸의글자: cut(pad.innerText, 20000) }, null, 1);
+}
+pad.addEventListener('paste', (e) => {
+  const c = dt(e.clipboardData);
+  last = { via: 'paste 이벤트', types: c ? c.types : [], sig: signals(c && c.data['text/plain'], c && c.data['text/html']) };
+  add({ t: at(), type: 'paste', clip: c });
+}, true);
+pad.addEventListener('beforeinput', (e) => {
+  const d = dt(e.dataTransfer), text = e.data != null ? e.data : d && d.data['text/plain'];
+  const rec = { t: at(), type: 'beforeinput', inputType: e.inputType, data: cut(e.data, MAX), dataLen: text ? text.length : 0, lines: text ? text.split('\n').length : 0, isComposing: e.isComposing, cancelable: e.cancelable, dt: d };
+  if (text && text.length > 20 && rec.lines > 1 && e.inputType !== 'insertFromPaste') last = { via: '키보드 입력(' + e.inputType + (e.isComposing ? ', 조합 중' : '') + ')', types: d ? d.types : [], sig: signals(text, d && d.data['text/html']) };
+  if (e.inputType === 'insertFromPaste' && d) last = { via: 'beforeinput insertFromPaste', types: d.types, sig: signals(d.data['text/plain'], d.data['text/html']) };
+  add(rec);
+}, true);
+pad.addEventListener('input', (e) => add({ t: at(), type: 'input', inputType: e.inputType, dataLen: e.data ? e.data.length : 0, isComposing: e.isComposing }), true);
+for (const ty of ['compositionstart', 'compositionend']) pad.addEventListener(ty, (e) => {
+  const d = e.data || '';
+  if (ty === 'compositionend' && d.length > 20 && d.includes('\n')) last = { via: '키보드 조합 글자(compositionend)', types: [], sig: signals(d, '') };
+  add({ t: at(), type: ty, dataLen: d.length, lines: d ? d.split('\n').length : 0, data: ty === 'compositionend' ? cut(d, MAX) : undefined });
+}, true);
+pad.addEventListener('keydown', (e) => add({ t: at(), type: 'keydown', key: e.key, keyCode: e.keyCode }), true);
+document.getElementById('copy').addEventListener('click', async () => {
+  render();
+  try { await navigator.clipboard.writeText(rep.value); msg.textContent = '복사했습니다 — 대화창에 붙여넣어 보내 주세요.'; }
+  catch (err) { rep.focus(); rep.select(); msg.textContent = '자동 복사가 막혔습니다 — 아래 칸을 길게 눌러 모두 선택 → 복사해 주세요.'; }
+});
+document.getElementById('reset').addEventListener('click', () => { pad.textContent = ''; log = []; last = null; logEl.textContent = ''; msg.textContent = ''; t0 = performance.now(); render(); pad.focus(); });
+render();
+}
+</script>
+</body>
+</html>
