@@ -153,6 +153,8 @@ export interface Settings {
   tts?: Record<string, unknown>;
   /** 읽기 테마 (기기마다 따로 — 동기화·백업하지 않음). 없으면 종이 = 원래 화면 */
   theme?: 'white' | 'paper' | 'sepia' | 'sage' | 'dark';
+  /** 본문 위 문학 구조 제목 (성경문학지도): both = 대제목 + 소제목 · sub = 소제목만 · none = 본문만. 없으면 both */
+  literaryHeadings?: 'both' | 'sub' | 'none';
 }
 
 export const PENS = [

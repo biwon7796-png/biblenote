@@ -43,6 +43,7 @@ import type { TtsPrefs, TtsRequest } from './tts/TtsPlayer';
 import type { VerseHit } from './explore/search';
 import type { VerseRef } from './types';
 import { getSection } from './library/store';
+import { headingMode, headingsFor, loadLitmap, type LitmapData } from './litmap/headings';
 // 연구 모드 전용 화면은 연구 모드에 들어갈 때 불러온다 (첫 화면 용량 유지)
 const ResearchList = lazy(() => import('./components/research/ResearchList').then((m) => ({ default: m.ResearchList })));
 const ResearchHistory = lazy(() => import('./components/research/ResearchHistory'));
@@ -89,6 +90,8 @@ export default function App() {
   const [index, setIndex] = useState<TranslationIndex | null>(null);
   const [ref, setRef] = useState<ChapterRef | null>(null);
   const [text, setText] = useState<ChapterText | null>(null);
+  /** 성경문학지도 대제목·소제목 (로컬 자료 · 오프라인) */
+  const [litmap, setLitmap] = useState<LitmapData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [persisted, setPersisted] = useState(false);
   const notes = useChapterNotes(ref);
@@ -346,6 +349,11 @@ export default function App() {
   const mode: ViewMode = s.viewMode ?? 'read';
   const pure = mode === 'read' && s.pureReading;
   const disp = pure ? { underline: false, highlight: false, notes: false, studyNumbers: false, brackets: false } : s.display;
+  const litMode = headingMode(s.literaryHeadings);
+  useEffect(() => {
+    if (litMode !== 'none' && !litmap) void loadLitmap().then((d) => d && setLitmap(d));
+  }, [litMode, litmap]);
+  const litHeadings = useMemo(() => (text ? headingsFor(litmap, text.book, text.chapter, litMode) : undefined), [litmap, text, litMode]);
   const research = mode === 'study';
   const sermonMode = mode === 'sermon';
   /** 절 번호로 여러 절을 고르는 모드 */
@@ -1316,6 +1324,7 @@ export default function App() {
               focusNoteId={focusNoteId}
               fontSize={s.fontSize}
               showHint={!hasAny}
+              headings={litHeadings}
               notice={index?.copyright ?? index?.notice ?? ''}
               headExtra={
                 <>

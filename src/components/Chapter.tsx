@@ -1,9 +1,10 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ChapterText, Underline, VerseNote, ViewMode } from '../types';
 import { numText, paint } from '../lib/refs';
 import { segmentVerse } from '../lib/segments';
 import { autosize, handleIndentKey } from '../lib/util';
 import { PenDots } from './Popover';
+import type { VerseHeading } from '../litmap/headings';
 
 export interface ChapterHandlers {
   /** 표시된 글자를 누름 — 그 자리의 밑줄·형광펜 */
@@ -58,6 +59,26 @@ interface Props extends ChapterHandlers {
   rootRef: React.RefObject<HTMLElement>;
   footer: React.ReactNode;
   study: StudyMarks;
+  /** 문학 구조 제목 (성경문학지도) — 절 번호 → 그 절 위에 붙는 대제목·소제목 */
+  headings?: Map<number, VerseHeading>;
+}
+
+/** 대제목 → 소제목 순서. 본문 글자가 아니므로 선택 · 밑줄 · 절 선택에 끼지 않는다 (user-select: none). */
+function LitHeadings({ h, verse }: { h: VerseHeading; verse: number }) {
+  return (
+    <div className="lit-heads" data-lit-verse={verse}>
+      {h.macro && (
+        <h2 className="lit-macro" data-lit={h.macro.id} title={`문학 구획 ${h.macro.range}`}>
+          {h.macro.title}
+        </h2>
+      )}
+      {h.sub && (
+        <h3 className="lit-sub" data-lit={h.sub.id} title={`문학 단락 ${h.sub.range}`}>
+          {h.sub.title}
+        </h3>
+      )}
+    </div>
+  );
 }
 
 export const COLLAPSE_THRESHOLD = 3;
@@ -72,6 +93,8 @@ export function Chapter(props: Props) {
     for (const g of m.values()) g.notes.sort((a, b) => a.order - b.order || a.createdAt.localeCompare(b.createdAt));
     return m;
   }, [text, underlines, notes]);
+  const firstVerse = text.verses[0]?.v ?? 1;
+  const first = props.headings?.get(firstVerse);
 
   return (
     <article className={`chapter mode-${props.study.mode}`} ref={props.rootRef as React.RefObject<HTMLElement>} lang="ko">
@@ -87,14 +110,18 @@ export function Chapter(props: Props) {
           <p className="ch-hint">본문을 길게 누르거나 끌어 선택하면 밑줄을 그을 수 있고, 절 번호를 누르면 그 절 아래에 필기할 수 있습니다.</p>
         )}
       </header>
+      {/* 시편 표제가 있으면 1절 제목은 표제 위에 (단락이 표제를 포함해 1절에서 시작) */}
+      {text.superscription && first && <LitHeadings h={first} verse={firstVerse} />}
       {text.superscription && <p className="superscription">{text.superscription}</p>}
       {props.study.beforeVerses}
       <div className="verses">
         {text.verses.map((v) => {
           const g = byVerse.get(v.v)!;
+          const h = props.headings?.get(v.v);
           return (
+            <Fragment key={v.v}>
+            {h && !(text.superscription && v.v === firstVerse) && <LitHeadings h={h} verse={v.v} />}
             <Verse
-              key={v.v}
               verse={v.v}
               text={v.t}
               underlines={g.uls}
@@ -112,6 +139,7 @@ export function Chapter(props: Props) {
               study={props.study}
               links={props.study.byVerse.get(v.v)}
             />
+            </Fragment>
           );
         })}
       </div>
