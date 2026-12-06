@@ -795,7 +795,7 @@ export default function App() {
     return out;
   };
   // Markdown 가져오기 · 내보내기 (로컬 변환만 — 외부 서비스 호출 없음)
-  const md = useMarkdownIO({ index, chapter: ref, chapterLabel: label, refsLabel, resolveRefs: resolveSermonRefs, ideas, study, lib, toast });
+  const md = useMarkdownIO({ index, chapter: ref, chapterLabel: label, refsLabel, resolveRefs: resolveSermonRefs, ideas, study, lib, sermons: sermons.all, translationId: ref?.translationId, toast });
   const addVerseHitsMaterial = (hits: { book: string; chapter: number; verse: number; text: string }[]) => {
     const refs = hits.map(({ book, chapter, verse }) => ({ book, chapter, verse }));
     const oneChapter = hits.every((h) => h.book === hits[0].book && h.chapter === hits[0].chapter);
@@ -1968,6 +1968,7 @@ export default function App() {
 
       {settingsOpen && settings && (
         <SettingsPanel
+          onExportAll={() => (flushSaves(), setSettingsOpen(false), md.openCenter())}
           settings={settings}
           update={update}
           index={index}
