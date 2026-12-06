@@ -37,6 +37,7 @@
     "test:binder-export": "node tests/binder-export.cjs",
     "test:litmap-data": "node tests/litmap-data.cjs",
     "test:litmap": "node tests/litmap.cjs",
+    "test:zip": "node --experimental-strip-types tests/zip.mjs",
     "data:litmap": "node scripts/litmap/build.mjs"
   },
   "dependencies": {
