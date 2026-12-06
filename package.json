@@ -34,7 +34,10 @@
     "test:research-history": "node tests/research-history.cjs",
     "test:general-research": "node tests/general-research.cjs",
     "test:markdown": "node tests/markdown.cjs",
-    "test:binder-export": "node tests/binder-export.cjs"
+    "test:binder-export": "node tests/binder-export.cjs",
+    "test:litmap-data": "node tests/litmap-data.cjs",
+    "test:litmap": "node tests/litmap.cjs",
+    "data:litmap": "node scripts/litmap/build.mjs"
   },
   "dependencies": {
     "@fontsource-variable/noto-sans-kr": "5.3.1",

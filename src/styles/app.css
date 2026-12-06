@@ -109,6 +109,36 @@ button { font: inherit; color: inherit; }
 .ch-hint { margin: 10px auto 0; max-width: 30em; font-size: 13px; line-height: 1.7; color: var(--muted); word-break: keep-all; }
 .superscription { margin: 0 0 0.6em; padding-left: var(--gut); font-size: calc(var(--fs) * 0.82); color: var(--ink-2); }
 
+/* ── 문학 구조 제목 (성경문학지도 대제목 · 소제목) ───────────────
+ * 본문이 아닌 읽기 안내: 본문 글자보다 작거나 같은 크기, 절제된 강조색, 선택 · 밑줄 · 절 선택에 끼지 않음.
+ * 색은 테마 변수(--brand · --ink · --ink-2 · --rule)에서 섞어 다섯 테마에 그대로 맞는다. 긴 제목은 줄바꿈(잘림 없음). */
+.lit-heads {
+  padding-left: var(--gut); margin: calc(var(--fs) * 1.15) 0 calc(var(--fs) * 0.35);
+  user-select: none; -webkit-user-select: none; word-break: keep-all; overflow-wrap: anywhere;
+}
+.verses > .lit-heads:first-child, .ch-head + .lit-heads { margin-top: 0; }
+.lit-macro {
+  margin: 0 0 0.55em; padding-bottom: 0.3em; border-bottom: 1px solid var(--rule);
+  font-size: calc(var(--fs) * 1.0); font-weight: 700; line-height: 1.4; letter-spacing: 0.01em;
+  color: color-mix(in srgb, var(--brand) 62%, var(--ink));
+}
+.lit-sub {
+  margin: 0; font-size: calc(var(--fs) * 0.8); font-weight: 600; line-height: 1.45; letter-spacing: 0.01em;
+  color: color-mix(in srgb, var(--brand) 28%, var(--ink-2));
+}
+.lit-macro + .lit-sub { margin-top: 0.15em; }
+.lit-heads + .verse { margin-top: 0; }
+@media (max-width: 600px) {
+  .lit-heads { margin-top: calc(var(--fs) * 0.95); }
+  .lit-macro { font-size: calc(var(--fs) * 0.95); }
+}
+@media print {
+  .lit-heads { break-after: avoid; page-break-after: avoid; }
+  .lit-macro, .lit-sub { color: #222 !important; }
+}
+.lit-modes { display: grid; gap: 2px; margin-bottom: 6px; }
+.lit-credit { word-break: keep-all; }
+
 /* ── 본문 ───────────────────────────────────────────────── */
 .verses { font-size: var(--fs); line-height: var(--lh); }
 .verse { position: relative; padding-left: var(--gut); }

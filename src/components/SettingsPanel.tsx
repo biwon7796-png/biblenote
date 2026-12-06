@@ -7,6 +7,7 @@ import { IconClose } from './Icons';
 import { SyncSection } from './SyncSection';
 import type { SyncApi } from '../sync/useSync';
 import { THEMES, deviceTheme } from '../theme';
+import { HEADING_MODES, LITMAP_ATTRIBUTION, LITMAP_SUPPORT, headingMode } from '../litmap/headings';
 
 interface Props {
   /** 좁은 화면(머리 막대에 ? 단추가 없을 때): 사용 안내 메뉴 열기 */
@@ -96,6 +97,31 @@ export function SettingsPanel({ settings, update, index, persisted, onClose, onR
             순수 읽기 (성경 읽기 모드에서 모든 표시 숨김)
           </label>
           <p className="sheet-note sheet-muted">화면에서만 숨깁니다. 밑줄·필기·연구 노트는 그대로 저장되어 있습니다.</p>
+        </section>
+
+        <section className="sheet-sec lit-set" aria-label="문학 구조 제목">
+          <h3>문학 구조 제목</h3>
+          <div className="lit-modes" role="radiogroup" aria-label="본문 제목 표시">
+            {HEADING_MODES.map((m) => (
+              <label key={m.id} className="check">
+                <input
+                  type="radio"
+                  name="lit-heading-mode"
+                  value={m.id}
+                  checked={headingMode(settings.literaryHeadings) === m.id}
+                  onChange={() => update({ literaryHeadings: m.id }, true)}
+                />
+                {m.label}
+                {m.id === 'both' && <span className="sheet-muted"> (기본)</span>}
+              </label>
+            ))}
+          </div>
+          <p className="sheet-note sheet-muted">대제목은 큰 문학 구획, 소제목은 세부 문학 단락의 시작 절 위에 붙습니다. 여러 장에 걸친 단위는 시작 절에만 제목이 있습니다. 성경 본문은 바뀌지 않습니다.</p>
+          <p className="sheet-note lit-credit" data-testid="litmap-credit">
+            {LITMAP_ATTRIBUTION}
+            <br />
+            <span className="sheet-muted">{LITMAP_SUPPORT}</span>
+          </p>
         </section>
 
         {sync?.configured && <SyncSection sync={sync} toast={toast} />}

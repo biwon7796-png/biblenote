@@ -84,6 +84,7 @@ BASE_PATH=/biblenote/ npx vite preview --port 4173 --strictPort
 for t in e2e editor marks research sermon library selection explore guide sermon-print editor-format tts research-paste orig-fonts visual-qa images ai-import; do APP_URL=http://localhost:4173/biblenote/ node tests/$t.cjs | tail -1; done
 ```
 
+- 성경문학지도 제목: `node tests/litmap-data.cjs` (브라우저 없음) · `APP_URL=… node tests/litmap.cjs` (1,189장 전부 넘김, 약 5분). 6-12절 · `docs/LITMAP.md`.
 - 통합 내보내기: `APP_URL=… node tests/binder-export.cjs` (python-docx · LibreOffice `soffice` · poppler 필요).
 - 서비스 워커 업그레이드: 이전 빌드를 띄우고 `node tests/sw-update.cjs before <폴더>` → 같은 주소에 새 빌드 → `node tests/sw-update.cjs after <폴더>`.
 - `sermon-print` 는 poppler(pdfinfo·pdftotext·pdffonts·pdftoppm)와 Python PIL 이 필요하다.
@@ -537,6 +538,15 @@ main(동기화 #16 · #18) 병합 · 도구 모음 사진 아이콘 추가 뒤 �
 - **미구현** — 독립 분할 백업 파일, 백업 전체 체크섬. 현재 JSON 한 파일을 내부 조각으로 조립하며 첨부 바이트 SHA-256을 검증한다.
 - **미검증 후속** — 실제 스마트폰 및 실제 클라우드에서 각각 10만 건, Stage 5 환경의 LibreOffice 재변환. 6-11절의 기존 재현 결함은 운영 유지보수로 관리한다.
 - Stage 5를 CLOSED 처리하고 정상 운영 및 유지보수로 전환한다.
+
+## 6-12. 성경문학지도 대제목 · 소제목 (Draft 검토 · 병합 · 배포 전 Captain 승인)
+
+- 본문 위에 『말씀의 숲 성경문학지도』 거시 문학 구획(대제목 238)과 세부 문학 단락(소제목 2,494)을 시작 절 위에만 표시한다. 자세한 출처 · 범위 · 검증은 `docs/LITMAP.md`.
+- 원천: 공개 웹북 `reader.html` (`malsum-forest-site@43057b7`, SHA-256 `88077223…a756`, `public-reader-20261116`). 제목 · 경계 · 계층만 옮겼다(요약 · 해설 · 이미지 제외). 새 연구 · 제목 생성 · 경계 변경 없음. 원천 빈 자리 시 72:20 은 그대로.
+- 설정 → 문학 구조 제목: 대제목 + 소제목(기본) · 소제목만 · 제목 없이 본문만 (`Settings.literaryHeadings`, 기존 저장 체계). 출처 문구는 설정과 사용 안내에 표시.
+- 로컬 자료 `public/litmap/headings.json` — 서비스 워커 미리 저장, 오프라인 동작. 새 DB · 외부 API · 유료 인프라 없음. 사용자 자료 · 백업 · 동기화 형식 변경 없음.
+- 시험: `node tests/litmap-data.cjs`(원천 대조는 `LITMAP_SOURCE=…`) · `node tests/litmap.cjs`. 결과는 PR 본문에 기록한다.
+- Stage 1~5 CLOSED 유지 · PR #44 HOLD 유지 · 실제 태블릿 HOLD 유지.
 
 ## 7. 다음 할 일
 
