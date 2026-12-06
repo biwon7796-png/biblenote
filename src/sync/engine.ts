@@ -13,16 +13,22 @@
  */
 import { getDB } from '../data/db';
 import { sanitizeRich } from '../editor/format';
+import { normalizeIdea, type IdeaRecord } from '../ideas/model';
+import { applySyncedIdea, getAllIdeas, getIdea } from '../ideas/store';
 import { normalizeSermon, type Sermon } from '../sermon/model';
 import type { StudyNote } from '../types';
 import { clearImageMarks, takeImageRow } from './imageIndex';
 
-export type Kind = 'study' | 'note' | 'underline' | 'sermon';
-export const KINDS: Kind[] = ['study', 'note', 'underline', 'sermon'];
+export type Kind = 'study' | 'note' | 'underline' | 'sermon' | 'idea';
+export const KINDS: Kind[] = ['study', 'note', 'underline', 'sermon', 'idea'];
+export const IDEA_SYNC_AVAILABLE = import.meta.env.VITE_SYNC_IDEAS === '1';
 export interface Scopes {
   /** 설교 프로젝트 (자료함·개요·원고·출처) — 우선순위 2, 기본 켬 */
   sermon: boolean;
+  idea?: boolean;
 }
+const includesKind = (scopes: Scopes, kind: string) =>
+  kind === 'sermon' ? scopes.sermon : kind === 'idea' ? IDEA_SYNC_AVAILABLE && !!scopes.idea : true;
 export interface SyncState {
   userId: string | null;
   email?: string;
@@ -102,7 +108,7 @@ export async function resetSyncMarks() {
   // 그림: 클라우드 목록 · 실패 표시만 지운다 (이 기기의 그림 파일은 그대로) · 다른 계정에서는 그림 동기화를 다시 확인받는다
   await clearImageMarks();
   const s = await loadState();
-  await saveState({ ...s, userId: null, email: undefined, lastRev: 0, seenRev: undefined, lastSync: undefined, lastError: undefined, conflicts: [], consent: undefined, images: undefined });
+  await saveState({ ...s, scopes: { ...s.scopes, idea: undefined }, userId: null, email: undefined, lastRev: 0, seenRev: undefined, lastSync: undefined, lastError: undefined, conflicts: [], consent: undefined, images: undefined });
 }
 
 // ── 기록 모으기 · 정규화 ──
@@ -110,6 +116,10 @@ export async function resetSyncMarks() {
 function canon(kind: Kind, r: Rec): Rec {
   if (kind === 'sermon') {
     const { pulpit: _p, ...rest } = r as Rec & { pulpit?: unknown };
+    return rest;
+  }
+  if (kind === 'idea') {
+    const { snippet: _snippet, chars: _chars, ...rest } = r;
     return rest;
   }
   return r;
@@ -124,6 +134,13 @@ async function hash(r: Rec | null): Promise<string> {
   const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(stable(r)));
   return btoa(String.fromCharCode(...new Uint8Array(d))).slice(0, 32);
 }
+const ideaTooLarge = (data: Rec) => new TextEncoder().encode(JSON.stringify(data)).length > 1_000_000;
+export async function syncedIdeasForImages(scopes: Scopes) {
+  if (!includesKind(scopes, 'idea')) return [];
+  const prefix = BASE + 'idea:';
+  const rows = await (await getDB()).getAll('meta', IDBKeyRange.bound(prefix, `${prefix}￿`));
+  return rows.flatMap(({ value }) => (value as Base).data ?? []);
+}
 async function collect(scopes: Scopes): Promise<Map<string, { kind: Kind; id: string; data: Rec }>> {
   const db = await getDB();
   const out = new Map<string, { kind: Kind; id: string; data: Rec }>();
@@ -132,6 +149,7 @@ async function collect(scopes: Scopes): Promise<Map<string, { kind: Kind; id: st
   for (const r of await db.getAll('notes')) add('note', r as unknown as Rec);
   for (const r of await db.getAll('underlines')) add('underline', r as unknown as Rec);
   if (scopes.sermon) for (const row of await db.getAll('meta', IDBKeyRange.bound('sermon:', 'sermon:￿'))) add('sermon', row.value as Rec);
+  if (includesKind(scopes, 'idea')) for (const r of await getAllIdeas()) add('idea', r as unknown as Rec);
   return out;
 }
 async function loadBases(): Promise<Map<string, Base>> {
@@ -151,18 +169,24 @@ function fromServer(kind: Kind, d: Rec, local?: Rec): Rec {
     const s = normalizeSermon(d as unknown as Sermon);
     return { ...s, pulpit: (local as unknown as Sermon | undefined)?.pulpit ?? s.pulpit } as unknown as Rec;
   }
+  if (kind === 'idea') {
+    const idea = normalizeIdea(d as unknown as IdeaRecord);
+    if (idea.rich) idea.rich = sanitizeRich(idea.rich);
+    return idea as unknown as Rec;
+  }
   return d;
 }
 
 /** 칸 단위 3방향 병합 — 같은 칸을 양쪽이 다르게 고쳤으면 null */
-function merge3(base: Rec | null, mine: Rec, theirs: Rec): Rec | null {
+function merge3(kind: Kind, base: Rec | null, mine: Rec, theirs: Rec): Rec | null {
   if (!base) return null;
   const out: Rec = {};
   for (const key of new Set([...Object.keys(base), ...Object.keys(mine), ...Object.keys(theirs)])) {
     if (key === 'updatedAt') continue;
-    const b = stable(base[key]);
-    const m = stable(mine[key]);
-    const t = stable(theirs[key]);
+    const field = (r: Rec) => kind === 'idea' && (key === 'body' || key === 'rich') ? [r.body, r.rich] : r[key];
+    const b = stable(field(base));
+    const m = stable(field(mine));
+    const t = stable(field(theirs));
     if (m === t || t === b) out[key] = mine[key];
     else if (m === b) out[key] = theirs[key];
     else return null;
@@ -183,6 +207,8 @@ export interface SyncReport {
   restoredEdits: number;
   /** 이 기기에서 바뀐 기록 (앱이 다시 불러와야 함) */
   changedLocal: boolean;
+  changedIdeas: boolean;
+  oversizedIdeas: number;
 }
 
 /** 아직 보내지 않은 변경 수 (네트워크 없이) */
@@ -193,25 +219,34 @@ export async function pendingCount(): Promise<number> {
   const bases = await loadBases();
   let n = 0;
   for (const [key, l] of local) {
+    if (l.kind === 'idea' && ideaTooLarge(l.data)) continue;
     const b = bases.get(key);
     if (!b || b.hash !== (await hash(l.data))) n++;
   }
-  for (const [key, b] of bases) if (!local.has(key) && b.hash !== DELETED && (key.startsWith('sermon:') ? st.scopes.sermon : true)) n++;
+  for (const [key, b] of bases) if (!local.has(key) && b.hash !== DELETED && includesKind(st.scopes, key.split(':')[0])) n++;
   return n;
 }
 
 /** 한 번 동기화 (받기 → 합치기 → 보내기). 앱은 호출 전에 저장 대기열을 비운다(flushSaves). */
-export async function syncOnce(api: Api, userId: string, email?: string): Promise<SyncReport> {
+export async function syncOnce(api: Api, userId: string, email?: string, onIdeasApplied?: () => void): Promise<SyncReport> {
   const st = await loadState();
   if (st.userId && st.userId !== userId) throw new AccountMismatch(st.email ?? st.userId);
   st.userId = userId;
   st.email = email;
   const db = await getDB();
-  const report: SyncReport = { pulled: 0, pushed: 0, images: 0, merged: 0, conflicts: 0, restoredEdits: 0, changedLocal: false };
+  const report: SyncReport = { pulled: 0, pushed: 0, images: 0, merged: 0, conflicts: 0, restoredEdits: 0, changedLocal: false, changedIdeas: false, oversizedIdeas: 0 };
   const now = new Date().toISOString();
 
   /** 로컬 쓰기 · 기준판 쓰기 */
-  const writeLocal = async (kind: Kind, id: string, data: Rec | null) => {
+  const writeLocal = async (kind: Kind, id: string, data: Rec | null, expected?: Rec, copy = false) => {
+    if (kind === 'idea') {
+      const matches = (current: IdeaRecord | null) =>
+        stable(current && canon(kind, current as unknown as Rec)) === stable(expected ?? null);
+      const applied = await applySyncedIdea(id, data as unknown as IdeaRecord | null, matches);
+      if (!applied && !copy) throw new Error('동기화 중 아이디어 노트가 수정되었습니다. 다시 동기화해 주세요');
+      if (applied) report.changedIdeas = true;
+      return;
+    }
     report.changedLocal = true;
     if (kind === 'sermon') {
       // 강단 보기 설정은 기기별 → 이 기기에 있던 것을 그대로 둔다
@@ -234,20 +269,20 @@ export async function syncOnce(api: Api, userId: string, email?: string): Promis
     report.conflicts++;
     let copyId: string | undefined;
     let title = String((theirs as { title?: string }).title ?? '').trim() || '(제목 없음)';
-    if (kind === 'study' || kind === 'sermon' || kind === 'note') {
+    if (kind === 'study' || kind === 'sermon' || kind === 'note' || kind === 'idea') {
       copyId = `${id}-c${rev}`;
       const copy = { ...fromServer(kind, theirs), id: copyId } as Rec;
-      if (kind === 'study') Object.assign(copy, { title: `${title} — 다른 기기 수정본 (충돌)`, tags: [...new Set([...(((copy as { tags?: string[] }).tags) ?? []), '충돌'])] });
+      if (kind === 'study' || kind === 'idea') Object.assign(copy, { title: `${kind === 'idea' ? title.slice(0, 270) : title} — 다른 기기 수정본 (충돌)`, tags: [...new Set([...(((copy as { tags?: string[] }).tags) ?? []), '충돌'])] });
       if (kind === 'sermon') Object.assign(copy, { title: `${title} — 다른 기기 수정본 (충돌)` });
       if (kind === 'note') title = String((theirs as { text?: string }).text ?? '').slice(0, 30);
-      await writeLocal(kind, copyId, copy);
+      await writeLocal(kind, copyId, copy, undefined, true);
     }
     st.conflicts = [...st.conflicts.filter((c) => !(c.kind === kind && c.id === id)), { kind, id, copyId, title, at: now }];
   };
 
   const local = await collect(st.scopes);
   const bases = await loadBases();
-  const inScope = (kind: Kind) => kind !== 'sermon' || st.scopes.sermon;
+  const inScope = (kind: Kind) => includesKind(st.scopes, kind);
 
   /** 서버 판 하나를 이 기기에 반영 */
   /** 이 기기가 전에 이 계정과 동기화한 적이 있는가 (있으면 클라우드 삭제 표시를 따라 멈춘다) */
@@ -267,9 +302,14 @@ export async function syncOnce(api: Api, userId: string, email?: string): Promis
     const key = k(r.kind, r.id);
     const b = bases.get(key);
     if (b && b.rev >= r.rev) return; // 이미 반영한 판 (이 기기가 보낸 것 포함)
+    if (r.kind === 'idea') {
+      const current = await getIdea(r.id);
+      if (current) local.set(key, { kind: r.kind, id: r.id, data: canon(r.kind, current as unknown as Rec) });
+      else local.delete(key);
+    }
     const l = local.get(key);
     const lh = l ? await hash(l.data) : DELETED;
-    const raw = r.deleted ? null : r.data ? canon(r.kind, r.data) : null;
+    const raw = r.deleted || !r.data ? null : canon(r.kind, r.kind === 'idea' ? { ...r.data, id: r.id } : r.data);
     // 이 기기 형식으로 정규화한 서버 판 (서식 정제 · 설교 정규화) — 기준판도 이것으로 두어야 ‘바뀐 것’ 으로 잘못 보이지 않는다
     const theirs = raw ? canon(r.kind, fromServer(r.kind, raw, l?.data)) : null;
     const th = await hash(theirs);
@@ -277,7 +317,7 @@ export async function syncOnce(api: Api, userId: string, email?: string): Promis
     report.pulled++;
     if (!localChanged || lh === th) {
       // 이 기기에서 안 바뀜(또는 같은 내용) → 서버 판으로
-      if (!localChanged && (l || theirs)) await writeLocal(r.kind, r.id, theirs ? fromServer(r.kind, theirs, l?.data) : null);
+      if (!localChanged && (l || theirs)) await writeLocal(r.kind, r.id, theirs ? fromServer(r.kind, theirs, l?.data) : null, l?.data);
       await setBase(r.kind, r.id, r.rev, theirs);
       if (theirs) local.set(key, { kind: r.kind, id: r.id, data: theirs });
       else local.delete(key);
@@ -298,10 +338,10 @@ export async function syncOnce(api: Api, userId: string, email?: string): Promis
       return;
     }
     if (l && theirs) {
-      const m = merge3(b?.data ?? null, l.data, theirs);
+      const m = merge3(r.kind, b?.data ?? null, l.data, theirs);
       if (m) {
         report.merged++;
-        await writeLocal(r.kind, r.id, fromServer(r.kind, m, l.data));
+        await writeLocal(r.kind, r.id, fromServer(r.kind, m, l.data), l.data);
         local.set(key, { kind: r.kind, id: r.id, data: canon(r.kind, m) });
       } else if (r.kind === 'underline') report.merged++; // 밑줄 하나의 색·범위가 엇갈림 → 이 기기 판 유지 (사본을 만들 만한 글이 아님)
       else await keepBoth(r.kind, r.id, theirs, r.rev);
@@ -310,53 +350,66 @@ export async function syncOnce(api: Api, userId: string, email?: string): Promis
     }
   };
 
-  // 1) 받기 (500 줄씩)
-  for (;;) {
-    const rows = await api.pull(st.lastRev);
-    for (const r of rows) {
-      await takeRow(r);
-      st.lastRev = Math.max(st.lastRev, r.rev);
+  try {
+    // 1) 받기 (500 줄씩)
+    for (;;) {
+      const rows = await api.pull(st.lastRev);
+      for (const r of rows) {
+        await takeRow(r);
+        st.lastRev = Math.max(st.lastRev, r.rev);
+      }
+      if (rows.length < 500) break;
     }
-    if (rows.length < 500) break;
-  }
 
-  // 2) 보내기 (바뀐 것만, 200 건씩) — 그사이 다른 기기가 보냈으면 충돌로 돌아와 다시 처리 (최대 3번)
-  for (let round = 0; round < 3; round++) {
-    const fresh = await collect(st.scopes);
-    const items: PushItem[] = [];
-    for (const [key, l] of fresh) {
-      const b = bases.get(key);
-      if (!b || b.hash !== (await hash(l.data))) items.push({ kind: l.kind, id: l.id, base_rev: b?.rev ?? 0, deleted: false, data: l.data, device: st.deviceId, seen: st.lastRev });
-    }
-    for (const [key, b] of bases) {
-      const [kind, ...rest] = key.split(':');
-      if (!fresh.has(key) && b.hash !== DELETED && inScope(kind as Kind)) items.push({ kind: kind as Kind, id: rest.join(':'), base_rev: b.rev, deleted: true, data: null, device: st.deviceId, seen: st.lastRev });
-    }
-    if (!items.length) break;
-    let again = false;
-    for (let i = 0; i < items.length; i += 200) {
-      const chunk = items.slice(i, i + 200);
-      const res = await api.push(chunk);
-      for (const r of res) {
-        const it = chunk.find((x) => x.kind === r.kind && x.id === r.id)!;
-        if (r.status === 'gone') throw new CloudWiped();
-        if (r.status === 'ok') {
-          report.pushed++;
-          await setBase(it.kind as Kind, it.id, r.rev, it.deleted ? null : it.data);
-        } else {
-          again = true;
-          local.clear();
-          for (const [kk, v] of await collect(st.scopes)) local.set(kk, v);
-          await takeRow({ kind: r.kind, id: r.id, rev: r.rev, deleted: !!r.deleted, data: (r.data as Rec) ?? null });
+    // 2) 보내기 (바뀐 것만, 200 건씩) — 그사이 다른 기기가 보냈으면 충돌로 돌아와 다시 처리 (최대 3번)
+    for (let round = 0; round < 3; round++) {
+      const fresh = await collect(st.scopes);
+      const items: PushItem[] = [];
+      report.oversizedIdeas = 0;
+      for (const [key, l] of fresh) {
+        if (l.kind === 'idea' && ideaTooLarge(l.data)) {
+          report.oversizedIdeas++;
+          continue;
+        }
+        const b = bases.get(key);
+        if (!b || b.hash !== (await hash(l.data))) items.push({ kind: l.kind, id: l.id, base_rev: b?.rev ?? 0, deleted: false, data: l.data, device: st.deviceId, seen: st.lastRev });
+      }
+      for (const [key, b] of bases) {
+        const [kind, ...rest] = key.split(':');
+        if (!fresh.has(key) && b.hash !== DELETED && inScope(kind as Kind)) items.push({ kind: kind as Kind, id: rest.join(':'), base_rev: b.rev, deleted: true, data: null, device: st.deviceId, seen: st.lastRev });
+      }
+      if (!items.length) break;
+      let again = false;
+      const regular = items.filter((item) => item.kind !== 'idea');
+      const chunks: PushItem[][] = [];
+      for (let i = 0; i < regular.length; i += 200) chunks.push(regular.slice(i, i + 200));
+      for (const item of items) if (item.kind === 'idea') chunks.push([item]);
+      for (const chunk of chunks) {
+        const res = await api.push(chunk);
+        for (const r of res) {
+          const it = chunk.find((x) => x.kind === r.kind && x.id === r.id)!;
+          if (r.status === 'gone') throw new CloudWiped();
+          if (r.status === 'ok') {
+            report.pushed++;
+            await setBase(it.kind as Kind, it.id, r.rev, it.deleted ? null : it.data);
+          } else {
+            again = true;
+            local.clear();
+            for (const [kk, v] of await collect(st.scopes)) local.set(kk, v);
+            await takeRow({ kind: r.kind, id: r.id, rev: r.rev, deleted: !!r.deleted, data: (r.data as Rec) ?? null });
+          }
         }
       }
+      if (!again) break;
     }
-    if (!again) break;
+    // 동기화하는 동안 사용자가 바꾼 설정(자동 · 설교 범위 · 그림 동기화)을 덮어쓰지 않게, 동기화가 맡은 칸만 지금 상태 위에 쓴다
+    const cur = await loadState();
+    const lastRev = cur.scopes.idea && !st.scopes.idea ? cur.lastRev : st.lastRev;
+    await saveState({ ...cur, userId: st.userId, email: st.email, lastRev, conflicts: st.conflicts, lastSync: now, lastError: undefined, wipedAt: undefined, consent: cur.consent ?? st.consent });
+    return report;
+  } finally {
+    if (report.changedIdeas) onIdeasApplied?.();
   }
-  // 동기화하는 동안 사용자가 바꾼 설정(자동 · 설교 범위 · 그림 동기화)을 덮어쓰지 않게, 동기화가 맡은 칸만 지금 상태 위에 쓴다
-  const cur = await loadState();
-  await saveState({ ...cur, userId: st.userId, email: st.email, lastRev: st.lastRev, conflicts: st.conflicts, lastSync: now, lastError: undefined, wipedAt: undefined, consent: cur.consent ?? st.consent });
-  return report;
 }
 
 /** 이 계정의 클라우드 자료가 (다른 기기에서) 삭제됨 — 이 기기는 다시 올리지 않고 동기화를 멈춘다 */

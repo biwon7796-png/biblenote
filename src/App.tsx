@@ -271,6 +271,7 @@ export default function App() {
       sermons.reload();
       setEditorRev((x) => x + 1);
     },
+    onIdeasApplied: () => void ideas.reloadFromSync().catch(console.warn),
     toast,
   });
 
@@ -1697,6 +1698,7 @@ export default function App() {
         <Suspense fallback={<div className="lib" aria-busy="true" />}>
           <IdeasPanel
             store={ideas}
+            cloudSync={sync.ideaAvailable && !!sync.state?.scopes.idea && !!sync.session}
             refLabel={refsLabel}
             resolveRefs={resolveSermonRefs}
             focusId={ideaFocus}

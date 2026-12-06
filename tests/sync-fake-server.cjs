@@ -19,7 +19,9 @@ function start(port = 54321) {
   let nextUser = 'user-a';
   let down = false;
   const calls = { push: 0, pull: 0, pushedItems: 0, uploads: 0, downloads: 0, lists: 0, removes: 0 };
-  const KINDS = ['study', 'note', 'underline', 'sermon', 'position', 'image']; // 'meta' 는 서버만 씀 (삭제 표시)
+  const KINDS = ['study', 'note', 'underline', 'sermon', 'position', 'image', 'idea']; // 'meta' 는 서버만 씀 (삭제 표시)
+  const ideaUsesImage = (user, id) => rows.some((r) =>
+    r.user_id === user && r.kind === 'idea' && !r.deleted && r.data?.rich?.includes(`data-img="${id}"`));
   const MIME = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
   let objects = new Map(); // `${user}/${id}` → {buf, type, created}
   const deny = new Set();
@@ -138,7 +140,7 @@ function start(port = 54321) {
       if (p === '/storage/v1/object/bn-images' && req.method === 'DELETE') {
         calls.removes++;
         const out = [];
-        for (const k of body.prefixes ?? []) if (k.startsWith(user + '/') && objects.delete(k)) out.push({ name: k });
+        for (const k of body.prefixes ?? []) if (k.startsWith(user + '/') && !ideaUsesImage(user, k.split('/')[1]) && objects.delete(k)) out.push({ name: k });
         return send(200, out);
       }
       if (p === '/rest/v1/rpc/bn_image_usage') {
@@ -172,6 +174,7 @@ function start(port = 54321) {
             } else if (base === 0) out.push({ kind: it.kind, id: it.id, status: 'ok', rev: 0 });
             else out.push({ kind: it.kind, id: it.id, status: 'gone', rev: 0 });
           } else if (cur.rev === (it.base_rev || 0)) {
+            if (it.kind === 'image' && !cur.deleted && it.deleted && ideaUsesImage(user, it.id)) return send(400, { message: 'This image is still linked to an idea note' });
             Object.assign(cur, { rev: ++seq, deleted: !!it.deleted, data: it.deleted ? null : it.data, device: it.device });
             out.push({ kind: it.kind, id: it.id, status: 'ok', rev: cur.rev });
           } else out.push({ kind: cur.kind, id: cur.id, status: 'conflict', rev: cur.rev, deleted: cur.deleted, data: cur.data });

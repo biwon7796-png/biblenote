@@ -12,7 +12,7 @@
  */
 import { getDB } from '../data/db';
 import { IMG_PREFIX, IMG_TYPES, sniff, type StoredImage } from '../editor/images';
-import { CloudWiped, type Api, type PushItem, type Scopes } from './engine';
+import { CloudWiped, syncedIdeasForImages, type Api, type PushItem, type Scopes } from './engine';
 import { cloudIndex, FAIL_TEXT, loadFails, ORPHAN, putCloudEntry, refsIn, saveFails, STICKY, type CloudImage, type Fail, type FailReason } from './imageIndex';
 import { StorageFail, type ImageStorage } from './client';
 
@@ -59,6 +59,7 @@ export async function usedImageIds(scopes: Scopes): Promise<Set<string>> {
   for (const r of await db.getAll('studyNotes')) refsIn(r, out);
   for (const r of await db.getAll('notes')) refsIn(r, out);
   if (scopes.sermon) for (const row of await db.getAll('meta', IDBKeyRange.bound('sermon:', 'sermon:￿'))) refsIn(row.value, out);
+  for (const idea of await syncedIdeasForImages(scopes)) refsIn(idea, out);
   return out;
 }
 const live = (c?: CloudImage) => !!c && !c.deleted && !c.missing;
@@ -279,7 +280,7 @@ export async function cleanupCandidates(store: ImageStorage, scopes: Scopes, pen
   const db = await getDB();
   const orphan = ((await db.get('meta', ORPHAN))?.value as Record<string, string> | undefined) ?? {};
   const used = await usedImageIds(scopes);
-  // 아이디어 노트(아직 동기화 안 함 · 4단계)가 쓰는 그림도 정리 후보에서 뺀다 — 올리지는 않고 지키기만
+  // 범위를 끈 기기의 아이디어와 아직 서버에 도착하지 않은 편집본도 보호한다.
   for (const row of await db.getAll('meta', IDBKeyRange.bound('ideab:', 'ideab:￿'))) refsIn(row.value, used);
   const cloud = await cloudIndex();
   const old = Date.now() - ORPHAN_DAYS * 864e5;

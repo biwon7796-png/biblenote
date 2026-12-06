@@ -40,6 +40,10 @@ jobs:
           # 관리자 비밀키(service_role / secret)는 절대 넣지 않는다. 저장소 Variables 에 같은 이름이 있으면 그것을 쓴다.
           VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL || 'https://gvtbueflnxkeoqspkmul.supabase.co' }}
           VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY || 'sb_publishable_Pnj15j2Vw4B4L8G-_y-u2A_nzRSl90I' }}
+          # Binder Stage 4 아이디어 노트 동기화 — 기본 꺼짐. 저장소 Variables 의 VITE_SYNC_IDEAS 가 정확히 '1' 일 때만 켠다
+          # (값 없음 · 빈 값 · 'true' 등 다른 값은 모두 '0'). 운영 DB 에 Stage 4 마이그레이션이 적용된 뒤에만 '1' 로 바꾼다.
+          # 끄기(비파괴 복구): 변수를 지우거나 '0' 으로 바꾸고 다시 배포 — 서버 자료 · 기기 자료는 그대로 남는다.
+          VITE_SYNC_IDEAS: ${{ vars.VITE_SYNC_IDEAS == '1' && '1' || '0' }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
