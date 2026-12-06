@@ -111,7 +111,9 @@ button { font: inherit; color: inherit; }
 
 /* ── 문학 구조 제목 (성경문학지도 대제목 · 소제목) ───────────────
  * 본문이 아닌 읽기 안내: 본문 글자보다 작거나 같은 크기, 절제된 강조색, 선택 · 밑줄 · 절 선택에 끼지 않음.
- * 색은 테마 변수(--brand · --ink · --ink-2 · --rule)에서 섞어 다섯 테마에 그대로 맞는다. 긴 제목은 줄바꿈(잘림 없음). */
+ * 대제목 짙은 남색 · 소제목 선명한 청색 (--lit-macro · --lit-sub). 밝은 네 테마 모두 4.5:1 이상 (세피아 소제목 4.7 이 가장 낮음),
+ * 다크 테마는 themes.css 에서 밝은 청색으로 바꾼다. 연구 노트 색 체계와 별개. 긴 제목은 줄바꿈(잘림 없음). */
+:root { --lit-macro: #253D59; --lit-sub: #2463A6; }
 .lit-heads {
   padding-left: var(--gut); margin: calc(var(--fs) * 1.15) 0 calc(var(--fs) * 0.35);
   user-select: none; -webkit-user-select: none; word-break: keep-all; overflow-wrap: anywhere;
@@ -120,11 +122,11 @@ button { font: inherit; color: inherit; }
 .lit-macro {
   margin: 0 0 0.55em; padding-bottom: 0.3em; border-bottom: 1px solid var(--rule);
   font-size: calc(var(--fs) * 1.0); font-weight: 700; line-height: 1.4; letter-spacing: 0.01em;
-  color: color-mix(in srgb, var(--brand) 62%, var(--ink));
+  color: var(--lit-macro);
 }
 .lit-sub {
   margin: 0; font-size: calc(var(--fs) * 0.8); font-weight: 600; line-height: 1.45; letter-spacing: 0.01em;
-  color: color-mix(in srgb, var(--brand) 28%, var(--ink-2));
+  color: var(--lit-sub);
 }
 .lit-macro + .lit-sub { margin-top: 0.15em; }
 .lit-heads + .verse { margin-top: 0; }

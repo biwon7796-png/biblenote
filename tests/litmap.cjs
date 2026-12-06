@@ -231,6 +231,8 @@ const hex = (c) => '#' + c.map((x) => Math.round(x).toString(16).padStart(2, '0'
     const k = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/bible/krv/GEN.json'), 'utf8')).chapters[0].verses.map((v) => v.t);
     const shown = await p.evaluate(() => [...document.querySelectorAll('.vt')].map((e) => e.textContent));
     assert(JSON.stringify(shown) === JSON.stringify(k), '본문 글자 다름');
+    const fw = await p.evaluate(() => [getComputedStyle(document.querySelector('.lit-sub')).fontWeight, getComputedStyle(document.querySelector('.vt')).fontWeight]);
+    assert(+fw[0] >= 600 && +fw[1] <= 400, `소제목 굵기 ${fw}`);
     const us = await p.evaluate(() => getComputedStyle(document.querySelector('.lit-heads')).userSelect);
     assert(us === 'none', us);
     const inVerse = await p.evaluate(() => !!document.querySelector('.verse .lit-heads, .vt .lit-sub'));
@@ -285,6 +287,9 @@ const hex = (c) => '#' + c.map((x) => Math.round(x).toString(16).padStart(2, '0'
         for (const sel of ['.lit-macro', '.lit-sub']) {
           if (!(await q.locator(sel).count())) continue;
           const { fg, bg } = await contrast(q, sel);
+          // 지정 색: 대제목 짙은 남색 · 소제목 선명한 청색, 다크는 밝은 청색 계열
+          const want = { '.lit-macro': t === 'dark' ? '#a9c7ec' : '#253d59', '.lit-sub': t === 'dark' ? '#7db4f5' : '#2463a6' }[sel];
+          assert(hex(fg) === want, `${sel} 색 ${hex(fg)} ≠ ${want}`);
           const cr = ratio(hex(fg), hex(bg));
           assert(cr >= 4.5, `${sel} 대비 ${cr.toFixed(2)}`);
           r.push(`${sel.slice(5)} ${cr.toFixed(1)}`);
