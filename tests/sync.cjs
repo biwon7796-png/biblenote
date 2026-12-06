@@ -257,7 +257,7 @@ async function relogin(p, user = 'user-a') {
       await p.waitForSelector('.verse');
       const h = await heads(p);
       const i = h.indexOf('표시');
-      assert(i >= 0 && h[i + 1] === '개인 클라우드 동기화' && h[i + 2] === '백업과 복원', `${name}: ${h.join(' / ')}`);
+      assert(i >= 0 && h[i + 1] === '문학 구조 제목' && h[i + 2] === '개인 클라우드 동기화' && h[i + 3] === '백업과 복원', `${name}: ${h.join(' / ')}`);
       assert(await p.locator('.sync-sec button:has-text("Google 로 로그인")').isVisible(), `${name}: 로그인 단추 안 보임`);
       assert(p.cloud.length === 0, `${name}: 로그인 전 클라우드 요청 ${p.cloud.length}`);
       out.push(name);
