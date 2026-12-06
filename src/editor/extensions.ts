@@ -1,7 +1,8 @@
-import { Extension, Node, mergeAttributes } from '@tiptap/core';
+import { Extension, Mark, Node, mergeAttributes } from '@tiptap/core';
 import { TextStyle } from '@tiptap/extension-text-style';
 import Underline from '@tiptap/extension-underline';
 import { TableCell, TableHeader } from '@tiptap/extension-table';
+import { formatKey, parseAddress } from '../lib/knowledge';
 import { normColor, normFont, normIndent, normLh, normSize, normSpace } from './format';
 
 /**
@@ -163,5 +164,30 @@ export const RefCard = Node.create({
       ['span', { class: 'ref-card-title' }, `${a.title || '제목 없음'}${a.refs ? ` · ${a.refs}` : ''}`],
       ['span', { class: 'ref-card-text' }, a.text || ''],
     ];
+  },
+});
+
+/**
+ * 위키 링크: 다른 연구 노트를 영구 주소(data-bn="study/ID")로 가리키는 표시. href 가 없어 주소창으로 열리지 않고,
+ * 눌렀을 때 열기는 편집기(handleClick)가 맡는다. 글자는 저장 당시 제목 그대로 본문에 남는다.
+ */
+export const WikiLink = Mark.create({
+  name: 'wikiLink',
+  inclusive: false,
+  excludes: 'wikiLink link',
+  addAttributes() {
+    return {
+      bn: {
+        default: null,
+        parseHTML: (el) => { const a = parseAddress(el.getAttribute('data-bn')); return a ? formatKey(a) : null; },
+        renderHTML: (a) => (a.bn ? { 'data-bn': a.bn } : {}),
+      },
+    };
+  },
+  parseHTML() {
+    return [{ tag: 'a[data-bn]', getAttrs: (el) => (parseAddress((el as HTMLElement).getAttribute('data-bn')) ? {} : false) }];
+  },
+  renderHTML({ HTMLAttributes }) {
+    return ['a', mergeAttributes(HTMLAttributes, { class: 'bn-wikilink' }), 0];
   },
 });

@@ -1,3 +1,4 @@
+import { formatKey, parseAddress } from '../lib/knowledge';
 /**
  * 연구 노트 서식 — 허용 목록과 정제(sanitize).
  *
@@ -131,6 +132,14 @@ function cleanNode(src: Node, doc: Document): Node[] {
   }
   if (tag === 'A') {
     const href = (el.getAttribute('href') ?? '').trim();
+    // 위키 링크: 영구 주소(data-bn 또는 Markdown 의 bn:종류/id)만 남기고 href 는 두지 않는다 — 올바르지 않으면 글자만
+    const addr = parseAddress(el.getAttribute('data-bn')) ?? (/^bn:/i.test(href) ? parseAddress(href) : null);
+    if (addr) {
+      const w = doc.createElement('a');
+      w.setAttribute('data-bn', formatKey(addr));
+      for (const k of kids()) w.appendChild(k);
+      return [w];
+    }
     if (!SAFE_HREF.test(href)) return kids();
     const a = doc.createElement('a');
     a.setAttribute('href', href);

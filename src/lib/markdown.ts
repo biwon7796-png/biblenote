@@ -10,6 +10,7 @@
  * Markdown 으로 표현할 수 없는 서식(글자색 · 형광펜 · 글꼴 · 크기 · 정렬 · 들여쓰기 · 표 칸 색 · 병합 칸)은 글자만 남기고
  * `lost` 에 이름을 모아 화면에서 알린다. 원본 자료는 읽기만 하고 고치지 않는다.
  */
+import { formatAddress, formatKey, parseAddress } from './knowledge';
 import { readFigure } from '../editor/figure';
 
 export interface MdImage {
@@ -170,6 +171,12 @@ function inline(node: Node, ctx: Ctx, inTable = false): string {
     if (tag === 'A') {
       const href = el.getAttribute('href') ?? '';
       const label = inner();
+      // 위키 링크: 영구 주소(bn:종류/id)를 그대로 내보낸다 — 가져오면 다시 같은 대상을 가리키는 링크가 된다
+      const addr = parseAddress(el.getAttribute('data-bn'));
+      if (addr) {
+        parts.push({ t: `[${label || escapeMd(formatKey(addr))}](${formatAddress(addr)})`, raw: true });
+        return;
+      }
       if (/^(https?:\/\/|mailto:)/i.test(href)) {
         const url = href.replace(/[()\s<>]/g, (c) => encodeURIComponent(c));
         parts.push({ t: `[${label || escapeMd(href)}](${url})`, raw: true });

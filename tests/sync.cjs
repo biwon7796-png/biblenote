@@ -47,7 +47,7 @@ const ctl = (q) => (REAL ? backend.ctl(q) : fetch(FAKE + q).then((r) => r.json()
 const NOW = '2026-12-01T00:00:00.000Z';
 const HEB = 'בְּרֵאשִׁית בָּרָא אֱלֹהִים';
 const GRK = 'Ἐν ἀρχῇ ἦν ὁ λόγος';
-const RICH = `<h2 dir="auto">[합성] 원어 연구</h2><p dir="auto"><strong>굵게</strong> <span style="color: #305EA8">파란</span> ${HEB}</p><div class="rt-table"><table><tbody><tr><th><p dir="auto">원어</p></th><th><p dir="auto">음역</p></th></tr><tr><td><p dir="auto">${GRK}</p></td><td><p dir="auto">en archē</p></td></tr></tbody></table></div><ul><li><p dir="auto">목록</p></li></ul>`;
+const RICH = `<h2 dir="auto">[합성] 원어 연구</h2><p dir="auto"><strong>굵게</strong> <span style="color: #305EA8">파란</span> ${HEB}</p><div class="rt-table"><table><tbody><tr><th><p dir="auto">원어</p></th><th><p dir="auto">음역</p></th></tr><tr><td><p dir="auto">${GRK}</p></td><td><p dir="auto">en archē</p></td></tr></tbody></table></div><ul><li><p dir="auto">목록</p></li></ul><p dir="auto">[합성] 위키 링크 <a data-bn="study/sy-shared">공통 노트</a></p>`;
 const study = (id, title, extra = {}) => ({ id, translationId: 'krv', book: 'GEN', chapter: 1, chapterKey: 'krv:GEN:1', createdAt: NOW, updatedAt: NOW, title, body: `${title} 본문`, order: 0, refs: [{ book: 'GEN', chapter: 1, verse: 1 }, { book: 'JHN', chapter: 1, verse: 1 }], tags: ['합성'], color: '#8DB0DC', ...extra });
 const vnote = (id, text) => ({ id, translationId: 'krv', book: 'GEN', chapter: 1, chapterKey: 'krv:GEN:1', createdAt: NOW, updatedAt: NOW, verse: 3, underlineId: null, text, color: '#305EA8', order: 0 });
 const uline = (id, color) => ({ id, translationId: 'krv', book: 'GEN', chapter: 1, chapterKey: 'krv:GEN:1', createdAt: NOW, updatedAt: NOW, verse: 1, start: 0, end: 4, quote: '태초에', color });
@@ -339,7 +339,7 @@ async function relogin(p, user = 'user-a') {
   await check('서식 · 표 · 히브리어 · 헬라어 · 성구 연결 · 태그 · 색 · 설교(자료함 · 개요 · 원고 · 출처) 그대로 전달 · 강단 보기 설정은 기기별', async () => {
     const a = (await all(phone, 'studyNotes')).find((x) => x.id === 'sy-p1');
     const b = (await all(desk, 'studyNotes')).find((x) => x.id === 'sy-p1');
-    assert(b.rich.includes('<table') && b.rich.includes(HEB) && b.rich.includes(GRK) && b.rich.includes('color: #305EA8') && b.rich.includes('<strong>'), b.rich.slice(0, 200));
+    assert(b.rich.includes('<table') && b.rich.includes(HEB) && b.rich.includes(GRK) && b.rich.includes('color: #305EA8') && b.rich.includes('<strong>') && b.rich.includes('<a data-bn="study/sy-shared">공통 노트</a>'), b.rich.slice(-200));
     // 내용 비교는 키 순서와 무관하게 (실제 PostgreSQL jsonb 는 객체 키 순서를 바꿔 저장한다 — 앱의 변경 판정도 키를 정렬해 비교)
     const canon = (v) => (Array.isArray(v) ? `[${v.map(canon).join(',')}]` : v && typeof v === 'object' ? `{${Object.keys(v).sort().map((k) => `${k}:${canon(v[k])}`).join(',')}}` : JSON.stringify(v));
     assert(canon(a.refs) === canon(b.refs) && a.refs.length === 2 && a.tags.join() === b.tags.join() && a.color === b.color, `refs/tags/color ${JSON.stringify([a.refs, b.refs])}`);

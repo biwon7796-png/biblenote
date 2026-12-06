@@ -372,3 +372,13 @@
   .rt figure[data-bn-image] figcaption { break-before: avoid; page-break-before: avoid; }
   .rt figure.bn-missing::before, .rt figure[data-ext]:not([data-img])::before { min-height: 0; padding: 6px 10px; }
 }
+
+/* 위키 링크 (연구 노트 → 연구 노트, 영구 주소 data-bn) */
+.rt a[data-bn] { color: var(--brand, #2463a6); text-decoration: underline dotted; text-underline-offset: 3px; cursor: pointer; }
+.wiki-suggest { position: absolute; z-index: 30; min-width: 200px; max-width: 320px; background: var(--paper, #fff); color: var(--ink, #222); border: 1px solid var(--rule, #ccc); border-radius: 8px; box-shadow: 0 6px 20px rgba(0,0,0,.18); padding: 4px; display: flex; flex-direction: column; }
+.wiki-suggest button { text-align: left; background: none; border: 0; color: inherit; padding: 8px 10px; border-radius: 6px; font: inherit; cursor: pointer; }
+.wiki-suggest button.on, .wiki-suggest button:hover { background: var(--rule, #eee); }
+.wiki-suggest .wiki-empty { padding: 8px 10px; color: var(--ink-2, #666); font-size: .9em; }
+.rx-related { display: flex; flex-direction: column; gap: 4px; margin: 6px 0; }
+.rx-related-row { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.rx-related .rx-used-item.broken { opacity: .65; text-decoration: line-through; }

@@ -6,6 +6,7 @@ import type { RichEditorHandle } from '../../editor/RichEditor';
 import { Popover } from '../Popover';
 import { numText, paint } from '../../lib/refs';
 import { RESEARCH_TAG_SUGGESTIONS } from '../../lib/researchTags';
+import type { WikiProps } from '../../editor/WikiSuggest';
 import '../../editor/rich.css';
 
 import { loadEditor, loadedEditor } from '../../editor/load';
@@ -40,6 +41,16 @@ interface Props {
   sources?: StudySource[];
   resourceLive?: (id: string) => boolean;
   onOpenResource?: (id: string) => void;
+  /** 위키 링크([[) 후보와 열기 */
+  wiki?: WikiProps;
+  /** 관련 기록: 이 노트를 가리키는 노트 · 이 노트가 가리키는 노트(끊어진 것 포함) · 같은 절의 노트 */
+  related?: RelatedData;
+  onOpenNote?: (id: string) => void;
+}
+export interface RelatedData {
+  backlinks: { id: string; title: string }[];
+  outgoing: { id: string; title: string; broken: boolean }[];
+  sameVerse: { id: string; title: string }[];
 }
 
 /**
@@ -78,6 +89,7 @@ export function ResearchEditor(p: Props) {
     rich: p.note.rich,
     body: p.note.body,
     placeholder: '관찰, 구조, 원어, 통찰, 설교 아이디어를 적으세요. 위 도구 모음으로 서식을 바꿀 수 있습니다.',
+    wiki: p.wiki,
     onChange: (patch: { body: string; rich: string }) => p.onChange(patch),
     onActivate: setEditor,
     onRelease: release,
@@ -183,6 +195,23 @@ export function ResearchEditor(p: Props) {
                 {x.title || '제목 없는 설교'}
               </button>
             ))}
+          </div>
+        )}
+        {p.related && (p.related.backlinks.length > 0 || p.related.outgoing.length > 0 || p.related.sameVerse.length > 0) && (
+          <div className="rx-related" aria-label="관련 기록" data-testid="related-records">
+            {([['이 노트를 가리키는 기록', p.related.backlinks, 'back'], ['이 노트가 가리키는 기록', p.related.outgoing, 'out'], ['같은 구절의 기록', p.related.sameVerse, 'verse']] as const).map(([label, items, k]) =>
+              items.length ? (
+                <div key={k} className="rx-related-row" data-kind={k}>
+                  <span className="rx-used-label">{label}</span>
+                  {items.map((x) => (
+                    <button key={x.id} type="button" className={`rx-used-item ${'broken' in x && x.broken ? 'broken' : ''}`} data-note-id={x.id} disabled={'broken' in x && x.broken} title={'broken' in x && x.broken ? '연결된 노트가 없습니다 — 본문의 링크 글자는 그대로 남아 있습니다' : undefined} onClick={() => p.onOpenNote?.(x.id)}>
+                      {'broken' in x && x.broken ? '⚠ ' : ''}
+                      {x.title || '제목 없는 연구'}
+                    </button>
+                  ))}
+                </div>
+              ) : null,
+            )}
           </div>
         )}
         {!!p.sources?.length && (
