@@ -18,7 +18,7 @@
 | 1 | 아이디어 노트 (아래) | **운영 반영** (PR #31 · 2026-12-05, 검증: HANDOFF 6-4) |
 | 2 | Markdown 가져오기 · 내보내기 (개별 · 선택 묶음, front-matter) | **운영 반영 · CLOSED** (PR #37 · 2026-12-05, 검증: HANDOFF 6-8) |
 | 3 | 통합 문서 내보내기: 범위(개별 · 선택 · 장/책 · 태그 · 기간 · 전체) × 형식(MD · Word · 인쇄/PDF, JSON 은 백업 그대로) | **운영 반영 · CLOSED** (PR #43 · 2026-12-06, 검증: HANDOFF 6-9) |
-| 4 | 기존 클라우드 동기화에 `idea`와 첨부 이미지 연결 | 개발 검증 · Draft PR · 운영 승인 대기 |
+| 4 | 기존 클라우드 동기화에 `idea`와 첨부 이미지 연결 | 개발 검증 · 실제 클라우드 34/34 · 운영 준비 완료 · **운영 승인 대기** (PR #47, 검증: HANDOFF 6-10-1 · 6-10-2) |
 | 5 | 대량 자료 · 장기 보존 안정성 (10만 건, 백업 분할 등) | 대기 |
 
 각 단계: 기존 자산 조사 → 구현 → 자체 검수 → 회귀 시험(E2E). 실제 태블릿 검증은 HOLD 유지.
@@ -70,6 +70,61 @@ IdeaRecord = IdeaHead + body + rich   ← 백업 · (4단계) 동기화 단위
 - 활성화를 되돌릴 때는 빌드 플래그를 끈다. 저장된 아이디어와 그림 참조를 지키기 위해 서버의 추가 스키마와 보호 정책을 보존한다.
 - 기기별 기본 상태는 꺼짐이다. 활성화하면 건너뛴 기록을 다시 읽고, 끄면 해당 기기의 편집 자료는 유지한다. 보수적인 전송 상한(직렬화 1,000,000바이트)을 넘는 노트도 로컬과 백업에 그대로 남긴다.
 - 자료 범위와 확인 결과는 [HANDOFF 6-10](HANDOFF.md#6-10-binder-4단계--아이디어-노트-클라우드-동기화) 참조. Stage 5와 PR #44는 HOLD 정책을 따른다.
+
+## Stage 4 운영 적용 절차 (Captain 승인 후)
+
+운영 계보는 `0001`–`0005`(+ 권한 회수 1건)이고 #23/#25 는 없다(HANDOFF 6-10-2). Stage 4 마이그레이션은 이 계보에서 리허설(`tests/sql/stage4-prod-lineage.sql`)로 확인했다.
+각 단계는 앞 단계가 통과해야 진행한다. 실패하면 그 자리에서 멈추고 아래 ‘비파괴 복구’ 를 따른다.
+
+**1. 사전 백업 (Captain 1회 · 약 2분)**
+- 주 기기(PC)에서 설정 → 백업 → **노트 그림 포함**(기본 켬) JSON 백업 내려받기 → 브라우저 밖(PC 폴더 · 개인 드라이브)에 보관. 이 백업이 기기 · 클라우드와 독립된 1차 보존 수단이다(복원은 병합 · 없는 그림만 더함 · 기존 자료 삭제 없음).
+- 서버 스냅숏(시험 환경 · 읽기 전용, 적용 직전 · 직후 같은 값이어야 함 — 그 몇 분 동안 앱 편집은 쉬어 주세요):
+  ```sql
+  select kind, count(*) n, count(*) filter (where not deleted) live,
+         md5(string_agg(id || rev || deleted || coalesce(data::text, ''), '|' order by id)) h
+  from public.bn_records group by kind order by kind;
+  select count(*) n, md5(string_agg(name || coalesce(metadata->>'size', ''), '|' order by name)) h
+  from storage.objects where bucket_id = 'bn-images';
+  ```
+- Supabase 플랫폼 자동 백업 여부는 요금제에 따라 다르며 이 세션에서 확인하지 않았다 — JSON 백업을 기준으로 삼는다.
+
+**2. 마이그레이션 적용 (시험 환경 · Captain 승인 문구 필요)**
+- 운영(`gvtbueflnxkeoqspkmul`)에 `supabase/migrations/20261206030701_binder_stage4_idea.sql` 을 그대로 한 번 적용(Supabase 커넥터 `apply_migration`, 이력 버전은 적용 시각으로 기록됨). 다시 실행하지 않는다.
+- 확인: 스냅숏 전후 같음 · kind 제약에 `idea` · 트리거 `bn_keep_idea_image` · 정책 `bn_img_keep_idea_ref`(RESTRICTIVE) · 기존 정책 수 그대로 · 보안 점검(advisors) 새 경고 없음.
+
+**3. PR #47 병합 · 배포 — 플래그 꺼진 채로 (Captain 병합 승인)**
+- 저장소 Variables 에 `VITE_SYNC_IDEAS` 가 없거나 `'1'` 이 아님을 확인한 뒤 병합 → Pages 자동 배포(꺼짐 빌드).
+- 운영 확인(시험 환경): 기존 회귀 · PWA 갱신(`sw-update`) · 기존 자료 보존 · 동기화 메뉴에 아이디어 토글 없음.
+
+**4. 켜기 (Captain 조작 1회)**
+- GitHub 저장소 → Settings → Secrets and variables → Actions → **Variables** → `VITE_SYNC_IDEAS` = `1` → Actions → *Deploy to GitHub Pages* → **Run workflow**.
+- 켜도 각 기기의 아이디어 동기화는 **꺼진 상태로 시작**하고, 동기화 메뉴 자체도 `?sync=preview` 기기에서만 보인다(허용 사용자 1명). 노출 범위는 Captain 기기뿐이다.
+
+**5. 실기기 확인 (Captain · 운영 사이트 · 기존 계정 · 합성 자료만 · 약 10분)**
+이미 로그인해 쓰고 있는 PC · 휴대폰 그대로(새 가입 · SQL · 터널 · Redirect URL 설정 없음). 앱을 한 번 새로고침해 새 판을 받는다.
+
+| # | 기기 | 할 일 | PASS 조건 |
+|---|---|---|---|
+| K1 | PC | 설정 → 개인 클라우드 동기화 → **아이디어 노트도 동기화** 켜기(그림 동기화가 꺼져 있으면 함께 켜기) | 오류 없음 |
+| K2 | PC | 아이디어 노트 `[합성] Stage 4 실기기` · 태그 `합성` · 사진 1장 넣기 → 지금 동기화 | 동기화 완료 |
+| K3 | 휴대폰 | 같은 토글 켜기 → 지금 동기화 → 아이디어 노트 열기 | 노트 **1개** · 제목 · 태그 · 사진 그대로 |
+| K4 | 휴대폰 | 본문 끝에 `휴대폰 고침` → 동기화 → PC 에서 지금 동기화 | PC 에 `휴대폰 고침` 보임 · 중복 없음 |
+| K5 | PC | 그 노트 삭제 → 동기화 → 휴대폰 동기화 | 두 기기 모두에서 사라짐 (사진 파일은 14일 유예 · 확인 후 정리 — 바로 안 지워지는 것이 정상) |
+
+- **하지 말 것**: ‘클라우드 자료 삭제’ — 운영 계정의 모든 클라우드 자료를 지운다. 실제 연구 자료로 시험하지 않는다.
+- 결과는 `K1 PASS … K5 PASS` 와 K3 화면 1장. 태블릿은 선택(없으면 태블릿 HOLD 유지). 시험 환경이 서버 쪽 아이디어 기록 수 · 삭제 표시만 읽기 전용으로 확인할 수 있다.
+- K1–K5 PASS → Stage 4 CLOSED 기록(HANDOFF · 이 표). Google 로그인은 바뀌지 않아(`client.ts` 불변) 기존 성공 기록을 쓴다.
+
+**비파괴 복구 (단계가 낮은 것부터 · 자료 삭제 없음)**
+
+| 단계 | 조치 | 결과 |
+|---|---|---|
+| R1 | 해당 기기에서 ‘아이디어 노트도 동기화’ 끄기 | 그 기기만 멈춤 · 기기 자료 그대로 |
+| R2 | Variables 의 `VITE_SYNC_IDEAS` 삭제 또는 `0` → Run workflow | 모든 기기 아이디어 전송 · 받기 멈춤(꺼짐 빌드와 바이트 동일 확인) · 서버 · 기기 자료 그대로 |
+| R3 | (Captain 승인 시에만) 서버 보호 장치 제거: `drop policy bn_img_keep_idea_ref on storage.objects; drop trigger bn_keep_idea_image on public.bn_records; drop function bn_private.bn_keep_idea_image();` | 그림 정리가 예전 동작으로 · `idea` 기록 · kind 제약은 남김(리허설에서 자료 해시 불변 · 같은 마이그레이션 재적용 가능 확인) |
+| 금지 | `idea` 줄 삭제 · kind 제약 되돌리기 · `bn_wipe` · 클라우드 자료 삭제 | 자료 손실 |
+
+기기 자료가 잘못되었을 때는 1단계 JSON 백업을 복원(병합)한다. PR #47 병합 되돌리기(`git revert`)도 자료를 지우지 않는다(IndexedDB 형식 · 백업 형식 변경 없음).
 
 ## 사용자 자산 보호
 아이디어 노트는 로컬 우선. 구독 여부와 관계없이 열람 · 작성 · 수정 · 백업 · (2 · 3단계) 내보내기 보장. 앱에 가두지 않는다.
