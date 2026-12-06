@@ -2,8 +2,9 @@ import { openDB, type DBSchema, type IDBPDatabase, type IDBPTransaction, type St
 import { ALL_TOUR_IDS } from '../guide/tours';
 import { DEFAULT_SETTINGS, type Settings, type StudyNote, type Underline, type VerseNote } from '../types';
 import type { Sermon } from '../sermon/model';
-import { splitIdea, type IdeaHead, type IdeaRecord } from '../ideas/model';
+import { splitIdea, type IdeaRecord } from '../ideas/model';
 import type { PassageLink } from '../lib/passageLinks';
+import { batches } from './batches';
 
 /**
  * IndexedDB 스키마.
@@ -134,7 +135,7 @@ export async function getAll() {
 export interface LibraryBackup {
   resources: { id: string; updatedAt: string }[];
   sections: { key: string; value: unknown }[];
-  files?: { id: string; name: string; type: string; size: number; hash: string; data: string }[];
+  files?: { id: string; name: string; type: string; size: number; hash: string; data: string; sha256?: string }[];
   types?: unknown[] | null;
 }
 /** 연구 노트 그림 (백업 · 복원) — id 는 내용 해시라 같은 id 는 같은 그림 */
@@ -147,6 +148,7 @@ export interface ImageBackup {
   ph?: number;
   kind?: string;
   data: string;
+  sha256?: string;
 }
 /** 병합 복원: 같은 ID 는 수정일이 더 최근인 쪽을 남긴다. 기존 자료를 지우지 않는다. */
 /** 복원 병합 — 한 트랜잭션: 중간에 실패하면 아무것도 쓰지 않는다 (이 기기 자료 그대로) */
@@ -166,57 +168,56 @@ export async function mergeAll(data: Parameters<typeof mergeInto>[1]) {
     throw new Error('복원하지 못했습니다 — 이 기기의 자료는 바뀌지 않았습니다. 저장 공간을 확인하고 다시 시도하세요.');
   }
 }
-async function mergeInto(tx: IDBPTransaction<NotesDB, ('underlines' | 'notes' | 'studyNotes' | 'meta')[], 'readwrite'>, data: Omit<Awaited<ReturnType<typeof getAll>>, 'sermons'> & { sermons?: Sermon[]; library?: LibraryBackup; images?: ImageBackup[]; ideas?: IdeaRecord[]; xrefs?: PassageLink[] }) {
-  const result = { added: 0, updated: 0, kept: 0 };
-  for (const store of ['underlines', 'notes', 'studyNotes'] as const) {
-    const s = tx.objectStore(store);
-    for (const rec of data[store]) {
-      const cur = await s.get(rec.id);
-      if (!cur) result.added++;
-      else if (cur.updatedAt < rec.updatedAt) result.updated++;
+type RestoreCounts = { added: number; updated: number; kept: number };
+type DatedRecord = { id: string; updatedAt: string };
+
+async function mergeRecords<T extends DatedRecord>(
+  rows: readonly T[],
+  get: (id: string) => Promise<{ updatedAt: string } | undefined>,
+  put: (row: T) => Promise<unknown>,
+  result: RestoreCounts,
+) {
+  for (const batch of batches(rows, 256)) {
+    const ids = [...new Set(batch.map((row) => row.id))];
+    const current = await Promise.all(ids.map(async (id) => [id, await get(id)] as const));
+    const latest = new Map(current);
+    const changes: T[] = [];
+    for (const row of batch) {
+      const prior = latest.get(row.id);
+      if (!prior) result.added++;
+      else if (prior.updatedAt < row.updatedAt) result.updated++;
       else {
         result.kept++;
         continue;
       }
-      await s.put(rec as never);
+      // A duplicate ID inside the batch sees the same timestamp as a sequential restore.
+      latest.set(row.id, row);
+      changes.push(row);
     }
+    await Promise.all(changes.map(async (row) => put(row)));
+  }
+}
+
+async function mergeInto(tx: IDBPTransaction<NotesDB, ('underlines' | 'notes' | 'studyNotes' | 'meta')[], 'readwrite'>, data: Omit<Awaited<ReturnType<typeof getAll>>, 'sermons'> & { sermons?: Sermon[]; library?: LibraryBackup; images?: ImageBackup[]; ideas?: IdeaRecord[]; xrefs?: PassageLink[] }) {
+  const result = { added: 0, updated: 0, kept: 0 };
+  for (const store of ['underlines', 'notes', 'studyNotes'] as const) {
+    const s = tx.objectStore(store);
+    await mergeRecords<Underline | VerseNote | StudyNote>(data[store], (id) => s.get(id), (row) => s.put(row as never), result);
   }
   // 설교 프로젝트도 같은 규칙 (예전 백업에는 없다)
   const meta = tx.objectStore('meta');
-  for (const sm of data.sermons ?? []) {
-    const cur = (await meta.get(SERMON + sm.id))?.value as Sermon | undefined;
-    if (!cur) result.added++;
-    else if (cur.updatedAt < sm.updatedAt) result.updated++;
-    else {
-      result.kept++;
-      continue;
-    }
-    await meta.put({ key: SERMON + sm.id, value: sm });
-  }
+  const getMeta = async (key: string) => (await meta.get(key))?.value as { updatedAt: string } | undefined;
+  await mergeRecords(data.sermons ?? [], (id) => getMeta(SERMON + id), (row) => meta.put({ key: SERMON + row.id, value: row }), result);
   // 아이디어 노트도 같은 규칙 — 머리(idea:)와 본문(ideab:)을 함께 바꾼다
-  for (const r of data.ideas ?? []) {
-    const cur = (await meta.get('idea:' + r.id))?.value as IdeaHead | undefined;
-    if (!cur) result.added++;
-    else if (cur.updatedAt < r.updatedAt) result.updated++;
-    else {
-      result.kept++;
-      continue;
-    }
-    const { head, body } = splitIdea(r);
-    await meta.put({ key: 'idea:' + r.id, value: head });
-    await meta.put({ key: 'ideab:' + r.id, value: body });
-  }
+  await mergeRecords(data.ideas ?? [], (id) => getMeta('idea:' + id), (row) => {
+    const { head, body } = splitIdea(row);
+    return Promise.all([
+      { key: 'idea:' + row.id, value: head },
+      { key: 'ideab:' + row.id, value: body },
+    ].map(async (entry) => meta.put(entry)));
+  }, result);
   // 관련 본문 연결도 같은 규칙 (예전 백업에는 없다)
-  for (const l of data.xrefs ?? []) {
-    const cur = (await meta.get('xref:' + l.id))?.value as PassageLink | undefined;
-    if (!cur) result.added++;
-    else if (cur.updatedAt < l.updatedAt) result.updated++;
-    else {
-      result.kept++;
-      continue;
-    }
-    await meta.put({ key: 'xref:' + l.id, value: l });
-  }
+  await mergeRecords(data.xrefs ?? [], (id) => getMeta('xref:' + id), (row) => meta.put({ key: 'xref:' + row.id, value: row }), result);
   // 연구 서재: 자료가 새것이거나 더 최근일 때만 그 자료의 본문 조각·원본까지 바꾼다
   const lib = data.library;
   if (lib) {

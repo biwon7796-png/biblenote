@@ -36,7 +36,21 @@ const snapshot = (p) => p.evaluate((STORES) => new Promise((resolve, reject) => 
     const out = { version: db.version, stores: [...db.objectStoreNames] };
     const tx = db.transaction(STORES);
     for (const s of STORES) tx.objectStore(s).getAll().onsuccess = (e) => (out[s] = e.target.result);
-    tx.oncomplete = () => { db.close(); resolve(out); };
+    tx.onabort = () => { db.close(); reject(tx.error); };
+    tx.oncomplete = async () => {
+      db.close();
+      try {
+        for (const row of out.meta) {
+          const blob = row.value?.blob;
+          if (!(blob instanceof Blob)) continue;
+          const hash = await crypto.subtle.digest('SHA-256', await blob.arrayBuffer());
+          row.value.blob = { size: blob.size, sha256: Array.from(new Uint8Array(hash), b => b.toString(16).padStart(2, '0')).join('') };
+        }
+        resolve(out);
+      } catch (error) {
+        reject(error);
+      }
+    };
   };
 }), STORES);
 const keyOf = (x) => String(x.id ?? x.key);
@@ -59,8 +73,9 @@ const entryOf = (html) => (html.match(/<script[^>]+src="[^"]*\/(index-[^"/]+\.js
   await p.evaluate(async () => { await navigator.serviceWorker.ready; });
 
   if (PHASE === 'before') {
-    if (process.env.SW_BINDER_STAGE4 === '1') {
-      await p.evaluate(() => new Promise((resolve, reject) => {
+    const withImage = process.env.SW_BINDER_STAGE5 === '1';
+    if (process.env.SW_BINDER_STAGE4 === '1' || withImage) {
+      await p.evaluate((withImage) => new Promise((resolve, reject) => {
         const req = indexedDB.open('bible-study-notes');
         req.onerror = () => reject(req.error);
         req.onsuccess = () => {
@@ -73,11 +88,18 @@ const entryOf = (html) => (html.match(/<script[^>]+src="[^"]*\/(index-[^"/]+\.js
           const refs = [{ book: 'GEN', chapter: 22, verse: 1 }];
           tx.objectStore('studyNotes').put({ id: 'stage4-pwa-study', title: '[합성] 연구 노트', translationId: 'krv', chapterKey: 'krv:GEN:22', book: 'GEN', chapter: 22, body, refs, tags: ['PWA'], order: 0, ...timestamps });
           tx.objectStore('meta').put({ key: `idea:${id}`, value: { id, title: '[합성] 아이디어 노트', source: '합성 출처', translationId: 'krv', tags: ['PWA'], links: [], refs, snippet: body, chars: body.length, ...timestamps } });
-          tx.objectStore('meta').put({ key: `ideab:${id}`, value: { id, body, rich: `<p>${body}</p>` } });
+          const imageId = '1234567890abcdef1234567890abcdef';
+          const imageRef = withImage ? `<figure data-bn-image="" data-img="${imageId}"><img data-img="${imageId}"></figure>` : '';
+          tx.objectStore('meta').put({ key: `ideab:${id}`, value: { id, body, rich: `<p>${body}</p>${imageRef}` } });
+          if (withImage) {
+            const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jH1sAAAAASUVORK5CYII=';
+            const blob = new Blob([Uint8Array.from(atob(png), (c) => c.charCodeAt(0))], { type: 'image/png' });
+            tx.objectStore('meta').put({ key: `img:${imageId}`, value: { blob, w: 1, h: 1, type: blob.type } });
+          }
           tx.oncomplete = () => { db.close(); resolve(); };
           tx.onabort = () => { db.close(); reject(tx.error); };
         };
-      }));
+      }), withImage);
     }
     const entry = await loaded();
     // 사전 캐시가 끝날 때까지 (진입 번들이 캐시에 들어갈 때까지) 기다린다
