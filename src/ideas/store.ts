@@ -6,6 +6,9 @@ export const HEAD = 'idea:';
 export const BODY = 'ideab:';
 const range = (p: string) => IDBKeyRange.bound(p, `${p}￿`);
 
+const joinIdea = (head?: IdeaHead, body?: IdeaBody): IdeaRecord | null =>
+  head ? { ...head, body: body?.body ?? '', ...(body?.rich ? { rich: body.rich } : {}) } : null;
+
 export async function getAllIdeaHeads(): Promise<IdeaHead[]> {
   const rows = await (await getDB()).getAll('meta', range(HEAD));
   return rows.map((r) => r.value as IdeaHead);
@@ -37,10 +40,27 @@ export async function getIdea(id: string): Promise<IdeaRecord | null> {
   const tx = (await getDB()).transaction('meta');
   const [hr, br] = await Promise.all([tx.store.get(HEAD + id), tx.store.get(BODY + id)]);
   await tx.done;
-  const h = hr?.value as IdeaHead | undefined;
-  if (!h) return null;
-  const b = (br?.value as IdeaBody | undefined) ?? { id, body: '' };
-  return { ...h, body: b.body, ...(b.rich ? { rich: b.rich } : {}) };
+  return joinIdea(hr?.value as IdeaHead | undefined, br?.value as IdeaBody | undefined);
+}
+
+/** Apply a pulled revision only if no local save has overtaken the merge. */
+export async function applySyncedIdea(id: string, next: IdeaRecord | null, check: (current: IdeaRecord | null) => boolean) {
+  const tx = (await getDB()).transaction('meta', 'readwrite');
+  const [hr, br] = await Promise.all([tx.store.get(HEAD + id), tx.store.get(BODY + id)]);
+  if (!check(joinIdea(hr?.value as IdeaHead | undefined, br?.value as IdeaBody | undefined))) {
+    await tx.done;
+    return false;
+  }
+  if (next) {
+    const { head, body } = splitIdea(next);
+    tx.store.put({ key: HEAD + id, value: head }).catch(() => {});
+    tx.store.put({ key: BODY + id, value: body }).catch(() => {});
+  } else {
+    tx.store.delete(HEAD + id).catch(() => {});
+    tx.store.delete(BODY + id).catch(() => {});
+  }
+  await tx.done;
+  return true;
 }
 /** 백업용: 모든 노트를 머리+본문으로 */
 export async function getAllIdeas(): Promise<IdeaRecord[]> {

@@ -549,6 +549,35 @@ const waitFig = async (p, title, pred, what) =>
     return '두 순서 모두 같은 결과 (최종 일관성)';
   });
 
+  if (process.env.SYNC_STAGE4 === '1') await check('Stage 4 아이디어 전용 이미지 · 기기 간 같은 바이트 · 참조 유무에 따른 정리', async () => {
+    const id = 'si-idea';
+    const im = await mkStored(desk, { w: 400, h: 300, pw: 400, ph: 300, type: 'image/png', kind: 'image', text: '[합성] 아이디어 그림' });
+    const head = { id, title: '[합성] 그림이 있는 아이디어', tags: [], refs: [], links: [], snippet: '', chars: 0, translationId: 'krv', createdAt: NOW, updatedAt: NOW };
+    await putMeta(desk, [{ key: `idea:${id}`, value: head }, { key: `ideab:${id}`, value: { id, body: '', rich: fig(im) } }]);
+    await syncNow(desk);
+    assert(!(await objs()).some((o) => o.key.endsWith(im.id)), '동의 전 이미지를 올림');
+    const toggle = async (p) => {
+      await openSettings(p);
+      await p.locator('[data-testid="sync-ideas"]').click();
+      await p.waitForFunction(() => document.querySelector('[data-testid="sync-ideas"]')?.checked);
+      await closeSettings(p);
+    };
+    await toggle(desk);
+    await syncNow(desk);
+    await syncNow(phone);
+    assert(!(await imgs(phone))[im.id], '범위를 켜지 않은 기기에 이미지 받음');
+    await toggle(phone);
+    await syncNow(phone);
+    assert((await imgs(phone))[im.id]?.sha === (await imgs(desk))[im.id]?.sha, '이미지 바이트 불일치');
+    assert((await objs()).filter((o) => o.key.endsWith(im.id)).length === 1, '중복 파일');
+    assert((await meta(phone, `ideab:${id}`))?.rich.includes(`data-img="${im.id}"`), '아이디어 참조 유실');
+    await delMeta(desk, [`idea:${id}`, `ideab:${id}`]);
+    await syncNow(desk);
+    await syncNow(phone);
+    assert(!(await meta(phone, `ideab:${id}`)), '노트 삭제 미전파');
+    assert((await imgs(phone))[im.id] && (await objs()).some((o) => o.key.endsWith(im.id)), '유예 전 이미지 또는 로컬 원본 제거');
+  });
+
   await check('클라우드 용량 — 무료 1GB 기준 70% 안내 · 85% 경고 · 90%에서 새 그림 올리기만 멈춤(노트 동기화 · 받기는 계속) · 서버 한도에서도 거절 · 유료 전환 없음', async () => {
     const fakeIds = ['f0', 'f1', 'f2'].map((x) => x.padEnd(32, '0'));
     const plant = (total) => putMeta(tab, fakeIds.map((id) => ({ key: `sync:i:${id}`, value: { rev: 1, deleted: false, size: Math.round(total / 3), type: 'image/png' } })));

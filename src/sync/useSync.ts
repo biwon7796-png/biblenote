@@ -3,7 +3,7 @@ import { getDB } from '../data/db';
 import { createBackup } from '../data/backup';
 import { setMissingReason } from '../editor/images';
 import { AuthExpired, completeLogin, imageStorage, loadSession, logout as signOut, rpc, startLogin, syncConfigured, type Session } from './client';
-import { AccountMismatch, CloudWiped, loadState, pendingCount, resetSyncMarks, saveState, syncOnce, type Api, type PushItem, type PushResult, type SyncReport, type SyncState } from './engine';
+import { AccountMismatch, CloudWiped, IDEA_SYNC_AVAILABLE, loadState, pendingCount, resetSyncMarks, saveState, syncOnce, type Api, type PushItem, type PushResult, type Scopes, type SyncReport, type SyncState } from './engine';
 import { cloudEntry, FAIL_TEXT, loadFails } from './imageIndex';
 import { cleanupCandidates, imageInfo, imagesChanged, imageWork, runCleanup, syncImages, type Cleanup, type ImageInfo } from './imageSync';
 
@@ -45,7 +45,7 @@ if (syncConfigured())
  * 앱 전역 동기화 상태. 로그인하지 않았거나 서버 설정이 없으면 아무것도 하지 않는다(기존 사용 그대로).
  * 자동: 앱을 열 때 · 앱으로 돌아올 때 · 다시 연결될 때 · 보낼 변경이 있으면 잠시 뒤 · 그 밖에 몇 분마다.
  */
-export function useSync(p: { flush: () => void; onApplied: () => void; toast: (m: string) => void }) {
+export function useSync(p: { flush: () => void; onApplied: () => void; onIdeasApplied: () => void; toast: (m: string) => void }) {
   const configured = syncConfigured();
   const [session, setSession] = useState<Session | null>(null);
   const [state, setState] = useState<SyncState | null>(null);
@@ -118,7 +118,7 @@ export function useSync(p: { flush: () => void; onApplied: () => void; toast: (m
           await (await getDB()).put('meta', { key: PREBACKUP, value: backup });
           await saveState({ ...st0, preBackupAt: backup.exportedAt });
         }
-        const r = await syncOnce(api, s.user.id, s.user.email);
+        const r = await syncOnce(api, s.user.id, s.user.email, () => cb.current.onIdeasApplied());
         if (r.changedLocal) cb.current.onApplied();
         // 그림 파일 (사용자가 켠 경우만) — 노트 동기화가 끝난 다음 (같은 계정 · 클라우드 삭제 확인 뒤)
         let ir: Awaited<ReturnType<typeof syncImages>> | null = null;
@@ -141,7 +141,7 @@ export function useSync(p: { flush: () => void; onApplied: () => void; toast: (m
         const { st, n, ni } = await refreshInfo();
         setStatus(st.conflicts.length ? 'conflict' : n || ni ? 'pending' : 'synced');
         if (manual || r.conflicts || r.restoredEdits) {
-          const bits = [r.pulled && `받음 ${r.pulled}`, r.pushed && `보냄 ${r.pushed}`, ir?.up && `그림 올림 ${ir.up}`, ir?.down && `그림 받음 ${ir.down}`, ir?.failed && `그림 실패 ${ir.failed}`, r.merged && `자동 병합 ${r.merged}`, r.conflicts && `충돌 ${r.conflicts} (양쪽 보존)`, r.restoredEdits && `삭제·수정 엇갈림 ${r.restoredEdits} (수정본 살림)`].filter(Boolean);
+          const bits = [r.pulled && `받음 ${r.pulled}`, r.pushed && `보냄 ${r.pushed}`, ir?.up && `그림 올림 ${ir.up}`, ir?.down && `그림 받음 ${ir.down}`, ir?.failed && `그림 실패 ${ir.failed}`, r.merged && `자동 병합 ${r.merged}`, r.conflicts && `충돌 ${r.conflicts} (양쪽 보존)`, r.restoredEdits && `삭제·수정 엇갈림 ${r.restoredEdits} (수정본 살림)`, r.oversizedIdeas && `용량 초과 아이디어 노트 ${r.oversizedIdeas}건은 이 기기에 보관`].filter(Boolean);
           cb.current.toast(`동기화 완료${bits.length ? ' — ' + bits.join(' · ') : ' — 바뀐 것 없음'}`);
         }
         return r;
@@ -246,12 +246,13 @@ export function useSync(p: { flush: () => void; onApplied: () => void; toast: (m
       await refreshInfo();
       if (auto) void run();
     },
-    setSermon: async (on: boolean) => {
-      setState((x) => (x ? { ...x, scopes: { ...x.scopes, sermon: on } } : x));
+    setScope: async (kind: keyof Scopes, on: boolean) => {
+      if (kind === 'idea' && (!IDEA_SYNC_AVAILABLE || busy.current)) return;
+      setState((x) => (x ? { ...x, scopes: { ...x.scopes, [kind]: on } } : x));
       const st = await loadState();
-      // 다시 켜면 처음부터 다시 받는다 (꺼 둔 동안 건너뛴 설교 판을 놓치지 않게 — 이미 받은 판은 기준판 번호로 걸러짐)
-      const repull = on && !st.scopes.sermon;
-      await saveState({ ...st, scopes: { ...st.scopes, sermon: on }, lastRev: repull ? 0 : st.lastRev, seenRev: repull ? Math.max(st.seenRev ?? 0, st.lastRev) : st.seenRev });
+      // 꺼 둔 동안 건너뛴 판도 받는다. 이미 받아 둔 판은 기존 기준판으로 거른다.
+      const repull = on && !st.scopes[kind];
+      await saveState({ ...st, scopes: { ...st.scopes, [kind]: on }, lastRev: repull ? 0 : st.lastRev, seenRev: repull ? Math.max(st.seenRev ?? 0, st.lastRev) : st.seenRev });
       await refreshInfo();
     },
     dismissConflict: async (kind: string, id: string) => {
@@ -343,6 +344,6 @@ export function useSync(p: { flush: () => void; onApplied: () => void; toast: (m
       setTimeout(() => (a.remove(), URL.revokeObjectURL(a.href)), 1500);
     },
   };
-  return { configured, session, state, pending, images, progress, status: configured && session ? (online ? status : 'offline') : 'off', mismatch, actions };
+  return { configured, ideaAvailable: configured && IDEA_SYNC_AVAILABLE, session, state, pending, images, progress, status: configured && session ? (online ? status : 'offline') : 'off', mismatch, actions };
 }
 export type SyncApi = ReturnType<typeof useSync>;

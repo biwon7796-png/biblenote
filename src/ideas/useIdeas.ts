@@ -15,6 +15,8 @@ export function useIdeas(translationId: string) {
   const [saveError, setSaveError] = useState(false);
   /** 편집 중인 노트들의 전체 기록 (본문 포함) */
   const open = useRef(new Map<string, IdeaRecord>());
+  const dirty = useRef(new Set<string>());
+  const [syncVersion, setSyncVersion] = useState(0);
   const loading = useRef<Promise<void> | null>(null);
 
   const load = useCallback(() => {
@@ -28,14 +30,31 @@ export function useIdeas(translationId: string) {
     loading.current = null;
     return load();
   }, [load]);
+  const reloadFromSync = useCallback(async () => {
+    await Promise.all([...open.current].map(async ([id, cached]) => {
+      if (dirty.current.has(id)) return;
+      const synced = await getIdea(id);
+      if (dirty.current.has(id) || open.current.get(id) !== cached) return;
+      if (synced) open.current.set(id, synced);
+      else open.current.delete(id);
+    }));
+    if (loading.current) {
+      await loading.current;
+      const xs = await getAllIdeaHeads();
+      const drafts = [...open.current.values()].filter((r) => dirty.current.has(r.id)).map((r) => splitIdea(r).head);
+      setHeads([...xs.filter((h) => !dirty.current.has(h.id)), ...drafts].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)));
+    }
+    setSyncVersion((x) => x + 1);
+  }, []);
 
   const api = useMemo(() => {
     const setHead = (h: IdeaHead) => setHeads((xs) => (xs ? [h, ...xs.filter((x) => x.id !== h.id)] : [h]));
     const persist = async (id: string) => {
       const r = open.current.get(id);
-      if (!r) return;
+      if (!r || !dirty.current.has(id)) return;
       try {
         await saveIdea(r); // 머리 · 본문 한 트랜잭션 — 실패하면 둘 다 예전 그대로
+        if (open.current.get(id) === r) dirty.current.delete(id);
         setSavedAt(new Date().toISOString());
         setSaveError(false);
       } catch (e) {
@@ -64,6 +83,7 @@ export function useIdeas(translationId: string) {
         const t = now();
         const r = normalizeIdea({ ...init, id: uid(), translationId: init.translationId ?? translationId, createdAt: t, updatedAt: t });
         open.current.set(r.id, r);
+        dirty.current.add(r.id);
         setHead(splitIdea(r).head);
         void persist(r.id);
         return r;
@@ -73,6 +93,7 @@ export function useIdeas(translationId: string) {
         if (!cur) return null;
         const next = { ...cur, ...patch, updatedAt: now() };
         open.current.set(id, next);
+        dirty.current.add(id);
         setHead(splitIdea(next).head);
         if (immediate) {
           cancelSave(`idea:${id}`);
@@ -89,18 +110,20 @@ export function useIdeas(translationId: string) {
         const cur = open.current.get(id) ?? (await getIdea(id));
         cancelSave(`idea:${id}`);
         open.current.delete(id);
+        dirty.current.delete(id);
         setHeads((xs) => xs?.filter((x) => x.id !== id) ?? xs);
         await deleteIdea(id);
         return cur;
       },
       restore(r: IdeaRecord) {
         open.current.set(r.id, r);
+        dirty.current.add(r.id);
         setHead(splitIdea(r).head);
         void persist(r.id);
       },
     };
   }, [translationId]);
 
-  return { heads, ready: heads !== null, savedAt, saveError, load, reload, ...api };
+  return { heads, ready: heads !== null, savedAt, saveError, load, reload, reloadFromSync, syncVersion, ...api };
 }
 export type IdeaStore = ReturnType<typeof useIdeas>;

@@ -59,6 +59,26 @@ const entryOf = (html) => (html.match(/<script[^>]+src="[^"]*\/(index-[^"/]+\.js
   await p.evaluate(async () => { await navigator.serviceWorker.ready; });
 
   if (PHASE === 'before') {
+    if (process.env.SW_BINDER_STAGE4 === '1') {
+      await p.evaluate(() => new Promise((resolve, reject) => {
+        const req = indexedDB.open('bible-study-notes');
+        req.onerror = () => reject(req.error);
+        req.onsuccess = () => {
+          const db = req.result;
+          const tx = db.transaction(['studyNotes', 'meta'], 'readwrite');
+          const date = '2026-12-06T00:00:00Z';
+          const id = 'stage4-pwa-idea';
+          const body = '[합성] 이전 버전에서 보관한 아이디어';
+          const timestamps = { createdAt: date, updatedAt: date };
+          const refs = [{ book: 'GEN', chapter: 22, verse: 1 }];
+          tx.objectStore('studyNotes').put({ id: 'stage4-pwa-study', title: '[합성] 연구 노트', translationId: 'krv', chapterKey: 'krv:GEN:22', book: 'GEN', chapter: 22, body, refs, tags: ['PWA'], order: 0, ...timestamps });
+          tx.objectStore('meta').put({ key: `idea:${id}`, value: { id, title: '[합성] 아이디어 노트', source: '합성 출처', translationId: 'krv', tags: ['PWA'], links: [], refs, snippet: body, chars: body.length, ...timestamps } });
+          tx.objectStore('meta').put({ key: `ideab:${id}`, value: { id, body, rich: `<p>${body}</p>` } });
+          tx.oncomplete = () => { db.close(); resolve(); };
+          tx.onabort = () => { db.close(); reject(tx.error); };
+        };
+      }));
+    }
     const entry = await loaded();
     // 사전 캐시가 끝날 때까지 (진입 번들이 캐시에 들어갈 때까지) 기다린다
     await p.waitForFunction(async (entry) => {

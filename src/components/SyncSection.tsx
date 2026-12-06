@@ -5,7 +5,7 @@ import { getAll, getAllSermons } from '../data/db';
 import { CLOUD_BUDGET, LEVELS, ORPHAN_DAYS, type Cleanup } from '../sync/imageSync';
 
 const fmt = (iso?: string) => (iso ? new Date(iso).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '없음');
-const KIND: Record<string, string> = { study: '연구 노트', note: '필기', underline: '밑줄', sermon: '설교' };
+const KIND: Record<string, string> = { study: '연구 노트', note: '필기', underline: '밑줄', sermon: '설교', idea: '아이디어 노트' };
 const mb = (b: number) => (b < 1024 * 1024 ? `${Math.max(0.1, b / 1024 / 1024).toFixed(1)}MB` : b < 1024 ** 3 ? `${(b / 1024 / 1024).toFixed(1)}MB` : `${(b / 1024 ** 3).toFixed(2)}GB`);
 
 /** 설정 → 개인 클라우드 동기화. 로그인하지 않으면 지금처럼 이 기기에만 저장된다. */
@@ -106,8 +106,13 @@ export function SyncSection({ sync, toast }: { sync: SyncApi; toast: (m: string)
             <input type="checkbox" checked={state?.auto !== false} onChange={(e) => void actions.setAuto(e.target.checked)} /> 자동 동기화 (앱을 열 때 · 돌아올 때 · 다시 연결될 때 · 고친 뒤 잠시 후)
           </label>
           <label className="check">
-            <input type="checkbox" checked={state?.scopes.sermon !== false} onChange={(e) => void actions.setSermon(e.target.checked)} /> 설교 준비 자료도 동기화
+            <input type="checkbox" checked={state?.scopes.sermon !== false} onChange={(e) => void actions.setScope('sermon', e.target.checked)} /> 설교 준비 자료도 동기화
           </label>
+          {sync.ideaAvailable && status !== 'consent' && mismatch === null && (
+            <label className="check">
+              <input data-testid="sync-ideas" type="checkbox" checked={!!state?.scopes.idea} disabled={status === 'syncing'} onChange={(e) => void actions.setScope('idea', e.target.checked)} /> 아이디어 노트도 동기화
+            </label>
+          )}
 
           {!!state?.conflicts.length && (
             <div className="sync-conf" data-testid="sync-conflicts">
@@ -126,7 +131,7 @@ export function SyncSection({ sync, toast }: { sync: SyncApi; toast: (m: string)
           )}
           {status !== 'consent' && mismatch === null && <ImageSync sync={sync} toast={toast} />}
 
-          <ScopeNote sermon={state?.scopes.sermon !== false} images={!!state?.images?.on} />
+          <ScopeNote sermon={state?.scopes.sermon !== false} images={!!state?.images?.on} idea={sync.ideaAvailable && !!state?.scopes.idea} />
 
           <details className="sync-more">
             <summary>복구 · 해제</summary>
@@ -220,10 +225,11 @@ function ConsentPanel({ sync, toast }: { sync: SyncApi; toast: (m: string) => vo
   );
 }
 
-function ScopeNote({ sermon, images = false }: { sermon: boolean; images?: boolean }) {
+function ScopeNote({ sermon, images = false, idea = false }: { sermon: boolean; images?: boolean; idea?: boolean }) {
   return (
     <p className="sheet-note sheet-muted sync-scope">
       <b>클라우드로 가는 것</b>: 연구 노트(본문 · 서식 · 표 · 성구 연결 · 태그 · 색), 필기, 밑줄 · 형광펜{sermon ? ', 설교 준비 자료(자료함 · 개요 · 원고 · 출처)' : ''}
+      {idea ? ', 아이디어 노트(본문 · 성구 연결 · 태그 · 링크 · 출처)' : ''}
       {images ? ', 노트 · 원고에 넣은 그림(사진 · 지도 · 다이어그램)' : ''}.
       <br />
       <b>가지 않는 것</b>: 성경 본문, 연구 서재의 PDF · 스캔 · 원본 파일, 글꼴 · 화면 · 음성 설정, 강단 보기 설정{images ? ', 노트에서 쓰지 않는 그림' : ', 그림(‘그림도 동기화’ 를 켜기 전까지)'}.

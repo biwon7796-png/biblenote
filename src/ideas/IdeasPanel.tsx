@@ -25,6 +25,7 @@ const day = (iso?: string) => (iso ? iso.slice(0, 10) : '');
 
 export interface IdeasPanelProps {
   store: IdeaStore;
+  cloudSync?: boolean;
   refLabel: (refs: VerseRef[]) => string;
   resolveRefs: (q: string) => Promise<VerseHitLite[]>;
   focusId?: string | null;
@@ -107,7 +108,7 @@ export function IdeasPanel(p: IdeasPanelProps) {
           아이디어 노트 <span className="rx-count">({heads?.length ?? 0})</span>
         </h2>
         <span className="lib-storage" title="아이디어 노트는 이 기기에 저장되고 JSON 백업에 들어갑니다. 구독과 관계없이 열람 · 작성 · 백업 · 내보내기를 할 수 있습니다.">
-          이 기기에 저장 · 백업에 포함 · 기기 간 동기화는 준비 중
+          이 기기에 저장 · 백업에 포함{p.cloudSync ? ' · 아이디어 노트 동기화 켜짐' : ''}
         </span>
         <span className="rx-spacer" />
         {p.onImport && (
@@ -217,6 +218,9 @@ function IdeaEditor(p: IdeasPanelProps & { id: string; onBack: () => void; onDel
   storeRef.current = p.store;
   const store = p.store;
   const [rec, setRec] = useState<IdeaRecord | null | undefined>(undefined);
+  const current = useRef(rec);
+  current.current = rec;
+  const [editorVersion, setEditorVersion] = useState(0);
   const [editor, setEditor] = useState<Editor | null>(null);
   const [Mod] = useState(loadedEditor);
   const [pickRef, setPickRef] = useState<HTMLElement | null>(null);
@@ -238,9 +242,24 @@ function IdeaEditor(p: IdeasPanelProps & { id: string; onBack: () => void; onDel
       void store.flush(p.id);
     };
   }, [p.id]);
+  useEffect(() => {
+    if (!store.syncVersion) return;
+    let live = true;
+    void storeRef.current.get(p.id).then((r) => {
+      if (!live) return;
+      if (r && current.current && (r.body !== current.current.body || r.rich !== current.current.rich)) {
+        setEditorVersion((v) => v + 1);
+      }
+      setRec(r);
+    });
+    return () => { live = false; };
+  }, [p.id, store.syncVersion]);
   const set = (patch: Partial<IdeaRecord>, immediate = false) => {
     const next = store.update(p.id, patch, { immediate });
-    if (next) setRec(next);
+    if (next) {
+      current.current = next;
+      setRec(next);
+    }
   };
   if (rec === undefined) return <div className="idea-blank" aria-busy="true" />;
   if (rec === null) return <div className="idea-blank">노트를 찾을 수 없습니다 (지워졌을 수 있습니다).</div>;
@@ -357,10 +376,10 @@ function IdeaEditor(p: IdeasPanelProps & { id: string; onBack: () => void; onDel
       )}
       <div className="idea-scroll">
         {Mod ? (
-          <Mod.RichEditor key={rec.id} {...editorProps} />
+          <Mod.RichEditor key={`${rec.id}:${editorVersion}`} {...editorProps} />
         ) : (
           <Suspense fallback={<div className="study-body-fallback">{rec.body}</div>}>
-            <RichEditor key={rec.id} {...editorProps} />
+            <RichEditor key={`${rec.id}:${editorVersion}`} {...editorProps} />
           </Suspense>
         )}
       </div>

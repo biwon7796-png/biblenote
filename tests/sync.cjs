@@ -51,6 +51,7 @@ const RICH = `<h2 dir="auto">[합성] 원어 연구</h2><p dir="auto"><strong>�
 const study = (id, title, extra = {}) => ({ id, translationId: 'krv', book: 'GEN', chapter: 1, chapterKey: 'krv:GEN:1', createdAt: NOW, updatedAt: NOW, title, body: `${title} 본문`, order: 0, refs: [{ book: 'GEN', chapter: 1, verse: 1 }, { book: 'JHN', chapter: 1, verse: 1 }], tags: ['합성'], color: '#8DB0DC', ...extra });
 const vnote = (id, text) => ({ id, translationId: 'krv', book: 'GEN', chapter: 1, chapterKey: 'krv:GEN:1', createdAt: NOW, updatedAt: NOW, verse: 3, underlineId: null, text, color: '#305EA8', order: 0 });
 const uline = (id, color) => ({ id, translationId: 'krv', book: 'GEN', chapter: 1, chapterKey: 'krv:GEN:1', createdAt: NOW, updatedAt: NOW, verse: 1, start: 0, end: 4, quote: '태초에', color });
+const idea = (id, extra = {}) => ({ id, title: '[합성] 아이디어', createdAt: NOW, updatedAt: NOW, tags: ['합성'], refs: [{ book: 'GEN', chapter: 22, verse: 1 }, { book: 'HEB', chapter: 11, verse: 17 }], translationId: 'krv', links: [{ url: 'https://example.org/stage4', title: '원문' }], origin: 'study', author: '합성 저자', source: '합성 출처', studiedAt: '2026-11-01', body: '합성 아이디어 본문', rich: '<p>합성 아이디어 본문</p>', ...extra });
 const sermon = (id, title) => ({ id, translationId: 'krv', title, mainRefs: [{ book: 'GEN', chapter: 1, verse: 1 }], relatedRefs: [], date: '2026-12-06', service: '주일예배', audience: '', status: 'draft', favorite: false, tags: ['합성'], message: '[합성] 중심 메시지', materials: [{ id: 'm1', type: 'original', title: '[합성] 자료', excerpt: '발췌', note: '활용 메모', source: { kind: 'library', resourceId: 'r1', title: '[합성] 출처', locator: 'p. 3', at: NOW }, createdAt: NOW }], outline: [{ id: 'o1', label: '서론', title: '[합성] 시작', body: '개요 본문', color: '#8DB0DC', collapsed: false, materialIds: ['m1'] }], manuscript: { rich: `<p dir="auto">[합성] 원고 ${GRK}</p>`, body: `[합성] 원고 ${GRK}` }, pace: 280, pulpit: { block: 0, fontSize: 30, lineHeight: 1.8, dark: true }, createdAt: NOW, updatedAt: NOW });
 
 // ── IndexedDB 손잡이 (앱이 쓰는 저장소를 그대로) ──
@@ -73,6 +74,20 @@ const put = (p, store, recs) => idb(p, (db, [store, recs]) => new Promise((res) 
 const del = (p, store, id) => idb(p, (db, [store, id]) => new Promise((res) => { const tx = db.transaction(store, 'readwrite'); tx.objectStore(store).delete(id); tx.oncomplete = () => res(); }), [store, id]);
 const sermons = async (p) => (await idb(p, (db) => new Promise((res) => { const q = db.transaction('meta').objectStore('meta').getAll(IDBKeyRange.bound('sermon:', 'sermon:￿')); q.onsuccess = () => res(q.result.map((r) => r.value)); }))) ?? [];
 const ids = (xs) => xs.map((x) => x.id).sort().join(',');
+const putIdea = (p, { id, body, rich, ...head }) => put(p, 'meta', [{ key: `idea:${id}`, value: { id, ...head, snippet: body.slice(0, 160), chars: body.length } }, { key: `ideab:${id}`, value: { id, body, rich } }]);
+const setIdeaSync = async (p, on) => {
+  await openSettings(p);
+  const toggle = p.locator('[data-testid="sync-ideas"]');
+  if ((await toggle.isChecked()) !== on) await toggle.click();
+  await p.waitForFunction(async (on) => new Promise((resolve) => {
+    const r = indexedDB.open('bible-study-notes');
+    r.onsuccess = () => {
+      const q = r.result.transaction('meta').objectStore('meta').get('sync:state');
+      q.onsuccess = () => { r.result.close(); resolve(!!q.result?.value.scopes.idea === on); };
+    };
+  }), on);
+  await closeSettings(p);
+};
 
 // ── 화면 조작 ──
 async function openSettings(p) {
@@ -574,6 +589,87 @@ async function relogin(p, user = 'user-a') {
     for (const p of [phone, desk, tab]) assert(Number(await (await openSettings(p), p.locator('[data-testid="sync-pending"]').innerText())) === 0, 'pending'), await closeSettings(p);
     return `6번 더 동기화 · 추가 전송 0 · 보낼 변경 0`;
   });
+
+  if (process.env.SYNC_STAGE4 === '1') {
+    const key = 'sy-idea';
+    const head = (p) => meta(p, `idea:${key}`);
+    const body = (p) => meta(p, `ideab:${key}`);
+    await check('Stage 4 기기별 동의 · PC → 휴대폰 → 태블릿 · 출처/범위/날짜 유지', async () => {
+      await putIdea(desk, idea(key));
+      await syncNow(desk);
+      assert(!(await ctl('/__test/dump')).rows.some((r) => r.id === key), 'opt-in 전 전송');
+      await setIdeaSync(desk, true);
+      await syncNow(desk);
+      await syncNow(phone);
+      assert(!(await head(phone)), '받는 기기 미동의');
+      await setIdeaSync(phone, true);
+      await syncNow(phone);
+      await setIdeaSync(tab, true);
+      await syncNow(tab);
+      const { body: _body, rich: _rich, ...expected } = idea(key);
+      for (const p of [phone, tab]) {
+        const h = await head(p);
+        for (const [k, v] of Object.entries(expected)) assert(JSON.stringify(h?.[k]) === JSON.stringify(v), k);
+        assert((await body(p))?.body === idea(key).body, '본문');
+      }
+    });
+    await check('Stage 4 오프라인 작성 · 휴대폰 → PC · 태그와 본문 자동 병합 · 중복 전송 0', async () => {
+      await phone.ctx.setOffline(true);
+      try {
+        await putIdea(phone, idea(key, { body: '휴대폰 오프라인 수정', rich: '<p>휴대폰 오프라인 수정</p>' }));
+        assert((await body(phone)).body === '휴대폰 오프라인 수정', '오프라인 저장');
+        await putIdea(desk, idea(key, { tags: ['합성', 'PC 태그'] }));
+        await syncNow(desk);
+      } finally {
+        await phone.ctx.setOffline(false);
+      }
+      await syncNow(phone);
+      await syncNow(desk);
+      assert((await body(desk)).body === '휴대폰 오프라인 수정', 'PC에서 모바일 편집 수신');
+      assert((await head(desk)).tags.includes('PC 태그'), '독립 변경 병합');
+      const before = (await ctl('/__test/dump')).calls.pushedItems;
+      await syncNow(desk);
+      await syncNow(phone);
+      assert((await ctl('/__test/dump')).calls.pushedItems === before, '중복 전송');
+    });
+    await check('Stage 4 본문/서식 충돌 양쪽 보존 · 삭제 표식 적용 · 범위 재활성화 후 부활 없음', async () => {
+      const tags = ['합성', 'PC 태그'];
+      await putIdea(desk, idea(key, { tags, body: 'PC 충돌 수정', rich: '<p>PC 충돌 수정</p>' }));
+      await putIdea(phone, idea(key, { tags, body: '휴대폰 충돌 수정', rich: '<p>휴대폰 충돌 수정</p>' }));
+      await syncNow(desk);
+      await syncNow(phone);
+      await syncNow(phone);
+      const live = (await ctl('/__test/dump')).rows.filter((r) => r.kind === 'idea' && !r.deleted);
+      assert(live.length === 2 && live.some((r) => r.data.body === 'PC 충돌 수정') && live.some((r) => r.data.body === '휴대폰 충돌 수정'), '충돌 사본');
+      await syncNow(tab);
+      await setIdeaSync(tab, false);
+      for (const r of live) {
+        await del(phone, 'meta', `idea:${r.id}`);
+        await del(phone, 'meta', `ideab:${r.id}`);
+      }
+      await syncNow(phone);
+      await syncNow(tab);
+      assert(await head(tab), '기기 범위 끈 뒤의 로컬 노트');
+      await setIdeaSync(tab, true);
+      await syncNow(tab);
+      await syncNow(desk);
+      assert(!(await head(tab)) && !(await body(tab)) && !(await head(desk)), '삭제 전파');
+      assert((await ctl('/__test/dump')).rows.filter((r) => r.kind === 'idea').every((r) => r.deleted), '서버 삭제 기록');
+    });
+    await check('Stage 4 용량 초과 아이디어는 이 기기에 남고 기존 자료는 전송', async () => {
+      await putIdea(desk, idea('sy-idea-large', { body: '가'.repeat(340_000) }));
+      await put(desk, 'studyNotes', [study('sy-idea-large-control', '[합성] 같은 실행의 기존 연구 노트')]);
+      await syncNow(desk);
+      const { rows } = await ctl('/__test/dump');
+      assert(rows.some((r) => r.id === 'sy-idea-large-control'), '기존 기록 전송');
+      assert(!rows.some((r) => r.id === 'sy-idea-large'), '초과 아이디어 전송');
+      assert((await meta(desk, 'ideab:sy-idea-large'))?.body.length === 340_000, '초과 아이디어 로컬 원문 보존');
+      await del(desk, 'meta', 'idea:sy-idea-large');
+      await del(desk, 'meta', 'ideab:sy-idea-large');
+      await del(desk, 'studyNotes', 'sy-idea-large-control');
+      await syncNow(desk);
+    });
+  }
 
   await check('동기화 범위 — 기기 전용 자료(관련 본문 연결 · 직접 쓴 장 개요)는 보내지 않음 · 보낼 변경으로 세지 않음 · 기존 동기화 그대로', async () => {
     const put = (p, rows) => p.evaluate((rows) => new Promise((res, rej) => { const r = indexedDB.open('bible-study-notes'); r.onsuccess = () => { const tx = r.result.transaction('meta', 'readwrite'); for (const x of rows) x.del ? tx.objectStore('meta').delete(x.key) : tx.objectStore('meta').put(x); tx.oncomplete = () => (r.result.close(), res()); tx.onerror = () => rej(tx.error); }; }), rows);
