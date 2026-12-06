@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ChapterText } from '../types';
-import { chunks, loadVoices, pickVoice, recommended, speakOnce, speakText, ttsSupported, type VoiceInfo } from './engine';
+import { chunks, pickVoice, recommended, speakOnce, speakText, ttsSupported, watchVoices, type VoiceInfo } from './engine';
 import './tts.css';
 
 /** 저장되는 말씀 듣기 설정 (settings.tts) — 성경 본문·연구 기록과 별개 */
@@ -33,6 +33,9 @@ const SLEEP = [
   ['chapter', '이 장 끝까지'],
 ] as const;
 const SAMPLE = '태초에 하나님이 천지를 창조하시니라. 하나님이 세상을 이처럼 사랑하사 독생자를 주셨으니.';
+const ONLINE_NOTICE = '온라인 음성을 사용하면 읽는 성경 본문이 음성 서비스 제공자에게 전송될 수 있습니다.';
+// 동의는 현재 페이지에서만 사용하고, 기존 음성 설정에는 음성 ID만 저장한다.
+let consentedVoice: string | undefined;
 const wait = (ms: number) => new Promise((r) => window.setTimeout(r, ms));
 
 /**
@@ -85,17 +88,24 @@ export function TtsPlayer(p: {
     props.current.save(patch);
   }, []);
   const userScrollAt = useRef(0);
-  const voice = voices ? pickVoice(voices, p.prefs.voice, online) : null;
-  const voiceRef = useRef(voice);
-  voiceRef.current = voice;
+  const preferred = voices?.find((v) => v.id === p.prefs.voice);
+  const pendingConsent = online && preferred && !preferred.local && preferred.id !== consentedVoice ? preferred : null;
+  const suggested = recommended(voices ?? [], online);
+  const onlineOffer = pendingConsent ?? (!p.prefs.voice && suggested && !suggested.local ? suggested : null);
+  const available = voices && !pendingConsent ? pickVoice(voices, p.prefs.voice, online && p.prefs.voice === consentedVoice) : null;
+  const voiceRef = useRef(available);
+  // 새 추천이나 음성 목록 변경 때문에 진행 중인 낭독 음성이 바뀌지 않도록 한다.
+  if (status !== 'playing' || (!online && !voiceRef.current?.local)) voiceRef.current = available;
+  const voice = voiceRef.current;
 
   useEffect(() => {
     if (!ttsSupported()) return setVoices([]);
-    void loadVoices().then(setVoices);
+    const unwatch = watchVoices(setVoices);
     const on = () => setOnline(navigator.onLine);
     addEventListener('online', on);
     addEventListener('offline', on);
     return () => {
+      unwatch();
       removeEventListener('online', on);
       removeEventListener('offline', on);
     };
@@ -158,6 +168,7 @@ export function TtsPlayer(p: {
   /** from 절부터 range 끝까지 읽기 */
   const play = useCallback(
     async (from: number) => {
+      if (!voiceRef.current) return;
       const id = ++run.current;
       window.speechSynthesis.cancel();
       const verses = props.current.text.verses;
@@ -166,7 +177,7 @@ export function TtsPlayer(p: {
       let v = from;
       // 장 처음부터면 책·장 이름을 먼저
       if (from === verses[0]?.v && rg.kind === 'chapter') {
-        const r = speakOnce(props.current.chapterLabel, voiceRef.current?.voice ?? null, prefsRef.current.rate);
+        const r = speakOnce(props.current.chapterLabel, voiceRef.current.voice, prefsRef.current.rate);
         await r.done;
         if (id !== run.current) return;
         await wait(300 / prefsRef.current.rate);
@@ -204,7 +215,9 @@ export function TtsPlayer(p: {
         for (const part of chunks(text)) {
           let tries = 0;
           for (;;) {
-            const r = await speakOnce(part, voiceRef.current?.voice ?? null, prefsRef.current.rate).done;
+            const current = voiceRef.current;
+            if (!current) return stop('이 환경에서 쓸 수 있는 한국어 음성을 선택한 뒤 이어 들어 주세요');
+            const r = await speakOnce(part, current.voice, prefsRef.current.rate).done;
             if (id !== run.current) return;
             if (r.kind === 'end') {
               st.current.errors = 0;
@@ -320,15 +333,21 @@ export function TtsPlayer(p: {
   };
   const restart = () => void play(range?.from ?? text.verses[0]?.v ?? 1);
   const preview = (v: VoiceInfo) => {
+    if (!v.local && !window.confirm('미리 듣는 성경 예문이 음성 서비스 제공자에게 전송될 수 있습니다. 온라인으로 미리 듣겠습니까?')) return;
     if (status === 'playing') pause();
     window.speechSynthesis.cancel();
     void speakOnce(SAMPLE, v.voice, p.prefs.rate);
   };
   const choose = (v: VoiceInfo) => {
-    if (!v.local) props.current.toast('온라인 음성: 인터넷이 필요하고, 읽는 성경 본문이 음성 서비스 제공자에게 전송될 수 있습니다');
+    if (!v.local && v.id !== consentedVoice) {
+      if (!window.confirm(`${ONLINE_NOTICE}\n${v.name} 음성 사용에 동의하십니까?`)) return false;
+      consentedVoice = v.id;
+    }
+    const switched = voiceRef.current?.id !== v.id;
     savePrefs({ voice: v.id });
     voiceRef.current = v;
-    if (status === 'playing') void play(st.current.cur ?? 1);
+    if (status === 'playing' && switched) void play(st.current.cur ?? 1);
+    return true;
   };
 
   const total = range ? range.only?.length ?? range.to - range.from + 1 : 0;
@@ -365,7 +384,7 @@ export function TtsPlayer(p: {
         <button type="button" className="tts-btn" aria-label="이전 절" title="이전 절" onClick={() => step(-1)}>
           ⏮
         </button>
-        <button type="button" className="tts-play" aria-label={status === 'playing' ? '일시정지' : status === 'paused' ? '이어 듣기' : '재생'} title={status === 'playing' ? '일시정지' : '재생'} onClick={status === 'playing' ? pause : resume} disabled={!voices}>
+        <button type="button" className="tts-play" aria-label={status === 'playing' ? '일시정지' : status === 'paused' ? '이어 듣기' : '재생'} title={status === 'playing' ? '일시정지' : '재생'} onClick={status === 'playing' ? pause : resume} disabled={status !== 'playing' && !voice}>
           {status === 'playing' ? '❚❚' : '▶'}
         </button>
         <button type="button" className="tts-btn" aria-label="다음 절" title="다음 절" onClick={() => step(1)}>
@@ -379,6 +398,9 @@ export function TtsPlayer(p: {
           <span className="tts-progress" role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={done} aria-label="낭독 진행">
             <span style={{ width: total ? `${(done / total) * 100}%` : 0 }} />
           </span>
+          {onlineOffer && <button type="button" className="link-btn tts-offer" title={onlineOffer.name} onClick={() => {
+            if (choose(onlineOffer) && status === 'idle') resume();
+          }}>{pendingConsent ? '저장된 음성' : '추천 음성'} · {onlineOffer.name}</button>}
         </div>
         {offView && cur != null && (
           <button type="button" className="tts-btn tts-locate" title="낭독 위치로" aria-label="낭독 위치로" onClick={() => show(cur, true)}>
@@ -402,6 +424,9 @@ export function TtsPlayer(p: {
           ✕
         </button>
       </div>
+      {!voice && !onlineOffer && !!voices?.length && <p className="tts-note tts-unavailable">
+        {online ? '설정에서 온라인 음성을 선택한 뒤 재생할 수 있습니다.' : '오프라인에서 쓸 수 있는 한국어 기기 내장 음성이 없습니다.'}
+      </p>}
       {panel && (
         <div className="tts-panel">
           <div className="tts-row">
@@ -432,11 +457,13 @@ export function TtsPlayer(p: {
             {(voices ?? []).map((v) => (
               <div key={v.id} className={`tts-voice ${voice?.id === v.id ? 'on' : ''}`}>
                 <label>
-                  <input type="radio" name="tts-voice" checked={voice?.id === v.id} disabled={!v.local && !online} onChange={() => choose(v)} />
+                  <input type="radio" name="tts-voice" checked={voice?.id === v.id} disabled={!v.local && !online}
+                    onChange={() => choose(v)}
+                    onClick={() => { if (v.local && voice?.id === v.id && p.prefs.voice !== v.id) choose(v); }} />
                   <span className="tts-vname">{v.name}</span>
                   <span className={`tts-tag ${v.local ? 'local' : 'online'}`}>{v.local ? '기기 내장 · 오프라인 가능' : '온라인 · 인터넷 필요'}</span>
                   {v.gender && <span className="tts-tag">{v.gender}</span>}
-                  {recommended(voices ?? []) === v && <span className="tts-tag rec">추천</span>}
+                  {suggested === v && <span className="tts-tag rec">추천</span>}
                 </label>
                 <button type="button" className="link-btn" onClick={() => preview(v)} disabled={!v.local && !online} aria-label={`${v.name} 미리 듣기`}>
                   미리 듣기
