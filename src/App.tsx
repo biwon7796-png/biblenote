@@ -1,4 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { backlinksOf, buildBacklinks, outgoing, sameVerseNotes } from './lib/knowledge';
+import type { WikiProps } from './editor/WikiSuggest';
+import type { RelatedData } from './components/research/ResearchEditor';
 import { createPortal } from 'react-dom';
 import { chapterKey, DEFAULT_SETTINGS, HIGHLIGHT_PENS, type ChapterRef, type ChapterText, type Settings, type TranslationIndex, type Underline } from './types';
 import { DEFAULT_TRANSLATION, bookName, chapterLabel, flatChapters, loadChapter, loadIndex } from './data/bible';
@@ -712,6 +715,31 @@ export default function App() {
   const refsLabel = useCallback((r: Sermon['mainRefs']) => formatRefs(r, index), [index]);
   const related = useMemo(() => (activeSermon && study.all ? relatedStudies(activeSermon, study.all) : []), [activeSermon, study.all]);
   const past = useMemo(() => (activeSermon && sermons.all ? pastSermons(activeSermon, sermons.all) : []), [activeSermon, sermons.all]);
+  /** 연결된 지식: 링크 · 역링크 · 같은 구절 — 저장 없이 그때그때 계산 (제목은 지금 제목으로 풀어서 이름을 바꿔도 따라간다) */
+  const backlinkMap = useMemo(() => buildBacklinks(study.all ?? []), [study.all]);
+  const relatedOf = useCallback(
+    (n: StudyNote): RelatedData => {
+      const titleOf = (id: string) => study.byId.get(id)?.title ?? '';
+      const out = outgoing(n, (a) => a.kind === 'study' && study.byId.has(a.id));
+      return {
+        backlinks: backlinksOf(backlinkMap, { kind: 'study', id: n.id }).map((b) => ({ id: b.from, title: titleOf(b.from) })),
+        outgoing: [...out.live, ...out.broken].map((l) => ({ id: l.id, title: study.byId.get(l.id)?.title ?? l.text, broken: !study.byId.has(l.id) })),
+        sameVerse: sameVerseNotes(n, study.all ?? []).map((x) => ({ id: x.id, title: x.title ?? '' })),
+      };
+    },
+    [backlinkMap, study.all, study.byId],
+  );
+  const wikiFor = useCallback(
+    (n: StudyNote): WikiProps => ({
+      targets: (study.all ?? []).filter((x) => x.id !== n.id).map((x) => ({ id: x.id, title: x.title })),
+      open: (id) => {
+        if (!study.byId.has(id)) return false;
+        activate(id, { scroll: true });
+        return true;
+      },
+    }),
+    [study.all, study.byId, activate],
+  );
   const usedIn = useCallback((studyId: string) => (sermons.all ?? []).filter((x) => x.materials.some((m) => m.source?.kind === 'study' && m.source.studyId === studyId)), [sermons.all]);
   useEffect(() => {
     if (sermonMode) void sermonUI(); // 작업실 화면을 미리
@@ -1430,6 +1458,9 @@ export default function App() {
                     sources={activeNote.sources}
                     resourceLive={(id) => lib.byId.has(id)}
                     onOpenResource={openLibrary}
+                    wiki={wikiFor(activeNote)}
+                    related={relatedOf(activeNote)}
+                    onOpenNote={(id) => activate(id, { scroll: true })}
                   />
                 ) : (
                   <div className="rx-editor rx-editor-empty">
@@ -1528,6 +1559,9 @@ export default function App() {
           sources={activeNote.sources}
           resourceLive={(id) => lib.byId.has(id)}
           onOpenResource={openLibrary}
+          wiki={wikiFor(activeNote)}
+          related={relatedOf(activeNote)}
+          onOpenNote={(id) => activate(id, { scroll: true })}
           usedIn={usedIn(activeNote.id)}
           onOpenSermon={(id) => (setEditorSheet(false), openSermon(id))}
           onClose={() => {

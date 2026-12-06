@@ -20,7 +20,8 @@ import Link from '@tiptap/extension-link';
 import CodeBlock from '@tiptap/extension-code-block';
 import Code from '@tiptap/extension-code';
 import HorizontalRule from '@tiptap/extension-horizontal-rule';
-import { BlockAttrs, BnTableCell, BnTableHeader, BnTextStyle, BnUnderline, RefCard, changeIndent } from './extensions';
+import { BlockAttrs, BnTableCell, BnTableHeader, BnTextStyle, BnUnderline, RefCard, WikiLink, changeIndent } from './extensions';
+import { WikiSuggest, type WikiProps } from './WikiSuggest';
 import { DEFAULT_SIZE, FONTS, HIGHLIGHTS, LINE_HEIGHTS, SIZES, SPACINGS, TEXT_COLORS, docToPlain, normColor, plainToDoc, sanitizeRich } from './format';
 import { NodeSelection } from '@tiptap/pm/state';
 import { Popover } from '../components/Popover';
@@ -46,6 +47,8 @@ interface EditorProps {
   pasteMode?: Exclude<PasteMode, 'text'>;
   /** 편집 영역 이름 (화면 읽기 프로그램 · 기본: 연구 노트 내용) */
   label?: string;
+  /** 위키 링크([[ 로 다른 연구 노트 연결) — 없으면 링크 표시는 읽기만 */
+  wiki?: WikiProps;
 }
 
 /** 편집기 DOM 에 붙은 Tiptap 편집기 (붙여넣기 처리기는 처음 한 번 만들어지므로 그때의 변수 대신 이것을 쓴다) */
@@ -97,6 +100,7 @@ export const RichEditor = forwardRef<RichEditorHandle, EditorProps>(function Ric
       HorizontalRule,
       CodeBlock,
       Code,
+      WikiLink,
       Link.configure({
         openOnClick: false,
         autolink: false,
@@ -294,6 +298,7 @@ export const RichEditor = forwardRef<RichEditorHandle, EditorProps>(function Ric
         </div>
       )}
       <EditorContent editor={editor} />
+      {editor && p.wiki && <WikiSuggest editor={editor} wiki={p.wiki} />}
       {editor && <ImageBar editor={editor} wrap={wrapRef} />}
       {notice && (
         <div className="bn-notice" role="status" aria-live="polite">
