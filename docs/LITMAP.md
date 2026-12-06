@@ -78,3 +78,15 @@ LITMAP_SOURCE=<malsum-forest-site>/bible-literary-map/reader.html node tests/lit
   장 경계 · 시편 표제 · 세 표시 방식과 저장 · 출처 표기 · 본문 글자 불변 · 밑줄/필기/연구 막대/절 선택 · 자료 불변 ·
   다섯 테마 × 데스크톱/태블릿 크기/휴대전화 (대비 4.5 이상 · 넘침 · 잘림 · 겹침 없음, 스크린샷 `docs/screenshots/litmap/`) · 오프라인.
 - 모의 태블릿 화면 크기는 실제 태블릿 검증이 아니다 (실제 태블릿 HOLD 유지).
+
+### 결과 (Draft 최종 검증 · 2026-12-06 · 같은 빌드 `index-Bg5W4dsN.js`)
+
+| 시험 | 결과 |
+|---|---|
+| litmap-data (원천 전수 대조 포함) | **11/11** — 238 + 2,494 = 2,732개 제목 · 경계 · 계층 일치, 원천 SHA-256 일치 |
+| litmap (Chromium) | **44/44** — 1,189장 전부 일치 · 대제목 238 · 소제목 2,494 · 표시 방식 3 · 5 테마 × 3 화면 크기 30 · 오프라인 |
+| 기존 회귀 | e2e 32 · marks 27 · selection 14 · research 42 · research-history PASS · explore 23 · guide 14 · sermon 55 · sermon-print 11 · binder-export 31 · library 36 · tts 25 · editor 29 · ideas 35 · curve-link 16 · research-colors 17 — 모두 통과 |
+| PWA 갱신 (main `index-Dsm2yuuY.js` → 이 빌드) | **11/11** — 합성 밑줄 2 · 필기 1 · 연구 노트 1 · meta 4(설정 · 아이디어 · 그림) 완전 일치, 갱신 뒤 기본 대제목·소제목 표시 · 기존 밑줄/필기 표시 · 오프라인 제목 표시 |
+
+- 원천 권위 재확인: `malsum-forest-site` origin/main = `43057b7`, `reader.html` SHA-256 = 기록값. (이 작업 환경에서 www.malsumforest.com 은 네트워크 정책으로 직접 열 수 없어 배포 원본 저장소로 대조.)
+- 스크린샷: `docs/screenshots/litmap/` (휴대전화 5 테마 · 데스크톱 · 태블릿 크기, 에베소서 1장 — 가장 긴 대제목+소제목).
