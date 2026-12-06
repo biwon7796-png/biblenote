@@ -10,6 +10,7 @@ import { normalizeSermon, type Sermon } from '../sermon/model';
 import { getAllIdeas } from '../ideas/store';
 import { normalizeIdea, type IdeaRecord } from '../ideas/model';
 import { getAllLinks, normalizeLink, type PassageLink } from '../lib/passageLinks';
+import { batches } from './batches';
 
 /** 백업 형식 ID — 앱 이름(BibleNote)과 무관한 고정값. 바꾸면 기존 백업을 복원할 수 없다. */
 export const BACKUP_FORMAT = 'bible-study-notes-backup';
@@ -38,6 +39,63 @@ const toBase64 = (b: Blob) =>
     r.onerror = () => rej(r.error);
     r.readAsDataURL(b);
   });
+
+const hex = (hash: ArrayBuffer) => Array.from(new Uint8Array(hash), (b) => b.toString(16).padStart(2, '0')).join('');
+const badAttachment = () => new Error('백업의 첨부 파일이 손상되었습니다. 이 기기의 자료는 바뀌지 않았습니다.');
+const hasBase64 = (value: unknown): value is string => typeof value === 'string' && /^[A-Za-z0-9+/=]*$/.test(value);
+
+async function attachment(blob: Blob) {
+  const data = await toBase64(blob);
+  // Older and insecure origins can still use the existing v1 backup format.
+  const sha256 = crypto.subtle ? hex(await crypto.subtle.digest('SHA-256', await blob.arrayBuffer())) : undefined;
+  return { data, sha256 };
+}
+
+async function encodeAttachments<T, R>(values: readonly T[], encode: (value: T) => Promise<R>) {
+  const out: R[] = [];
+  for (const group of batches(values, 4)) out.push(...await Promise.all(group.map(encode)));
+  return out;
+}
+
+/** Assemble ordinary v1 JSON from bounded parts rather than a single giant JS string. */
+function backupBlob(backup: BackupFile) {
+  const parts: string[] = [];
+  const write = (value: unknown) => {
+    if (Array.isArray(value)) {
+      parts.push('[');
+      let first = true;
+      let chunk = '';
+      // A record can contain large Base64 fields. Do not join several of them into one string.
+      for (const item of value) {
+        const record = (first ? '' : ',') + (JSON.stringify(item) ?? 'null');
+        if (chunk && chunk.length + record.length > 1024 * 1024) {
+          parts.push(chunk);
+          chunk = '';
+        }
+        if (record.length >= 1024 * 1024) parts.push(record);
+        else chunk += record;
+        first = false;
+      }
+      if (chunk) parts.push(chunk);
+      parts.push(']');
+    } else if (value && typeof value === 'object') {
+      parts.push('{');
+      let first = true;
+      for (const [key, field] of Object.entries(value)) {
+        if (field === undefined) continue;
+        if (!first) parts.push(',');
+        parts.push(JSON.stringify(key), ':');
+        write(field);
+        first = false;
+      }
+      parts.push('}');
+    } else {
+      parts.push(JSON.stringify(value));
+    }
+  };
+  write(backup);
+  return new Blob(parts, { type: 'application/json' });
+}
 /** includeFiles: 이 기기에 보관한 원본 파일(PDF 등)까지 넣는다 — 기본은 색인·연결 정보만
  *  includeImages: 연구 노트 · 원고 속 그림 (기본 넣음 — 노트 내용의 일부) */
 export async function createBackup(includeFiles = false, includeImages = true): Promise<BackupFile> {
@@ -45,8 +103,12 @@ export async function createBackup(includeFiles = false, includeImages = true): 
   const ideas = await getAllIdeas();
   const xrefs = await getAllLinks();
   const lib = await getAllLibraryRows(includeFiles);
-  const images = includeImages ? await Promise.all((await getAllImages()).filter((x) => x.value?.blob).map(async (x) => ({ id: x.id, type: x.value.type, w: x.value.w, h: x.value.h, pw: x.value.pw, ph: x.value.ph, kind: x.value.kind, data: await toBase64(x.value.blob) }))) : undefined;
-  const files = includeFiles ? await Promise.all(lib.files.map(async (f) => ({ id: f.id, name: f.value.name, type: f.value.type, size: f.value.size, hash: f.value.hash, data: await toBase64(f.value.blob) }))) : undefined;
+  const images = includeImages ? await encodeAttachments((await getAllImages()).filter((x) => x.value?.blob), async ({ id, value: im }) => ({
+    id, type: im.type, w: im.w, h: im.h, pw: im.pw, ph: im.ph, kind: im.kind, ...await attachment(im.blob),
+  })) : undefined;
+  const files = includeFiles ? await encodeAttachments(lib.files, async ({ id, value: f }) => ({
+    id, name: f.name, type: f.type, size: f.size, hash: f.hash, ...await attachment(f.blob),
+  })) : undefined;
   return {
     format: BACKUP_FORMAT,
     schemaVersion: DATA_SCHEMA_VERSION,
@@ -59,7 +121,7 @@ export async function createBackup(includeFiles = false, includeImages = true): 
 
 export async function downloadBackup(includeFiles = false, includeImages = true) {
   const backup = await createBackup(includeFiles, includeImages);
-  const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
+  const blob = backupBlob(backup);
   const a = document.createElement('a');
   const d = new Date();
   const stamp = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}-${String(d.getHours()).padStart(2, '0')}${String(d.getMinutes()).padStart(2, '0')}`;
@@ -140,6 +202,12 @@ export function parseBackup(text: string): BackupFile {
     const resources = (L.resources as unknown as Resource[]).filter((r) => r && ok(r.id)).map((r) => normalizeResource(r));
     const ids = new Set(resources.map((r) => r.id));
     const str = (v: unknown, m: number) => (typeof v === 'string' ? v.slice(0, m) : undefined);
+    const files = Array.isArray(L.files) ? L.files.filter((f) => {
+      if (!f || !ids.has(f.id)) return false;
+      if (hasBase64(f.data)) return true;
+      if (f.sha256 !== undefined) throw badAttachment();
+      return false;
+    }) : undefined;
     b.data.library = {
       resources,
       sections: (Array.isArray(L.sections) ? L.sections : [])
@@ -148,15 +216,19 @@ export function parseBackup(text: string): BackupFile {
           const v = (x.value ?? {}) as Record<string, unknown>;
           return { key: x.key, value: { text: str(v.text, 500000) ?? '', title: str(v.title, 300), page: Number.isInteger(v.page) ? v.page : undefined, printed: str(v.printed, 20), kind: str(v.kind, 20), ...(Array.isArray(v.refs) ? { refs: normalizeRanges(v.refs) } : {}) } };
         }),
-      files: Array.isArray(L.files) ? L.files.filter((f) => f && ids.has(f.id) && typeof f.data === 'string' && /^[A-Za-z0-9+/=]*$/.test(f.data)).map((f) => ({ id: f.id, name: str(f.name, 300) ?? '', type: str(f.type, 100) ?? '', size: Number(f.size) || 0, hash: str(f.hash, 80) ?? '', data: f.data })) : undefined,
+      files: files?.map((f) => ({ id: f.id, name: str(f.name, 300) ?? '', type: str(f.type, 100) ?? '', size: Number(f.size) || 0, hash: str(f.hash, 80) ?? '', data: f.data, sha256: f.sha256 })),
       types: Array.isArray(L.types) ? (L.types as { key?: unknown; label?: unknown; group?: unknown; custom?: unknown }[]).filter((t) => t && typeof t.key === 'string' && typeof t.label === 'string').map((t) => ({ key: String(t.key).slice(0, 60), label: String(t.label).slice(0, 60), group: typeof t.group === 'string' ? t.group : 'other', custom: t.custom === true })) : null,
     };
   } else delete b.data.library;
-  // 그림(선택): id 형식 · 그림 형식 · Base64 만 (복원할 때 내용으로 다시 확인하지 않아도 표시는 <img> 로만 한다)
+  // 그림(선택): 예전 ID는 임의 생성값일 수 있으므로 별도로 저장한 체크섬만 검증한다.
   if (Array.isArray(b.data.images)) {
     b.data.images = b.data.images
-      .filter((x) => x && typeof x.id === 'string' && IMG_ID.test(x.id) && typeof x.type === 'string' && IMG_TYPES.has(x.type) && typeof x.data === 'string' && /^[A-Za-z0-9+/=]*$/.test(x.data))
-      .map((x) => ({ id: x.id, type: x.type, w: Math.max(1, Math.min(20000, Math.round(Number(x.w)) || 1)), h: Math.max(1, Math.min(20000, Math.round(Number(x.h)) || 1)), pw: Number(x.pw) || undefined, ph: Number(x.ph) || undefined, kind: x.kind === 'photo' || x.kind === 'diagram' ? x.kind : 'image', data: x.data }));
+      .filter((x) => {
+        const valid = x && typeof x.id === 'string' && IMG_ID.test(x.id) && typeof x.type === 'string' && IMG_TYPES.has(x.type) && hasBase64(x.data);
+        if (!valid && x?.sha256 !== undefined) throw badAttachment();
+        return valid;
+      })
+      .map((x) => ({ id: x.id, type: x.type, w: Math.max(1, Math.min(20000, Math.round(Number(x.w)) || 1)), h: Math.max(1, Math.min(20000, Math.round(Number(x.h)) || 1)), pw: Number(x.pw) || undefined, ph: Number(x.ph) || undefined, kind: x.kind === 'photo' || x.kind === 'diagram' ? x.kind : 'image', data: x.data, sha256: x.sha256 }));
   } else delete b.data.images;
   // 아이디어 노트(선택): 형식대로 다시 만들고, 서식 HTML 은 허용 목록으로 정제
   if (Array.isArray(b.data.ideas)) {
@@ -176,6 +248,20 @@ export function parseBackup(text: string): BackupFile {
 
 export async function restoreBackup(file: File) {
   const b = parseBackup(await file.text());
+  for (const group of batches([...(b.data.images ?? []), ...(b.data.library?.files ?? [])], 4)) {
+    await Promise.all(group.map(async (item) => {
+      if (item.sha256 === undefined) return;
+      if (!crypto.subtle) throw new Error('첨부 파일 무결성을 확인하려면 HTTPS에서 복원해 주세요.');
+      if (typeof item.sha256 !== 'string' || !/^[a-f0-9]{64}$/.test(item.sha256)) throw badAttachment();
+      let bytes: Uint8Array<ArrayBuffer>;
+      try {
+        bytes = Uint8Array.from(atob(item.data), (c) => c.charCodeAt(0));
+      } catch {
+        throw badAttachment();
+      }
+      if (hex(await crypto.subtle.digest('SHA-256', bytes)) !== item.sha256) throw badAttachment();
+    }));
+  }
   const r = await mergeAll(b.data);
   // 원본 파일이 백업에 없던 자료: 이 기기에 사본이 없으면 다시 연결해야 열람할 수 있다
   const withFiles = new Set((b.data.library?.files ?? []).map((f) => f.id));

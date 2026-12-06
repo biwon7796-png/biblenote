@@ -75,20 +75,26 @@ export async function getAllIdeas(): Promise<IdeaRecord[]> {
   });
 }
 /**
- * 본문 검색: 본문을 한 건씩 훑는다(커서) — 모두 메모리에 올리지 않는다. 모든 낱말이 들어 있는 노트 id.
+ * 본문 검색: 한 번에 512건씩 읽는다. 모든 낱말이 들어 있는 노트 id.
  * signal 로 중간에 멈출 수 있다 (검색어가 바뀌면).
  */
 export async function searchBodies(words: string[], signal?: { stop: boolean }): Promise<Set<string>> {
   const hit = new Set<string>();
   if (!words.length) return hit;
-  const db = await getDB();
-  let cur = await db.transaction('meta').store.openCursor(range(BODY));
-  while (cur && !signal?.stop) {
-    const b = cur.value.value as IdeaBody;
-    const t = b.body.toLowerCase();
-    if (words.every((w) => t.includes(w))) hit.add(b.id);
-    cur = await cur.continue();
+  const tx = (await getDB()).transaction('meta');
+  let pageRange = range(BODY);
+  while (!signal?.stop) {
+    const rows = await tx.store.getAll(pageRange, 512);
+    for (const row of rows) {
+      const b = row.value as IdeaBody;
+      const t = b.body.toLowerCase();
+      if (words.every((w) => t.includes(w))) hit.add(b.id);
+    }
+    const last = rows.at(-1);
+    if (!last || rows.length < 512 || last.key === pageRange.upper) break;
+    pageRange = IDBKeyRange.bound(last.key, pageRange.upper, true);
   }
+  await tx.done;
   return hit;
 }
 /** 복원: 같은 id 는 수정일이 더 최근인 쪽 (기존 자료를 지우지 않는다) — data/db.ts mergeAll 과 같은 규칙 */
