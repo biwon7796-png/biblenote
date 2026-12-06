@@ -96,3 +96,13 @@ LITMAP_SOURCE=<malsum-forest-site>/bible-literary-map/reader.html node tests/lit
 - PR #49 병합(검증 HEAD `1088e6f` → 병합 `4f2212c`) · Pages 배포 47652251086 성공.
 - 운영 `headings.json` 바이트 동일 · 사전 캐시 포함. 운영 대상 `tests/litmap.cjs` **44/44** (1,189장 · 대제목 238 · 소제목 2,494 · 표시 방식 3 · 테마/화면 30 · 오프라인).
 - 상태: **CLOSED** — 정상 운영.
+
+### 제목 색 개선 (2026-12-06)
+
+| 테마 | 대제목 `--lit-macro` | 소제목 `--lit-sub` (굵기 600) |
+|---|---|---|
+| 기본 · 종이 · 세피아 · 세이지 | 짙은 남색 `#253D59` (8.5–11.1:1) | 선명한 청색 `#2463A6` (4.7–6.2:1, 가장 낮음 세피아 4.73) |
+| 다크 | 밝은 청색 `#A9C7EC` (10.2:1) | 밝은 청색 `#7DB4F5` (8.2:1) |
+
+- CSS 변수 두 개만 바꿨다 (`app.css` 기본값 · `themes.css` 다크). 제목 · 경계 · 자료 · 연구 노트 색 체계 · 인쇄(흰 지면 #222) 변경 없음.
+- 검증: litmap 44/44 (5 테마 × 3 화면 크기에서 지정 색 · 대비 4.5 이상 실측) · theme 15 · research-colors 17 · curve-link 16 · e2e 32 · marks 27 · selection 14 · research 42 · sermon-print 11.
