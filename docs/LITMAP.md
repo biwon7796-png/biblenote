@@ -90,3 +90,9 @@ LITMAP_SOURCE=<malsum-forest-site>/bible-literary-map/reader.html node tests/lit
 
 - 원천 권위 재확인: `malsum-forest-site` origin/main = `43057b7`, `reader.html` SHA-256 = 기록값. (이 작업 환경에서 www.malsumforest.com 은 네트워크 정책으로 직접 열 수 없어 배포 원본 저장소로 대조.)
 - 스크린샷: `docs/screenshots/litmap/` (휴대전화 5 테마 · 데스크톱 · 태블릿 크기, 에베소서 1장 — 가장 긴 대제목+소제목).
+
+### 운영 배포 · CLOSED (2026-12-06)
+
+- PR #49 병합(검증 HEAD `1088e6f` → 병합 `4f2212c`) · Pages 배포 47652251086 성공.
+- 운영 `headings.json` 바이트 동일 · 사전 캐시 포함. 운영 대상 `tests/litmap.cjs` **44/44** (1,189장 · 대제목 238 · 소제목 2,494 · 표시 방식 3 · 테마/화면 30 · 오프라인).
+- 상태: **CLOSED** — 정상 운영.
