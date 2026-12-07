@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { chapterKey, type ChapterRef, type StudyNote, type VerseRef } from '../types';
 import { deleteRecord, getAllStudyNotes, putRecord } from './db';
-import { cancelSave, now, saveLater, uid } from '../lib/util';
+import { afterComposition, cancelSave, isUnsaved, now, saveLater, saveNow, uid } from '../lib/util';
 import { buildChapterIndex, chapterOrder, normalizeRefs, pickColor } from '../lib/refs';
 
 export type StudyPatch = Partial<Pick<StudyNote, 'title' | 'body' | 'rich' | 'tags' | 'color' | 'refs' | 'sources'>>;
@@ -16,7 +16,21 @@ export function useStudyNotes() {
   const ref = useRef(all);
   ref.current = all;
 
-  const reload = useCallback(() => void getAllStudyNotes().then(setAll), []);
+  // 아직 저장이 끝나지 않은 노트(입력 중·저장 실패)는 저장소에서 다시 읽은 값으로 덮어쓰지 않는다 — 최신 입력 보존. IME 조합 중에는 조합이 끝난 뒤에 적용.
+  const reload = useCallback(
+    () =>
+      void getAllStudyNotes().then((db) =>
+        afterComposition(() =>
+          setAll((prev) => {
+            const dirty = (prev ?? []).filter((n) => isUnsaved(`study:${n.id}`));
+            if (!dirty.length) return db;
+            const mine = new Map(dirty.map((n) => [n.id, n]));
+            return [...db.map((n) => mine.get(n.id) ?? n), ...dirty.filter((n) => !db.some((x) => x.id === n.id))];
+          }),
+        ),
+      ),
+    [],
+  );
   useEffect(reload, [reload]);
 
   const index = useMemo(() => buildChapterIndex(all ?? []), [all]);
@@ -34,6 +48,11 @@ export function useStudyNotes() {
 
   const api = useMemo(() => {
     const find = (id: string) => ref.current?.find((n) => n.id === id);
+    /** 저장하는 순간의 최신 노트를 쓴다 (재시도해도 옛 입력으로 되돌아가지 않음) */
+    const putLatest = async (id: string) => {
+      const n = find(id);
+      if (n) await putRecord('studyNotes', n);
+    };
     const write = (n: StudyNote) => setAll((xs) => (xs ? (xs.some((x) => x.id === n.id) ? xs.map((x) => (x.id === n.id ? n : x)) : [...xs, n]) : xs));
     return {
       /**
@@ -62,7 +81,7 @@ export function useStudyNotes() {
         write(sn);
         // 같은 순간의 update(예: 발췌로 만든 노트에 내용 채우기)가 새 노트를 찾을 수 있게
         ref.current = ref.current ? [...ref.current, sn] : ref.current;
-        void putRecord('studyNotes', sn);
+        saveNow(`study:${sn.id}`, () => putLatest(sn.id));
         return sn;
       },
       update(id: string, patch: StudyPatch, { immediate = false } = {}) {
@@ -82,27 +101,23 @@ export function useStudyNotes() {
         if (patch.tags) next.tags = [...new Set(patch.tags.map((t) => t.trim().replace(/^#/, '')).filter(Boolean))];
         write(next);
         ref.current = ref.current?.map((x) => (x.id === id ? next : x)) ?? null;
-        if (immediate) {
-          cancelSave(`study:${id}`);
-          void putRecord('studyNotes', next);
-        } else
-          saveLater(`study:${id}`, () => {
-            const n = find(id);
-            if (n) return putRecord('studyNotes', n);
-          });
+        if (immediate) saveNow(`study:${id}`, () => putLatest(id));
+        else saveLater(`study:${id}`, () => putLatest(id));
       },
       /** 지우고, 되돌리기용 원본을 돌려준다 */
       remove(id: string) {
         const cur = find(id);
         cancelSave(`study:${id}`);
         setAll((xs) => xs?.filter((x) => x.id !== id) ?? xs);
-        void deleteRecord('studyNotes', id);
+        ref.current = ref.current?.filter((x) => x.id !== id) ?? null;
+        saveNow(`study:${id}`, () => deleteRecord('studyNotes', id));
         return cur ?? null;
       },
       /** 지운 노트 되살리기 (같은 id·내용·작성일) */
       restore(n: StudyNote) {
         write(n);
-        void putRecord('studyNotes', n);
+        ref.current = ref.current && !ref.current.some((x) => x.id === n.id) ? [...ref.current, n] : ref.current;
+        saveNow(`study:${n.id}`, () => putLatest(n.id));
       },
     };
   }, []);
