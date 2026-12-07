@@ -7,6 +7,7 @@ import { Popover } from '../Popover';
 import { numText, paint } from '../../lib/refs';
 import { RESEARCH_TAG_SUGGESTIONS } from '../../lib/researchTags';
 import type { WikiProps } from '../../editor/WikiSuggest';
+import type { ScriptureRange } from '../../library/model';
 import '../../editor/rich.css';
 
 import { loadEditor, loadedEditor } from '../../editor/load';
@@ -46,11 +47,28 @@ interface Props {
   /** 관련 기록: 이 노트를 가리키는 노트 · 이 노트가 가리키는 노트(끊어진 것 포함) · 같은 절의 노트 */
   related?: RelatedData;
   onOpenNote?: (id: string) => void;
+  /** 자동 연결 해제 · 해제한 연결 되돌리기 · 성구로 이동 */
+  onAutoDismiss?: (key: string) => void;
+  onAutoRestore?: () => void;
+  onOpenVerse?: (r: ScriptureRange) => void;
 }
 export interface RelatedData {
   backlinks: { id: string; title: string }[];
   outgoing: { id: string; title: string; broken: boolean }[];
   sameVerse: { id: string; title: string }[];
+  /** 자동 연결 (본문에서 계산 — 본문은 바꾸지 않는다) */
+  auto?: AutoRelated;
+}
+export interface AutoRelated {
+  /** 이 노트가 본문에서 언급한 연구 · key 는 해제용 */
+  links: { id: string; title: string; key: string }[];
+  /** 이 기록을 참조한 연구 (자동) — 직접 건 연구 연결과 겹치는 것은 뺀 것 */
+  referrers: { id: string; title: string }[];
+  /** 같은 제목이 여럿이라 정하지 않은 것 — 관련 연구 */
+  suggest: { title: string; key: string; notes: { id: string; title: string }[] }[];
+  verses: { label: string; key: string; range: ScriptureRange }[];
+  /** 이 노트에서 해제한 자동 연결 수 */
+  hidden: number;
 }
 
 /**
@@ -197,7 +215,7 @@ export function ResearchEditor(p: Props) {
             ))}
           </div>
         )}
-        {p.related && (p.related.backlinks.length > 0 || p.related.outgoing.length > 0 || p.related.sameVerse.length > 0) && (
+        {p.related && (p.related.backlinks.length > 0 || p.related.outgoing.length > 0 || p.related.sameVerse.length > 0 || hasAuto(p.related.auto)) && (
           <div className="rx-related" aria-label="관련 기록" data-testid="related-records">
             {([['이 노트를 가리키는 기록', p.related.backlinks, 'back'], ['이 노트가 가리키는 기록', p.related.outgoing, 'out'], ['같은 구절의 기록', p.related.sameVerse, 'verse']] as const).map(([label, items, k]) =>
               items.length ? (
@@ -212,6 +230,7 @@ export function ResearchEditor(p: Props) {
                 </div>
               ) : null,
             )}
+            {hasAuto(p.related.auto) && <AutoPanel a={p.related.auto!} onOpen={p.onOpenNote} onDismiss={p.onAutoDismiss} onRestore={p.onAutoRestore} onVerse={p.onOpenVerse} />}
           </div>
         )}
         {!!p.sources?.length && (
@@ -293,5 +312,71 @@ export function ResearchEditor(p: Props) {
         </Popover>
       )}
     </aside>
+  );
+}
+
+const hasAuto = (a?: AutoRelated) => !!a && (a.links.length > 0 || a.referrers.length > 0 || a.suggest.length > 0 || a.verses.length > 0 || a.hidden > 0);
+
+/** 자동 연결: 본문에서 계산한 연결 — 모바일에서는 접어 둔다. 해제하면 다시 만들지 않는다 */
+function AutoPanel(p: { a: AutoRelated; onOpen?: (id: string) => void; onDismiss?: (key: string) => void; onRestore?: () => void; onVerse?: (r: ScriptureRange) => void }) {
+  const narrow = typeof window !== 'undefined' && window.matchMedia?.('(max-width: 700px)').matches;
+  const n = p.a.links.length + p.a.referrers.length + p.a.suggest.length + p.a.verses.length;
+  const x = (key: string, what: string) => (
+    <button type="button" className="rx-auto-x" data-testid="auto-dismiss" aria-label={`${what} 자동 연결 해제`} title="이 자동 연결 해제 (다시 만들지 않습니다)" onClick={() => p.onDismiss?.(key)}>
+      ×
+    </button>
+  );
+  return (
+    <details className="rx-auto" data-testid="auto-links" open={!narrow}>
+      <summary>자동 연결 {n}</summary>
+      {p.a.verses.length > 0 && (
+        <div className="rx-related-row" data-kind="auto-verse">
+          <span className="rx-used-label">본문에서 언급한 성구</span>
+          {p.a.verses.map((v) => (
+            <span key={v.key} className="rx-auto-chip">
+              <button type="button" className="rx-used-item" onClick={() => p.onVerse?.(v.range)} title="이 본문으로 이동">{v.label}</button>
+              {x(v.key, v.label)}
+            </span>
+          ))}
+        </div>
+      )}
+      {p.a.links.length > 0 && (
+        <div className="rx-related-row" data-kind="auto-out">
+          <span className="rx-used-label">본문에서 언급한 연구</span>
+          {p.a.links.map((l) => (
+            <span key={l.id} className="rx-auto-chip">
+              <button type="button" className="rx-used-item" data-note-id={l.id} onClick={() => p.onOpen?.(l.id)}>{l.title || '제목 없는 연구'}</button>
+              {x(l.key, l.title)}
+            </span>
+          ))}
+        </div>
+      )}
+      {p.a.referrers.length > 0 && (
+        <div className="rx-related-row" data-kind="auto-back">
+          <span className="rx-used-label">이 기록을 참조한 연구</span>
+          {p.a.referrers.map((l) => (
+            <button key={l.id} type="button" className="rx-used-item" data-note-id={l.id} onClick={() => p.onOpen?.(l.id)}>{l.title || '제목 없는 연구'}</button>
+          ))}
+        </div>
+      )}
+      {p.a.suggest.length > 0 && (
+        <div className="rx-related-row" data-kind="auto-suggest">
+          <span className="rx-used-label">관련 연구 (같은 제목이 여러 개 — 직접 고르세요)</span>
+          {p.a.suggest.map((s) => (
+            <span key={s.key} className="rx-auto-chip">
+              {s.notes.map((m, i) => (
+                <button key={m.id} type="button" className="rx-used-item" data-note-id={m.id} onClick={() => p.onOpen?.(m.id)}>{m.title || '제목 없는 연구'}{s.notes.length > 1 ? ` (${i + 1})` : ''}</button>
+              ))}
+              {x(s.key, s.title)}
+            </span>
+          ))}
+        </div>
+      )}
+      {p.a.hidden > 0 && (
+        <button type="button" className="rx-auto-restore" data-testid="auto-restore" onClick={p.onRestore}>
+          해제한 자동 연결 {p.a.hidden}개 다시 보기
+        </button>
+      )}
+    </details>
   );
 }

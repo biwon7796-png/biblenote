@@ -382,3 +382,12 @@
 .rx-related { display: flex; flex-direction: column; gap: 4px; margin: 6px 0; }
 .rx-related-row { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
 .rx-related .rx-used-item.broken { opacity: .65; text-decoration: line-through; }
+
+/* 자동 연결 (연구 노트 아래 관련 기록) */
+.rx-auto { margin-top: 2px; }
+.rx-auto > summary { cursor: pointer; font-size: 12px; color: var(--ink-2); padding: 2px 0; }
+.rx-auto-chip { display: inline-flex; align-items: center; gap: 0; }
+.rx-auto-x { border: 0; background: transparent; color: var(--ink-2); cursor: pointer; font-size: 14px; line-height: 1; padding: 2px 6px; border-radius: 4px; min-width: 24px; min-height: 24px; }
+.rx-auto-x:hover { background: var(--hover, rgba(0,0,0,.08)); }
+.rx-auto-restore { border: 0; background: transparent; color: var(--ink-2); text-decoration: underline; cursor: pointer; font-size: 12px; padding: 2px 0; }
+@media (max-width: 700px) { .rx-auto-x { min-width: 32px; min-height: 32px; } }

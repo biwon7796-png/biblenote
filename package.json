@@ -40,6 +40,8 @@
     "test:litmap": "node tests/litmap.cjs",
     "test:knowledge-unit": "node --experimental-strip-types tests/knowledge.mjs",
     "test:knowledge": "node tests/knowledge.cjs",
+    "test:autolink-unit": "node --experimental-strip-types tests/autolink.mjs",
+    "test:autolink": "node tests/autolink.cjs",
     "test:save-safety-unit": "node --experimental-strip-types tests/save-safety.mjs",
     "test:save-safety": "node tests/save-safety.cjs",
     "data:litmap": "node scripts/litmap/build.mjs"
