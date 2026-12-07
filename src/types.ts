@@ -118,6 +118,8 @@ export interface DisplaySettings {
   notes: boolean;
   studyNumbers: boolean;
   brackets: boolean;
+  /** 본문 관주 표시 (BN-PCR-001). 예전 설정에는 없으므로 없으면 켜짐 */
+  xrefs?: boolean;
 }
 
 export interface Settings {
@@ -185,7 +187,7 @@ export const DEFAULT_SETTINGS: Settings = {
   last: null,
   viewMode: 'read',
   pureReading: false,
-  display: { underline: true, highlight: true, notes: true, studyNumbers: true, brackets: true },
+  display: { underline: true, highlight: true, notes: true, studyNumbers: true, brackets: true, xrefs: true },
   panels: { list: 0, editor: 0, listOpen: true, editorOpen: true },
   activeSermonId: null,
   sermonPanels: { list: 0, work: 0, listOpen: true },

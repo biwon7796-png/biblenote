@@ -9,6 +9,9 @@ import { rangeHitsVerse, type Resource, type ScriptureRange } from '../library/m
 import { searchText, versesForRange, type Scope, type VerseHit } from './search';
 import { hubOf, osisOf } from './refs';
 import links from './links.json';
+import { baseRefsOf, loadXrefBook, mergeXrefs, type XrefItem } from '../lib/crossRefs';
+import { getAllLinks } from '../lib/passageLinks';
+import { formatRange } from '../library/model';
 import '../sermon/sermon.css';
 import './explore.css';
 
@@ -306,6 +309,30 @@ export function ExploreMenu(p: {
   const langRes = p.library.filter((r) => r.lemmas.length && (hitsVerse(r.refs) || r.sections.some((s) => hitsVerse(s.refs ?? []))));
   // 관련 성구: 내 주제 성구사전(서재 ‘주제 성구’)에서 이 절과 같은 주제로 묶은 다른 성구
   const topics = p.library.filter((r) => r.type === 'topic-verses' && hitsVerse(r.refs));
+  // 관주: 본문 관주 팝업과 같은 자료·같은 조회 함수 (기본 관주 + 개인 관주 + 역관주). 고른 절이 여럿이면 합쳐 중복을 뺀다
+  const [xitems, setXitems] = useState<XrefItem[] | null>(null);
+  const refsKey = refs.map((r) => `${r.book}.${r.chapter}.${r.verse}`).join(',');
+  useEffect(() => {
+    let on = true;
+    const sel = refs.slice(0, 40);
+    void Promise.all([Promise.all([...new Set(sel.map((r) => r.book))].map(async (b) => [b, await loadXrefBook(b)] as const)), getAllLinks()]).then(([books, ls]) => {
+      if (!on) return;
+      const byBook = new Map(books);
+      const seen = new Map<string, XrefItem>();
+      for (const r of sel)
+        for (const it of mergeXrefs({ book: r.book, chapter: r.chapter, verse: r.verse, base: baseRefsOf(byBook.get(r.book) ?? {}, r.chapter, r.verse), links: ls })) {
+          // 고른 절 안을 가리키는 관주는 빼고, 같은 본문은 한 줄로
+          if (sel.some((v) => it.range.book === v.book && it.range.c1 === v.chapter && (it.range.v1 ?? 0) <= v.verse && v.verse <= (it.range.v2 ?? it.range.v1 ?? 0))) continue;
+          const k = `${it.range.book}.${it.range.c1}.${it.range.v1}-${it.range.v2}`;
+          const cur = seen.get(k);
+          if (cur) cur.kinds = [...new Set([...cur.kinds, ...it.kinds])];
+          else seen.set(k, { ...it, kinds: [...it.kinds] });
+        }
+      setXitems([...seen.values()].sort((a, b) => Number(b.kinds.some((k) => k !== 'base')) - Number(a.kinds.some((k) => k !== 'base'))));
+    });
+    return () => void (on = false);
+  }, [refsKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [xAll, setXAll] = useState(false);
   // 예술·역사: 말씀의 숲 공개 페이지 (링크만)
   type L = { b: string; c1?: number; v1?: number | null; c2?: number; v2?: number | null };
   const overlap = (u: L) =>
@@ -366,9 +393,28 @@ export function ExploreMenu(p: {
             </button>
           </div>
         )}
-        {item('related', '관련 성구', topics.length ? `내 주제 성구사전 ${topics.length}개` : '내 주제 성구사전 · 관주 데이터는 준비 중')}
+        {item('related', '관련 성구', [xitems?.length ? `관주 ${xitems.length}개` : '', topics.length ? `내 주제 성구사전 ${topics.length}개` : '내 주제 성구사전'].filter(Boolean).join(' · '))}
         {open_ === 'related' && (
           <div className="xp-panel">
+            {xitems && xitems.length > 0 && (
+              <div className="xp-xrefs" data-testid="explore-xrefs">
+                <b>관주 {xitems.length}</b>
+                <span className="xp-refs">
+                  {(xAll ? xitems : xitems.slice(0, 30)).map((it, i) => (
+                    <button key={i} type="button" className="rx-tag" data-kinds={it.kinds.join(' ')} title={it.kinds.includes('personal') ? `개인 관주${it.reason ? ` — ${it.reason}` : ''}` : it.kinds.includes('reverse') ? '역관주 (이 구절을 가리키는 개인 관주)' : '공개 관주'} onClick={() => (p.onGo({ book: it.range.book, chapter: it.range.c1 ?? 1, verse: it.range.v1 ?? 1 }), p.onClose())}>
+                      {it.kinds.includes('personal') ? '★ ' : it.kinds.includes('reverse') ? '↩ ' : ''}
+                      {formatRange(it.range, p.index.books)}
+                    </button>
+                  ))}
+                  {!xAll && xitems.length > 30 && (
+                    <button type="button" className="link-btn" onClick={() => setXAll(true)}>
+                      전체 {xitems.length}개 보기
+                    </button>
+                  )}
+                </span>
+                <span className="sm-muted xp-credit">관주: CrossReferences.org · CC BY 4.0 · ★ 개인 관주 · ↩ 역관주</span>
+              </div>
+            )}
             {topics.map((t) => (
               <div key={t.id} className="xp-topic">
                 <b>#{t.title}</b>
@@ -384,7 +430,7 @@ export function ExploreMenu(p: {
                 </span>
               </div>
             ))}
-            <p className="sm-muted">관주(교차 참조) 데이터는 이용이 허락된 공개 자료를 확인하는 중이라 아직 넣지 않았습니다. 내 주제 성구사전에 이 구절을 담아 두면 같은 주제의 성구가 여기에 모입니다.</p>
+<p className="sm-muted">본문의 관주 표시(구절 끝 작은 숫자)에서도 같은 관주를 바로 볼 수 있고, 거기서 개인 관주를 더할 수 있습니다. 내 주제 성구사전에 이 구절을 담아 두면 같은 주제의 성구가 여기에 함께 보입니다.</p>
             <div className="lib-addref">
               <input className="rx-search" value={topic} placeholder="주제 (예: 믿음의 시험)" aria-label="주제 성구사전 주제" onChange={(e) => setTopic(e.target.value)} />
               <button type="button" className="sm-btn" disabled={!topic.trim()} onClick={() => (p.onAddTopic(topic.trim(), refs), setTopic(''))}>
