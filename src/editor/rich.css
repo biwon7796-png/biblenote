@@ -113,6 +113,9 @@
 .rt-paste button.on { background: color-mix(in srgb, var(--brand) 12%, transparent); color: var(--brand); font-weight: 600; }
 .rt-paste .rt-paste-x { padding: 4px 6px; color: var(--muted); }
 
+/* 서식 팝업은 body 에 붙는 .popover(z 50) — 아이디어 노트처럼 전체 화면 패널(.lib, z 58) 안의 편집기에서도 패널 위에 떠야 한다
+   (서재·아이디어의 다른 팝업 .lib-pop · .idea-pick 과 같은 층) */
+.popover.rt-pop { z-index: 72; }
 .rt-pop { padding: 10px 12px; font-size: 13px; color: var(--ink-2); max-width: min(300px, calc(100vw - 16px)); }
 .rt-pop-label { font-size: 11.5px; letter-spacing: 0.2em; color: var(--muted); margin: 2px 0 7px; }
 .rt-swatches { display: grid; grid-template-columns: repeat(7, 28px); gap: 6px; }
