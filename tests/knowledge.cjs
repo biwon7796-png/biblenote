@@ -65,16 +65,16 @@ const relRow = (p, k) => p.locator(`[data-testid="related-records"] .rx-related-
 
   await check('역링크 · 같은 구절: B 를 열면 “이 노트를 가리키는 기록” 에 A, 같은 구절에 A·C·D', async () => {
     await openNote(page, B);
-    const back = await relRow(page, 'back').locator('button').allInnerTexts();
+    const back = await relRow(page, 'back').locator('button.rx-link').allTextContents();
     assert(back.length === 1 && back[0] === '로고스 개관', JSON.stringify(back));
-    const verse = (await relRow(page, 'verse').locator('button').allInnerTexts()).sort();
+    const verse = (await relRow(page, 'verse').locator('button.rx-link').allTextContents()).sort();
     assert(verse.join() === ['곧 지울 노트', '로고스 개관', '요 1:1 헬라어'].sort().join(), verse.join());
     return `back=${back} verse=${verse.length}`;
   });
 
   await check('A 열기: 가리키는 기록 2개(), 편집기에 링크가 보임', async () => {
     await openNote(page, A);
-    const out = await relRow(page, 'out').locator('button').allInnerTexts();
+    const out = await relRow(page, 'out').locator('button.rx-link').allTextContents();
     assert(out.length === 2 && out.includes('말씀의 기원') && out.includes('곧 지울 노트'), JSON.stringify(out));
     const n = await page.locator('.rx-editor .study-body a[data-bn]').count();
     assert(n === 2, `편집기 링크 ${n} (잘못된 값은 링크 아님)`);
@@ -86,7 +86,7 @@ const relRow = (p, k) => p.locator(`[data-testid="related-records"] .rx-related-
     await put(page, [{ ...b, title: '말씀의 기원(개정)', updatedAt: '2026-12-02T00:00:00.000Z' }]);
     await restart(page);
     await openNote(page, A);
-    const out = await relRow(page, 'out').locator('button').allInnerTexts();
+    const out = await relRow(page, 'out').locator('button.rx-link').allTextContents();
     assert(out.includes('말씀의 기원(개정)'), JSON.stringify(out));
     const a = (await store(page, 'studyNotes')).find((x) => x.id === A);
     assert(a.rich.includes(`data-bn="study/${B}"`), 'A 본문 링크 주소 유지');
@@ -110,7 +110,7 @@ const relRow = (p, k) => p.locator(`[data-testid="related-records"] .rx-related-
     assert(c.rich.includes(`<a data-bn="study/${B}">말씀의 기원(개정)</a>`), c.rich);
     assert(!c.rich.includes('[[') && c.body.includes('보라 말씀의 기원(개정)'), c.body);
     await openNote(page, B);
-    const back = (await relRow(page, 'back').locator('button').allInnerTexts()).sort();
+    const back = (await relRow(page, 'back').locator('button.rx-link').allTextContents()).sort();
     assert(back.join() === ['로고스 개관', '요 1:1 헬라어'].sort().join(), back.join());
     return '링크 삽입 · 역링크 2';
   });
@@ -138,7 +138,7 @@ const relRow = (p, k) => p.locator(`[data-testid="related-records"] .rx-related-
     const after = (await store(page, 'studyNotes')).find((x) => x.id === A).rich;
     assert(before === after && after.includes('지운 노트'), '본문 변경됨');
     const broken = relRow(page, 'out').locator('button.broken');
-    assert((await broken.count()) === 1 && (await broken.innerText()).includes('지운 노트') && (await broken.isDisabled()), '끊어진 표시');
+    assert((await broken.count()) === 1 && (await broken.textContent()).includes('지운 노트') && (await broken.isDisabled()), '끊어진 표시');
     await page.locator('.rx-editor .study-body a[data-bn]').nth(1).click();
     await page.waitForTimeout(300);
     assert((await page.locator(`.rx-editor[data-rx-editor="${A}"]`).count()) === 1, '없는 대상 클릭은 아무 일도 없다');
@@ -190,7 +190,7 @@ const relRow = (p, k) => p.locator(`[data-testid="related-records"] .rx-related-
     await p2.click('.mode-btn[data-mode="study"]');
     await p2.waitForSelector('.rx-item');
     await openNote(p2, B);
-    const bl = (await relRow(p2, 'back').locator('button').allInnerTexts()).sort();
+    const bl = (await relRow(p2, 'back').locator('button.rx-link').allTextContents()).sort();
     assert(bl.join() === ['로고스 개관', '요 1:1 헬라어'].sort().join(), bl.join());
     // 같은 백업을 같은 기기에 다시 복원해도 중복·손실 없음
     const n0 = (await store(p2, 'studyNotes')).length;
@@ -215,7 +215,7 @@ const relRow = (p, k) => p.locator(`[data-testid="related-records"] .rx-related-
     assert(c.rich.includes(`<a data-bn="study/${A}">로고스 개관</a>`), c.rich);
     await page.locator('.rx-editor .study-body a[data-bn]').last().click();
     await page.waitForSelector(`.rx-editor[data-rx-editor="${A}"]`);
-    const back = await relRow(page, 'back').locator('button').allInnerTexts();
+    const back = await relRow(page, 'back').locator('button.rx-link').allTextContents();
     assert(back.includes('요 1:1 헬라어'), JSON.stringify(back));
     await ctx.setOffline(false);
     return '오프라인 삽입 · 열기 · 역링크';

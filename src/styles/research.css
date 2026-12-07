@@ -426,3 +426,5 @@ body.rx-sheet-open { overflow: hidden; }
 .rx-editor.zen .rx-meta, .rx-editor.zen .rx-group { display: none; }
 .rx-editor.reading .ProseMirror { caret-color: transparent; }
 details.rx-fold, details.rx-group { display: block; height: auto; }
+.rx-related > .rx-fold, .rx-group .rx-fold { align-self: stretch; width: 100%; }
+.rx-fold-body > .rx-links { flex: 1 1 100%; }

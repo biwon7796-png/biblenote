@@ -391,3 +391,42 @@
 .rx-auto-x:hover { background: var(--hover, rgba(0,0,0,.08)); }
 .rx-auto-restore { border: 0; background: transparent; color: var(--ink-2); text-decoration: underline; cursor: pointer; font-size: 12px; padding: 2px 0; }
 @media (max-width: 700px) { .rx-auto-x { min-width: 32px; min-height: 32px; } }
+
+/* ── 관련 연구 · 성구 · 자동 연결 (BN-LINK-UI-FIX-001) ──
+ * 원인: .rx-used-item 의 모양은 설교 화면 CSS(sermon.css, 지연 로딩)에만 있어, 설교를 열기 전에는 브라우저 기본 회색 버튼으로 보였다.
+ * 연구 편집기와 함께 읽히는 이 파일에 조용한 링크 줄 · 성구 칩을 둔다. 연결 동작은 그대로. */
+.rx-editor { --rx-link: color-mix(in srgb, var(--brand) 72%, var(--ink-2)); --rx-chip-bg: #e7efe5; --rx-chip-ink: #42634b; --rx-chip-line: #d8e4d6; --rx-chip-hover: #dce9d9; }
+:root[data-theme='dark'] .rx-editor { --rx-chip-bg: color-mix(in srgb, var(--ok) 16%, transparent); --rx-chip-ink: var(--ok); --rx-chip-line: color-mix(in srgb, var(--ok) 28%, transparent); --rx-chip-hover: color-mix(in srgb, var(--ok) 24%, transparent); }
+.rx-count { color: var(--muted); font-variant-numeric: tabular-nums; margin-left: 2px; }
+.rx-related-row > .rx-used-label, .rx-group-row > .rx-used-label { display: block; font-size: 12px; letter-spacing: 0.02em; color: var(--muted); margin: 4px 0 2px; }
+.rx-group-row { display: block; margin: 2px 0 6px; }
+.rx-links { list-style: none; margin: 0; padding: 0; width: 100%; flex: 1 1 100%; min-width: 0; }
+.rx-link-row { display: flex; align-items: flex-start; gap: 2px; }
+.rx-used-item.rx-link {
+  flex: 1; min-width: 0; display: flex; align-items: flex-start; gap: 6px; text-align: left;
+  border: 0; background: transparent; border-radius: 6px; padding: 2px 6px; margin: 0 0 0 -6px; min-height: 26px;
+  font: inherit; font-size: 12.5px; line-height: 1.5; color: var(--rx-link); cursor: pointer;
+  word-break: keep-all; overflow-wrap: anywhere; white-space: normal;
+}
+.rx-link-icon { flex: none; display: inline-flex; margin-top: 3px; color: var(--muted); }
+/* 터치 화면: 누르기 쉬운 높이 */
+@media (pointer: coarse) { .rx-used-item.rx-link { min-height: 32px; padding: 4px 6px; } }
+.rx-link-icon svg { width: 14px; height: 14px; }
+.rx-link-title { min-width: 0; }
+@media (hover: hover) { .rx-used-item.rx-link:hover { background: rgba(var(--tint), 0.06); } .rx-used-item.rx-link:hover .rx-link-title { text-decoration: underline; text-underline-offset: 3px; } }
+.rx-used-item.rx-link:focus-visible, .rx-chip:focus-visible, .rx-more:focus-visible, .rx-auto-x:focus-visible, .rx-auto-manage:focus-visible { outline: 2px solid var(--rx-link); outline-offset: 1px; }
+.rx-used-item.rx-link.broken { color: var(--muted); cursor: default; text-decoration: line-through; opacity: 0.75; }
+.rx-more { border: 0; background: none; padding: 4px 0; min-height: 28px; font: inherit; font-size: 12px; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+/* 성구 칩 */
+.rx-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.rx-chip { border: 1px solid var(--rx-chip-line); background: var(--rx-chip-bg); color: var(--rx-chip-ink); border-radius: 999px; padding: 4px 10px; font: inherit; font-size: 13px; font-weight: 500; line-height: 1.3; cursor: pointer; white-space: nowrap; min-height: 28px; }
+@media (hover: hover) { .rx-chip:hover { background: var(--rx-chip-hover); } }
+/* 자동 연결 해제(×): 데스크톱 — 지나가거나 초점일 때만 또렷하게 · 터치 — ‘연결 정리’를 눌렀을 때만 */
+.rx-auto { position: relative; }
+.rx-auto-manage { position: absolute; top: 0; right: 0; border: 0; background: none; font: inherit; font-size: 12px; color: var(--muted); padding: 2px 4px; min-height: 28px; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.rx-auto:not([open]) .rx-auto-manage { display: none; }
+.rx-auto .rx-auto-x { opacity: 0.25; transition: opacity 0.12s; }
+.rx-auto-chip:hover .rx-auto-x, .rx-link-row:hover .rx-auto-x, .rx-suggest:hover > .rx-auto-x, .rx-auto .rx-auto-x:focus-visible, .rx-auto.manage .rx-auto-x { opacity: 1; }
+@media (hover: hover) and (pointer: fine) { .rx-auto-manage { display: none; } }
+@media (hover: none) { .rx-auto:not(.manage) .rx-auto-x { display: none; } }
+.rx-suggest { display: flex; align-items: flex-start; gap: 2px; }
