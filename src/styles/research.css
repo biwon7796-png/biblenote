@@ -402,3 +402,27 @@ body.rx-sheet-open { overflow: hidden; }
 
 @media print { .research-history { display: none !important; } }
 .rh-md { margin-inline-start: 8px; font-weight: 400; font-size: 12.5px; }
+
+/* 모바일 읽기 모드: 연구 내용이 중심 — 머리 막대만 고정하고 제목·메타는 본문과 함께 스크롤한다 (편집 모드 · 데스크톱은 그대로) */
+.rx-editor.overlay.reading { overflow-y: auto; overscroll-behavior: contain; }
+.rx-editor.overlay.reading .rx-top { display: contents; }
+.rx-editor.overlay.reading .rx-top > :not(.rx-head) { margin-left: 18px; margin-right: 18px; flex: none; }
+.rx-editor.overlay.reading .rx-head { flex: none; position: sticky; top: 0; z-index: 3; margin: 0 0 8px; padding: 6px 18px; background: var(--paper-2); border-bottom: 1px solid var(--rule); }
+.rx-editor.overlay.reading .rx-scroll { flex: none; min-height: auto; overflow: visible; padding: 4px 18px calc(48px + env(safe-area-inset-bottom)); }
+.rx-mode-btn { font-size: 14px; padding: 6px 10px; min-height: 32px; }
+.rx-head .icon-btn.on { background: var(--rc, var(--accent)); color: #fff; }
+.rx-read-title { margin: 2px 18px 6px; font-size: 21px; line-height: 1.35; font-weight: 700; word-break: keep-all; overflow-wrap: anywhere; }
+.rx-editor.reading .rx-meta { margin-bottom: 6px; }
+.rx-group, .rx-fold { flex: none; display: block; box-sizing: border-box; border-top: 1px solid var(--rule); margin-bottom: 0; }
+.rx-group > summary, .rx-fold > summary { cursor: pointer; list-style: none; padding: 8px 2px; font-size: 13px; color: var(--muted); min-height: 38px; box-sizing: border-box; display: flex; align-items: center; word-break: keep-all; }
+.rx-group > summary::-webkit-details-marker, .rx-fold > summary::-webkit-details-marker { display: none; }
+.rx-group > summary::before, .rx-fold > summary::before { content: '▸'; margin-right: 6px; font-size: 11px; flex: none; }
+.rx-group[open] > summary::before, .rx-fold[open] > summary::before { content: '▾'; }
+.rx-group-body { padding-bottom: 6px; }
+.rx-group .rx-fold { width: 100%; margin: 0; border-top: 1px dashed var(--rule); }
+.rx-fold-body { display: flex; flex-wrap: wrap; gap: 4px; padding: 2px 0 8px; }
+.rx-related.folds { gap: 0; margin: 0; align-items: stretch; }
+.rx-editor.reading .rx-related .rx-auto { margin: 0; }
+.rx-editor.zen .rx-meta, .rx-editor.zen .rx-group { display: none; }
+.rx-editor.reading .ProseMirror { caret-color: transparent; }
+details.rx-fold, details.rx-group { display: block; height: auto; }
