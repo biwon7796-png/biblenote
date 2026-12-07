@@ -45,6 +45,8 @@
     "test:mobile-reading": "node tests/mobile-reading.cjs",
     "test:link-ui": "node tests/link-ui.cjs",
     "test:idea-format": "node tests/idea-format.cjs",
+    "test:source-link-unit": "node --experimental-strip-types tests/source-link.mjs",
+    "test:source-link": "node tests/source-link.cjs",
     "test:save-safety-unit": "node --experimental-strip-types tests/save-safety.mjs",
     "test:save-safety": "node tests/save-safety.cjs",
     "data:litmap": "node scripts/litmap/build.mjs"
