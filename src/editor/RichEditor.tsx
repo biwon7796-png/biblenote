@@ -49,6 +49,8 @@ interface EditorProps {
   label?: string;
   /** 위키 링크([[ 로 다른 연구 노트 연결) — 없으면 링크 표시는 읽기만 */
   wiki?: WikiProps;
+  /** false 면 읽기 전용 (모바일 읽기 모드 — 같은 편집기를 그대로 쓰되 입력만 막는다) */
+  editable?: boolean;
 }
 
 /** 편집기 DOM 에 붙은 Tiptap 편집기 (붙여넣기 처리기는 처음 한 번 만들어지므로 그때의 변수 대신 이것을 쓴다) */
@@ -110,6 +112,7 @@ export const RichEditor = forwardRef<RichEditorHandle, EditorProps>(function Ric
         HTMLAttributes: { target: '_blank', rel: 'noopener noreferrer nofollow' },
       }),
     ],
+    editable: p.editable !== false,
     // 예전 노트(rich 없음)는 줄마다 문단으로만 펼친다 — 고치기 전에는 저장하지 않으므로 기록은 그대로
     content: p.rich ? sanitizeRich(p.rich) : plainToDoc(p.body),
     // 저장된 HTML 의 공백(두 칸 띄움·탭·공백만 있는 줄)을 접지 않고 그대로 읽는다
@@ -289,6 +292,10 @@ export const RichEditor = forwardRef<RichEditorHandle, EditorProps>(function Ric
     rememberPaste(editor.view, pasted.from, prep.html, pasted.text, mode, pasted.kind, { ...m, plain: htmlToPlain(prep.html), notes: prep.notes, rendered: prep.mermaidRendered });
   };
   useImperativeHandle(ref, () => ({ focus: () => editor?.commands.focus('end') }), [editor]);
+  const canEdit = p.editable !== false;
+  useEffect(() => {
+    if (editor && !editor.isDestroyed && editor.isEditable !== canEdit) editor.setEditable(canEdit);
+  }, [editor, canEdit]);
   const empty = useEditorState({ editor, selector: ({ editor: ed }) => !!ed?.isEmpty });
   return (
     <div className="rt-wrap" ref={wrapRef} style={{ position: 'relative' }}>

@@ -175,6 +175,9 @@ const SEED = [
       await q.waitForSelector('.rx-item');
       await q.click('.rx-item[data-rx="al-c"] .rx-item-main');
       await q.waitForSelector('.rx-editor[data-rx-editor="al-c"]');
+      // 모바일·태블릿 읽기 모드: 관련 기록 묶음은 접혀 있다 — 펼쳐서 자동 연결 패널을 확인한다
+      const grp = q.locator('[data-testid="rx-group"] > summary');
+      if (await grp.count()) await grp.click();
       const d = q.locator('[data-testid="auto-links"]');
       await d.waitFor({ timeout: 10000 });
       const open0 = await d.evaluate((e) => e.open);

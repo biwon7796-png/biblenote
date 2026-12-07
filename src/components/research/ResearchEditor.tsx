@@ -4,7 +4,7 @@ import { RESEARCH_COLORS, type StudyNote, type StudySource } from '../../types';
 import type { StudyPatch } from '../../data/useStudyNotes';
 import type { RichEditorHandle } from '../../editor/RichEditor';
 import { Popover } from '../Popover';
-import { numText, paint } from '../../lib/refs';
+import { isEmptyStudy, numText, paint } from '../../lib/refs';
 import { RESEARCH_TAG_SUGGESTIONS } from '../../lib/researchTags';
 import type { WikiProps } from '../../editor/WikiSuggest';
 import type { ScriptureRange } from '../../library/model';
@@ -79,6 +79,11 @@ export function ResearchEditor(p: Props) {
   const [editor, setEditor] = useState<Editor | null>(null);
   const [menu, setMenu] = useState<HTMLElement | null>(null);
   const [tagDraft, setTagDraft] = useState('');
+  // 모바일 덮개 화면: 기본은 읽기 (새 노트·빈 노트·제목 입력 요청은 바로 편집). 편집 버튼으로 기존 편집 기능 전체를 쓴다
+  const [reading, setReading] = useState(() => p.overlay && !p.focusTitle && !isEmptyStudy(p.note));
+  // 집중 읽기: 기존 확대(⤢) 버튼을 모바일 읽기에서 재사용 — 제목과 본문만 남긴다
+  const [zen, setZen] = useState(false);
+  const reader = p.overlay && reading;
   const tagSuggestions = useId();
   const title = useRef<HTMLInputElement>(null);
   const body = useRef<RichEditorHandle | null>(null);
@@ -97,6 +102,7 @@ export function ResearchEditor(p: Props) {
   focusHandled.current = p.onFocusHandled;
   useEffect(() => {
     if (!p.focusTitle) return;
+    setReading(false);
     title.current?.focus();
     focusHandled.current();
   }, [p.focusTitle]);
@@ -104,6 +110,7 @@ export function ResearchEditor(p: Props) {
   // 이미 불러온 편집기는 바로 그린다 (Suspense 한 박자 없이)
   const [Mod] = useState(loadedEditor);
   const editorProps = {
+    editable: !reader,
     rich: p.note.rich,
     body: p.note.body,
     placeholder: '관찰, 구조, 원어, 통찰, 설교 아이디어를 적으세요. 위 도구 모음으로 서식을 바꿀 수 있습니다.',
@@ -113,6 +120,7 @@ export function ResearchEditor(p: Props) {
     onRelease: release,
   };
 
+  const tags = p.note.tags ?? [];
   const addTag = () => {
     const t = tagDraft.trim().replace(/^#/, '');
     if (t) p.onChange({ tags: [...(p.note.tags ?? []), t] }, true);
@@ -121,8 +129,9 @@ export function ResearchEditor(p: Props) {
 
   return (
     <aside
-      className={`rx-editor ${p.fullscreen ? 'fullscreen' : ''} ${p.overlay ? 'overlay' : ''}`}
-      aria-label="연구 노트 편집"
+      className={`rx-editor ${p.fullscreen ? 'fullscreen' : ''} ${p.overlay ? 'overlay' : ''} ${reader ? 'reading' : ''} ${reader && zen ? 'zen' : ''}`}
+      aria-label={reader ? '연구 노트 읽기' : '연구 노트 편집'}
+      data-mode={reader ? 'read' : 'edit'}
       style={{ ['--rc' as string]: paint(p.color) }}
       data-rx-editor={p.note.id}
     >
@@ -137,18 +146,31 @@ export function ResearchEditor(p: Props) {
             </span>
           )}
           <span className="rx-spacer" />
-          <button type="button" className="icon-btn" aria-label="연구 노트 관리" title="관리" onClick={(e) => setMenu(menu ? null : e.currentTarget)}>
-            ⋯
-          </button>
-          <button
-            type="button"
-            className="icon-btn"
-            aria-label={p.fullscreen ? '전체 화면 끝내기' : '전체 화면 편집'}
-            title={p.fullscreen ? '전체 화면 끝내기' : '전체 화면 편집'}
-            onClick={() => p.onFullscreen(!p.fullscreen)}
-          >
-            {p.fullscreen ? '⤡' : '⤢'}
-          </button>
+          {p.overlay && (
+            <button type="button" className="link-btn rx-mode-btn" data-testid={reader ? 'rx-edit' : 'rx-read'} onClick={() => (setReading(!reading), setZen(false))}>
+              {reader ? '편집' : '읽기'}
+            </button>
+          )}
+          {!reader && (
+            <button type="button" className="icon-btn" aria-label="연구 노트 관리" title="관리" onClick={(e) => setMenu(menu ? null : e.currentTarget)}>
+              ⋯
+            </button>
+          )}
+          {reader ? (
+            <button type="button" className={`icon-btn ${zen ? 'on' : ''}`} data-testid="rx-zen" aria-pressed={zen} aria-label={zen ? '집중 읽기 끝내기' : '집중 읽기'} title={zen ? '집중 읽기 끝내기' : '집중 읽기 — 제목과 본문만'} onClick={() => setZen(!zen)}>
+              {zen ? '⤡' : '⤢'}
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="icon-btn"
+              aria-label={p.fullscreen ? '전체 화면 끝내기' : '전체 화면 편집'}
+              title={p.fullscreen ? '전체 화면 끝내기' : '전체 화면 편집'}
+              onClick={() => p.onFullscreen(!p.fullscreen)}
+            >
+              {p.fullscreen ? '⤡' : '⤢'}
+            </button>
+          )}
           {p.onCollapse && !p.fullscreen && (
             <button type="button" className="icon-btn" aria-label="편집 패널 접기" title="패널 접기" onClick={p.onCollapse}>
               ›
@@ -160,6 +182,9 @@ export function ResearchEditor(p: Props) {
             </button>
           )}
         </div>
+        {reader ? (
+          <h2 className="rx-read-title" data-testid="rx-read-title">{p.note.title || '제목 없는 연구'}</h2>
+        ) : (
         <input
           ref={title}
           data-curve-anchor
@@ -182,13 +207,17 @@ export function ResearchEditor(p: Props) {
             }
           }}
         />
+        )}
         <div className="rx-meta">
           <button type="button" className="rx-ref" onClick={p.onRefsClick} title="연결된 본문으로 이동" aria-label={`연결 본문 ${p.refLabel}로 이동`}>
             {p.refLabel}
           </button>
+          {!reader && (
           <button type="button" className={`link-btn rx-range-btn ${p.editingRange ? 'on' : ''}`} onClick={p.onEditRange}>
             {p.editingRange ? '범위 수정 중…' : '범위 수정'}
           </button>
+          )}
+          {!reader && (
           <span className="rx-colors" role="radiogroup" aria-label="연구 색">
             {RESEARCH_COLORS.map((c) => (
               <button
@@ -204,38 +233,37 @@ export function ResearchEditor(p: Props) {
               />
             ))}
           </span>
+          )}
         </div>
+        <Group reader={reader} parts={[['태그', tags.length], ['가리키는 기록', p.related?.outgoing.length ?? 0], ['참조한 기록', p.related?.backlinks.length ?? 0], ['같은 구절', p.related?.sameVerse.length ?? 0], ['자동 연결', autoCount(p.related?.auto)], ['원문 인용', p.sources?.length ?? 0], ['활용된 설교', p.usedIn?.length ?? 0]]}>
         {!!p.usedIn?.length && (
-          <div className="rx-used" aria-label="이 연구를 활용한 설교">
-            <span className="rx-used-label">활용된 설교</span>
+          <Fold reader={reader} className="rx-used" aria-label="이 연구를 활용한 설교" label="활용된 설교" n={p.usedIn.length}>
             {p.usedIn.map((x) => (
               <button key={x.id} type="button" className="rx-used-item" onClick={() => p.onOpenSermon?.(x.id)}>
                 {x.title || '제목 없는 설교'}
               </button>
             ))}
-          </div>
+          </Fold>
         )}
         {p.related && (p.related.backlinks.length > 0 || p.related.outgoing.length > 0 || p.related.sameVerse.length > 0 || hasAuto(p.related.auto)) && (
-          <div className="rx-related" aria-label="관련 기록" data-testid="related-records">
+          <div className={`rx-related ${reader ? 'folds' : ''}`} aria-label="관련 기록" data-testid="related-records">
             {([['이 노트를 가리키는 기록', p.related.backlinks, 'back'], ['이 노트가 가리키는 기록', p.related.outgoing, 'out'], ['같은 구절의 기록', p.related.sameVerse, 'verse']] as const).map(([label, items, k]) =>
               items.length ? (
-                <div key={k} className="rx-related-row" data-kind={k}>
-                  <span className="rx-used-label">{label}</span>
+                <Fold key={k} reader={reader} className="rx-related-row" data-kind={k} label={label} n={items.length}>
                   {items.map((x) => (
                     <button key={x.id} type="button" className={`rx-used-item ${'broken' in x && x.broken ? 'broken' : ''}`} data-note-id={x.id} disabled={'broken' in x && x.broken} title={'broken' in x && x.broken ? '연결된 노트가 없습니다 — 본문의 링크 글자는 그대로 남아 있습니다' : undefined} onClick={() => p.onOpenNote?.(x.id)}>
                       {'broken' in x && x.broken ? '⚠ ' : ''}
                       {x.title || '제목 없는 연구'}
                     </button>
                   ))}
-                </div>
+                </Fold>
               ) : null,
             )}
             {hasAuto(p.related.auto) && <AutoPanel a={p.related.auto!} onOpen={p.onOpenNote} onDismiss={p.onAutoDismiss} onRestore={p.onAutoRestore} onVerse={p.onOpenVerse} />}
           </div>
         )}
         {!!p.sources?.length && (
-          <div className="rx-sources" aria-label="원문 인용 출처">
-            <span className="rx-used-label">원문 인용</span>
+          <Fold reader={reader} className="rx-sources" aria-label="원문 인용 출처" label="원문 인용" n={p.sources.length}>
             {p.sources.map((x, i) => {
               const live = p.resourceLive?.(x.resourceId) ?? true;
               return (
@@ -245,8 +273,17 @@ export function ResearchEditor(p: Props) {
                 </button>
               );
             })}
-          </div>
+          </Fold>
         )}
+        {reader ? (
+          tags.length > 0 && (
+            <Fold reader className="rx-tagline" label="태그" n={tags.length} data-testid="rx-tags-fold">
+              {tags.map((t) => (
+                <span key={t} className="rx-tag chip-on">#{t}</span>
+              ))}
+            </Fold>
+          )
+        ) : (
         <div className="rx-tagline">
           {(p.note.tags ?? []).map((t) => (
             <span key={t} className="rx-tag chip-on">
@@ -275,7 +312,9 @@ export function ResearchEditor(p: Props) {
             {RESEARCH_TAG_SUGGESTIONS.filter((tag) => !p.note.tags?.includes(tag)).map((tag) => <option key={tag} value={tag} />)}
           </datalist>
         </div>
-        {Mod ? (
+        )}
+        </Group>
+        {reader ? null : Mod ? (
           <Mod.RichToolbar editor={editor} />
         ) : (
           <Suspense fallback={<div className="rt-toolbar rt-toolbar-loading" aria-hidden="true" />}>
@@ -284,7 +323,7 @@ export function ResearchEditor(p: Props) {
         )}
       </div>
       <div className="rx-scroll">
-        <div className="rx-body-label">연구 내용</div>
+        {!reader && <div className="rx-body-label">연구 내용</div>}
         {Mod ? (
           <Mod.RichEditor key={p.note.id} ref={bodyRef} {...editorProps} />
         ) : (
@@ -312,6 +351,38 @@ export function ResearchEditor(p: Props) {
         </Popover>
       )}
     </aside>
+  );
+}
+
+/** 읽기 모드에서는 개수와 함께 접는 묶음, 편집 모드에서는 기존 그대로의 줄 */
+function Fold(p: { reader: boolean; className: string; label: string; n: number; children: React.ReactNode; 'aria-label'?: string; 'data-kind'?: string; 'data-testid'?: string }) {
+  if (!p.reader)
+    return (
+      <div className={p.className} aria-label={p['aria-label']} data-kind={p['data-kind']}>
+        {p.className !== 'rx-tagline' && <span className="rx-used-label">{p.label}</span>}
+        {p.children}
+      </div>
+    );
+  return (
+    <details className={`${p.className} rx-fold`} aria-label={p['aria-label']} data-kind={p['data-kind']} data-testid={p['data-testid']}>
+      <summary>{p.label} {p.n}</summary>
+      <div className="rx-fold-body">{p.children}</div>
+    </details>
+  );
+}
+
+const autoCount = (a?: AutoRelated) => (a ? a.links.length + a.referrers.length + a.suggest.length + a.verses.length : 0);
+
+/** 읽기 모드: 태그·연결·관련 기록을 한 줄(개수 요약)로 접어 읽기 공간을 지킨다. 편집 모드는 그대로 */
+function Group(p: { reader: boolean; parts: [string, number][]; children: React.ReactNode }) {
+  if (!p.reader) return <>{p.children}</>;
+  const parts = p.parts.filter(([, n]) => n > 0);
+  if (!parts.length) return null;
+  return (
+    <details className="rx-group" data-testid="rx-group">
+      <summary>{parts.map(([l, n]) => `${l} ${n}`).join(' · ')}</summary>
+      <div className="rx-group-body">{p.children}</div>
+    </details>
   );
 }
 
