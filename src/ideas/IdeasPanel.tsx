@@ -15,6 +15,8 @@ import { SelectBar, useSelection } from '../components/markdown/Select';
 import '../sermon/sermon.css'; // 공통 단추 · 칩 (연구 서재와 같은 방식)
 import '../library/library.css'; // 화면 틀 (.lib)
 import './ideas.css';
+import WebSources from '../components/research/WebSources';
+import type { RichEditorHandle } from '../editor/RichEditor';
 
 const RichEditor = lazy(() => loadEditor().then((m) => ({ default: m.RichEditor })));
 const RichToolbar = lazy(() => loadEditor().then((m) => ({ default: m.RichToolbar })));
@@ -222,6 +224,7 @@ function IdeaEditor(p: IdeasPanelProps & { id: string; onBack: () => void; onDel
   current.current = rec;
   const [editorVersion, setEditorVersion] = useState(0);
   const [editor, setEditor] = useState<Editor | null>(null);
+  const bodyHandle = useRef<RichEditorHandle | null>(null);
   const [Mod] = useState(loadedEditor);
   const [pickRef, setPickRef] = useState<HTMLElement | null>(null);
   const [linkPop, setLinkPop] = useState<HTMLElement | null>(null);
@@ -366,6 +369,7 @@ function IdeaEditor(p: IdeasPanelProps & { id: string; onBack: () => void; onDel
             + 링크
           </button>
         </div>
+        <WebSources rich={rec.rich} onLink={(l, h) => bodyHandle.current?.linkText(l, h) ?? false} />
       </div>
       {Mod ? (
         <Mod.RichToolbar editor={editor} />
@@ -376,10 +380,10 @@ function IdeaEditor(p: IdeasPanelProps & { id: string; onBack: () => void; onDel
       )}
       <div className="idea-scroll">
         {Mod ? (
-          <Mod.RichEditor key={`${rec.id}:${editorVersion}`} {...editorProps} />
+          <Mod.RichEditor key={`${rec.id}:${editorVersion}`} ref={bodyHandle} {...editorProps} />
         ) : (
           <Suspense fallback={<div className="study-body-fallback">{rec.body}</div>}>
-            <RichEditor key={`${rec.id}:${editorVersion}`} {...editorProps} />
+            <RichEditor key={`${rec.id}:${editorVersion}`} ref={bodyHandle} {...editorProps} />
           </Suspense>
         )}
       </div>

@@ -402,3 +402,25 @@ body.rx-sheet-open { overflow: hidden; }
 
 @media print { .research-history { display: none !important; } }
 .rh-md { margin-inline-start: 8px; font-weight: 400; font-size: 12.5px; }
+
+/* 출처 목록 (BN-ASL-001) — 본문에서 찾은 링크·DOI·ISBN·참고 문헌. 조용한 접힘 목록 */
+.rx-websrc { margin: 6px 0 0; font-size: 12.5px; color: var(--ink-2); }
+.rx-websrc > summary { cursor: pointer; list-style: none; display: inline-flex; align-items: center; gap: 4px; min-height: 26px; color: var(--ink-3, var(--ink-2)); }
+.rx-websrc > summary::-webkit-details-marker { display: none; }
+.rx-websrc > summary::before { content: '▸'; font-size: 10px; transition: transform .15s; }
+.rx-websrc[open] > summary::before { transform: rotate(90deg); }
+.rx-websrc > summary:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; border-radius: 4px; }
+.rx-websrc-warn { color: #8a5a1f; }
+.rx-websrc ul { list-style: none; margin: 2px 0 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.rx-websrc li { display: block; min-width: 0; line-height: 1.5; overflow-wrap: anywhere; }
+.rx-websrc li > * + * { margin-left: 6px; }
+.rx-websrc a { color: color-mix(in srgb, var(--brand) 72%, var(--ink-2)); text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 35%, transparent); text-underline-offset: 2px; }
+.rx-websrc a:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; border-radius: 3px; }
+.rx-websrc-kind { display: inline-block; vertical-align: 1px; line-height: 1.35; font-size: 10.5px; letter-spacing: .02em; color: var(--ink-3, var(--ink-2)); border: 1px solid var(--rule, #ddd); border-radius: 4px; padding: 0 4px; }
+.rx-websrc-badge { font-size: 11px; color: #8a5a1f; white-space: nowrap; }
+.rx-websrc-search { font-size: 11.5px; white-space: nowrap; }
+.rx-websrc .rx-websrc-enter { font: inherit; font-size: 11.5px; padding: 0; border: 0; background: none; color: color-mix(in srgb, var(--brand) 72%, var(--ink-2)); cursor: pointer; white-space: nowrap; }
+.rx-websrc .rx-websrc-enter:hover { text-decoration: underline; }
+.rx-websrc .rx-websrc-enter:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; border-radius: 3px; }
+@media (pointer: coarse) { .rx-websrc > summary { min-height: 32px; } .rx-websrc li { padding: 3px 0; } .rx-websrc-search, .rx-websrc .rx-websrc-enter { display: inline-block; padding: 4px 2px; } }
+:root[data-theme='dark'] :is(.rx-websrc-warn, .rx-websrc-badge) { color: #e0b37a; }

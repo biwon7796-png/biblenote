@@ -11,6 +11,7 @@
  */
 import { marked } from 'marked';
 import { normColor } from './format';
+import { linkifyBody } from './sourceLink';
 
 /** research: 연구 노트 서식 — 내용·구조(제목·목록·표·인용·코드·링크·굵게·기울임·첨자)는 그대로, 겉모양(색·글꼴·크기·정렬·배경)은 걷고 줄·문단 간격을 통일 */
 export type PasteMode = 'keep' | 'match' | 'text' | 'research';
@@ -297,6 +298,8 @@ export function cleanPastedHtml(html: string, mode: PasteMode): string {
     });
     body.querySelectorAll('h1, h2, h3, h4, h5, h6').forEach((el) => el.setAttribute('data-space', '0.3'));
   }
+  // 출처 자동 연결 (BN-ASL-001): 글자로만 온 URL·DOI·ISBN·Markdown 링크를 링크로 (원문 글자는 그대로)
+  if (mode !== 'text') linkifyBody(body);
   return body.innerHTML;
 }
 

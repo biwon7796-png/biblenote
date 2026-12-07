@@ -1,4 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useId, useRef, useState } from 'react';
+import WebSources from './WebSources';
 import type { Editor } from '@tiptap/react';
 import { RESEARCH_COLORS, type StudyNote, type StudySource } from '../../types';
 import type { StudyPatch } from '../../data/useStudyNotes';
@@ -247,6 +248,7 @@ export function ResearchEditor(p: Props) {
             })}
           </div>
         )}
+        <WebSources rich={p.note.rich} onLink={(l, h) => body.current?.linkText(l, h) ?? false} />
         <div className="rx-tagline">
           {(p.note.tags ?? []).map((t) => (
             <span key={t} className="rx-tag chip-on">

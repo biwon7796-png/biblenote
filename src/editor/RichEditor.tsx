@@ -27,6 +27,7 @@ import { NodeSelection } from '@tiptap/pm/state';
 import { Popover } from '../components/Popover';
 import { loadFonts, loadFontsIn } from './fonts';
 import { cleanPastedHtml, pickSource, textToHtml, type PasteMode, type PasteSource } from './paste';
+import { findTextRange, linkifyPlain, safeHref } from './sourceLink';
 import { applyFormat, captureFormat, type Painted } from './painter';
 import { BnImage } from './image-node';
 import { IMAGE_ACCEPT, ImageBar, MermaidDialog, imageFilesOf, insertImageFiles, notify, openMermaid } from './ImageTools';
@@ -35,6 +36,8 @@ import { mdToHtml } from './paste';
 
 export interface RichEditorHandle {
   focus: () => void;
+  /** 본문에서 출처 글자를 찾아 링크를 건다 (출처 목록의 ‘링크 입력’). 찾지 못하면 false */
+  linkText: (label: string, href: string) => boolean;
 }
 interface EditorProps {
   rich?: string;
@@ -148,6 +151,17 @@ export const RichEditor = forwardRef<RichEditorHandle, EditorProps>(function Ric
         // 구조를 더 잘 지키는 쪽: 구조 있는 HTML → 그대로, 아니면 Markdown 글자 → 문서 구조로, 둘 다 아니면 기본 동작
         const src = pickSource(html, text);
         if (!src) {
+          // 출처(URL·DOI·ISBN·Markdown 링크)가 있는 일반 글자 → 링크를 씌워 붙인다 (Shift 붙여넣기는 위에서 기본 동작)
+          const linked = linkifyPlain(text);
+          if (linked) {
+            pasting.current = true;
+            try {
+              view.pasteHTML(linked, event);
+            } finally {
+              pasting.current = false;
+            }
+            return true;
+          }
           if (text === raw) return false;
           // 새어 나온 CSS 를 뺀 글자로 기본 붙여넣기
           pasting.current = true;
@@ -288,7 +302,19 @@ export const RichEditor = forwardRef<RichEditorHandle, EditorProps>(function Ric
     notify(editor, prep.notes.filter((n) => !n.startsWith('다이어그램')).join('\n'));
     rememberPaste(editor.view, pasted.from, prep.html, pasted.text, mode, pasted.kind, { ...m, plain: htmlToPlain(prep.html), notes: prep.notes, rendered: prep.mermaidRendered });
   };
-  useImperativeHandle(ref, () => ({ focus: () => editor?.commands.focus('end') }), [editor]);
+  useImperativeHandle(
+    ref,
+    () => ({
+      focus: () => editor?.commands.focus('end'),
+      linkText: (label, href) => {
+        if (!editor || !editor.isEditable || !safeHref(href)) return false;
+        const r = findTextRange(editor.state.doc, label);
+        if (!r) return false;
+        return editor.chain().setTextSelection(r).setLink({ href: href.trim() }).run();
+      },
+    }),
+    [editor],
+  );
   const empty = useEditorState({ editor, selector: ({ editor: ed }) => !!ed?.isEmpty });
   return (
     <div className="rt-wrap" ref={wrapRef} style={{ position: 'relative' }}>
