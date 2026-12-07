@@ -371,6 +371,120 @@ const norm = (t) => t.replace(/\s+/g, ' ').trim();
     await ctx.setOffline(false);
     assert(s.tables.length === 1 && s.h1 === 1, '오프라인 변환');
   });
+  // ── AI-MARKDOWN-REGRESSION-01: <pre> 안 Markdown 표 · 한 줄로 합쳐진 표 · 전각 ｜ 표 (합성 자료) ──
+  const TBL = '| 원어 | 음역 | 뜻 |\n|---|---|---|\n| בְּרֵאשִׁית | bereshit | **태초에** |\n| Ἐν ἀρχῇ | en archē | *태초에* |\n';
+  const esc = (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  const tableOk = (s, cells) => { const t = s.tables[0]; assert(s.tables.length === 1 && t.rows === 3 && t.cols === 3 && t.th === 3, JSON.stringify(s.tables)); for (const c of cells) assert(t.cells.includes(c), `칸 ${c}: ${JSON.stringify(t.cells)}`); assert(!/\|\s*---|\*\*/.test(s.text), s.text.slice(0, 120)); };
+  await check('<pre> 코드 블록에 담겨 온 Markdown 표(ChatGPT ‘코드 복사’) → 표 · 원어 · 굵게/기울임', async () => {
+    await clear(p, A);
+    await paste(p, A, `<pre><code class="language-markdown">${esc(TBL)}</code></pre>`, TBL);
+    const s = await shape(p, A);
+    tableOk(s, ['בְּרֵאשִׁית', 'Ἐν ἀρχῇ', 'bereshit']);
+    assert(s.strong === 1 && s.em === 1 && s.pre === 0, JSON.stringify({ strong: s.strong, em: s.em, pre: s.pre }));
+    return '표 3×3 · 굵게 1 · 기울임 1 · 코드 블록 0';
+  });
+  await check('<pre> 코드 블록 보존 — 표가 아닌 코드 · 설명 글이 함께 있는 표 예시 · 표 예시 없는 Markdown 글', async () => {
+    await clear(p, A);
+    await paste(p, A, '<pre><code>const a = 1 | 2;\nlet b = "x";</code></pre>', 'const a = 1 | 2;\nlet b = "x";');
+    let s = await shape(p, A);
+    assert(s.pre === 1 && s.tables.length === 0, JSON.stringify({ pre: s.pre, t: s.tables.length }));
+    await clear(p, A);
+    await paste(p, A, `<p>Markdown 표는 이렇게 씁니다:</p><pre><code>${esc(TBL)}</code></pre>`, `Markdown 표는 이렇게 씁니다:\n\n${TBL}`);
+    s = await shape(p, A);
+    assert(s.pre === 1 && s.tables.length === 0 && /\|---\|/.test(s.text), JSON.stringify({ pre: s.pre, t: s.tables.length }));
+    return '일반 코드 · 설명과 함께 온 표 예시는 코드 블록 그대로';
+  });
+  await check('줄바꿈이 사라져 한 줄이 된 표(text/plain) → 표 · 칸 수가 안 맞으면 원문 그대로', async () => {
+    await clear(p, A);
+    await paste(p, A, '', '아래는 비교표입니다.\n\n| 원어 | 음역 | 뜻 | |---|---|---| | בְּרֵאשִׁית | bereshit | **태초에** | | Ἐν ἀρχῇ | en archē | *태초에* |\n\n끝.');
+    let s = await shape(p, A);
+    tableOk(s, ['בְּרֵאשִׁית', 'Ἐν ἀρχῇ', 'en archē']);
+    assert(s.text.includes('아래는 비교표입니다.') && s.text.includes('끝.'), s.text.slice(0, 80));
+    await clear(p, A);
+    const bad = '| 가 | 나 | |---|---| | a | b | c |';
+    await paste(p, A, '', bad);
+    s = await shape(p, A);
+    assert(s.tables.length === 0 && s.text.replace(/\s+/g, ' ').includes('| 가 | 나 | |---|---| | a | b | c |'), s.text);
+    return '표 3×3 · 앞뒤 문단 유지 · 모호한 입력은 원문 보존';
+  });
+  await check('한 줄 표 안의 이스케이프 \\| · 빈 칸 · 정렬 표시', async () => {
+    await clear(p, A);
+    await paste(p, A, '', '| a | b | |:---|---:| | x \\| y | | | 2 | 3 |');
+    const s = await shape(p, A);
+    const t = s.tables[0];
+    assert(s.tables.length === 1 && t.rows === 3 && t.cols === 2, JSON.stringify(s.tables));
+    assert(t.cells.includes('x | y'), JSON.stringify(t.cells));
+    return '표 3×2 · 칸 안 | 보존';
+  });
+  await check('전각 ｜ 구분자 표 → 표 · 전각 ｜ 가 있는 일반 문장은 그대로', async () => {
+    await clear(p, A);
+    await paste(p, A, '', '｜ 원어 ｜ 음역 ｜ 뜻 ｜\n｜---｜---｜---｜\n｜ בְּרֵאשִׁית ｜ bereshit ｜ **태초에** ｜\n｜ Ἐν ἀρχῇ ｜ en archē ｜ *태초에* ｜\n');
+    let s = await shape(p, A);
+    tableOk(s, ['בְּרֵאשִׁית', 'Ἐν ἀρχῇ']);
+    await clear(p, A);
+    await paste(p, A, '', '창세기 ｜ 1장 ｜ 1절은 **중요**하다. 또한 `code` 와 - 목록\n둘째 줄');
+    s = await shape(p, A);
+    assert(s.tables.length === 0 && s.text.includes('창세기 ｜ 1장 ｜ 1절'), s.text);
+    return '표 3×3 · 일반 문장의 ｜ 보존';
+  });
+  await check('울타리 코드(```) 안의 표 · 정상 HTML 표 · 정상 Markdown 표는 훼손 없음', async () => {
+    await clear(p, A);
+    await paste(p, A, '', '설명\n\n```\n| a | b | |---|---| | 1 | 2 |\n｜x｜y｜\n```\n\n끝 **굵게**');
+    let s = await shape(p, A);
+    assert(s.pre === 1 && s.tables.length === 0 && s.text.includes('｜x｜y｜') && s.text.includes('| a | b | |---|---| | 1 | 2 |'), s.text);
+    await clear(p, A);
+    await paste(p, A, '<table><thead><tr><th>원어</th><th>뜻</th></tr></thead><tbody><tr><td>בְּרֵאשִׁית</td><td>태초</td></tr></tbody></table>', '원어\t뜻\nבְּרֵאשִׁית\t태초');
+    s = await shape(p, A);
+    assert(s.tables.length === 1 && s.tables[0].th === 2 && s.tables[0].rows === 2, JSON.stringify(s.tables));
+    await clear(p, A);
+    await paste(p, A, '', '## 제목\n\n' + TBL + '\n- 목록\n> 인용\n\n[출처](https://example.org/a)');
+    s = await shape(p, A);
+    tableOk(s, ['bereshit']);
+    assert(s.h2 === 1 && s.ul === 1 && s.quote === 1 && JSON.stringify(s.a) === '["https://example.org/a"]', JSON.stringify({ h2: s.h2, ul: s.ul, quote: s.quote, a: s.a }));
+    return '코드 안 표 보존 · HTML 표 · Markdown 표+제목·목록·인용·링크';
+  });
+  await check('붙여넣은 표 저장 · 새로고침 뒤 재조회 · 한 줄/전각/<pre> 표가 같은 모양으로 저장', async () => {
+    await clear(p, A);
+    await paste(p, A, `<pre><code>${esc(TBL)}</code></pre>`, TBL);
+    await p.waitForTimeout(1500);
+    const saved = (await db(p, 'studyNotes')).find((n) => n.id === 'rp-a');
+    assert(saved && /<table/.test(saved.rich) && !/\|---/.test(saved.rich) && saved.rich.includes('בְּרֵאשִׁית') && /<strong>태초에<\/strong>/.test(saved.rich), (saved?.rich ?? '').slice(0, 200));
+    await p.reload();
+    await p.waitForSelector('.verse');
+    if (!(await p.locator('.study').count())) await p.click('button[aria-label="연구 노트"]');
+    await p.waitForSelector(A);
+    const s = await shape(p, A);
+    tableOk(s, ['בְּרֵאשִׁית', 'Ἐν ἀρχῇ']);
+    const old = (await db(p, 'studyNotes')).find((n) => n.id === 'rp-old');
+    assert(old && old.rich.includes('예전 노트 첫 문단'), '기존 노트 보존');
+    await p.click(A);
+    return '저장 rich 에 <table> · 새로고침 뒤 표 3×3 · 기존 노트 그대로';
+  });
+  for (const [name, opt] of [['태블릿(820px)', { viewport: { width: 820, height: 1180 }, hasTouch: true }], ['휴대폰 iPhone 13', devices['iPhone 13']]]) {
+    const rc = await browser.newContext(opt);
+    const rp = await rc.newPage();
+    global.cur = rp;
+    await check(`${name}: 한 줄 표 · 전각 표 · <pre> 표 붙여넣기 — 표로 변환 · 화면 넘침 없음`, async () => {
+      await rp.goto(URL);
+      await rp.waitForSelector('.verse');
+      await seed(rp, [note('rp-r', '[합성] 붙여넣기', '<p dir="auto"></p>')]);
+      await rp.reload();
+      await rp.waitForSelector('.verse');
+      if (!(await rp.locator(A).count())) await rp.click('button[aria-label="연구 노트"]');
+      await rp.waitForSelector(A);
+      await rp.click(A);
+      for (const [h, t] of [['', '| 원어 | 음역 | 뜻 | |---|---|---| | בְּרֵאשִׁית | bereshit | 태초에 아주 긴 설명 문장이 한 칸에 이어지는 경우 | | Ἐν ἀρχῇ | en archē | 태초에 |'], ['', '｜ 원어 ｜ 음역 ｜ 뜻 ｜\n｜---｜---｜---｜\n｜ בְּרֵאשִׁית ｜ bereshit ｜ 태초에 ｜\n｜ Ἐν ἀρχῇ ｜ en archē ｜ 태초에 ｜'], [`<pre><code>${esc(TBL)}</code></pre>`, TBL]]) {
+        await clear(rp, A);
+        await paste(rp, A, h, t);
+        const s = await shape(rp, A);
+        tableOk(s, ['bereshit']);
+        const over = await rp.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+        assert(over <= 1, `화면 가로 넘침 ${over}px`);
+      }
+      return '3가지 입력 모두 표 3×3 · 가로 넘침 없음';
+    });
+    await rc.close();
+  }
   await check('외부 서버 요청 없음 (붙여넣기·변환·저장 전 과정)', async () => { assert(external.length === 0, external.slice(0, 3).join(' ')); return '0'; });
 
   for (const [name, opt] of [['iPhone 13', devices['iPhone 13']], ['320px', { viewport: { width: 320, height: 640 }, isMobile: true, hasTouch: true }]]) {

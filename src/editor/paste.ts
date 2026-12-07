@@ -32,6 +32,74 @@ export function looksMarkdown(text: string): boolean {
   if (/\[[^\]\n]+\]\(https?:\/\/[^)\s]+\)/.test(text)) signals++;
   return signals >= 2;
 }
+const SEP_CELL = /^\s*:?-{3,}:?\s*$/;
+const SEP_ROW = /^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)+\|?\s*$/;
+/** 이스케이프(\|)한 파이프는 칸 경계로 세지 않는다 */
+const splitPipes = (line: string) => line.split(/(?<!\\)\|/);
+
+/** 한 줄로 합쳐진 표(‘| a | b | |---|---| | c | d |’)를 줄로 되돌린다. 칸 수가 정확히 맞아떨어질 때만, 아니면 null */
+function splitCollapsedTable(line: string): string[] | null {
+  const t = line.trim();
+  if (!t.startsWith('|') || !t.endsWith('|')) return null;
+  const tok = splitPipes(t).slice(1, -1);
+  const k = tok.findIndex((c) => SEP_CELL.test(c));
+  if (k < 3) return null;
+  let n = 0;
+  while (SEP_CELL.test(tok[k + n] ?? '')) n++;
+  // 머리글 n 칸 + 줄 경계(빈 칸) + 구분줄 n 칸, 그 뒤로 (줄 경계 + n 칸) 의 반복
+  if (n < 2 || k !== n + 1 || tok[n].trim() !== '' || (tok.length - (k + n)) % (n + 1) !== 0) return null;
+  const rows = [tok.slice(0, n), tok.slice(k, k + n)];
+  for (let pos = k + n; pos < tok.length; pos += n + 1) {
+    if (tok[pos].trim() !== '') return null;
+    rows.push(tok.slice(pos + 1, pos + 1 + n));
+  }
+  return rows.map((r) => `|${r.join('|')}|`);
+}
+
+/**
+ * 표 구조가 명확할 때만 글자를 바로잡는다 (코드 울타리 안은 그대로).
+ *  - 전각 ‘｜’ 로 쓴 표 → ‘|’ (구분줄이 있는 줄만)
+ *  - 줄바꿈이 사라져 한 줄이 된 표 → 줄로 복원
+ * 일반 문장·구분줄 없는 ‘|’·모호한 입력은 원문 그대로.
+ */
+export function normalizeTableText(text: string): string {
+  if (!text || !/[|｜]/.test(text)) return text;
+  const lines = text.split('\n');
+  // 전각 ｜ 가 있는 표라면 (코드 밖 어느 줄이든) 구분줄 모양일 때만 전각을 반각으로
+  let fence = false;
+  let changed = false;
+  const out: string[] = [];
+  for (const raw of lines) {
+    let line = raw;
+    if (/^\s*```/.test(line)) { fence = !fence; out.push(line); continue; }
+    if (fence) { out.push(line); continue; }
+    out.push(line);
+    if (/^\s*[|｜]/.test(line) && line.includes('｜')) {
+      out[out.length - 1] = line = line.replace(/｜/g, '|');
+      changed = true;
+    }
+    if (!SEP_ROW.test(line) && /\|\s*:?-{3,}:?\s*\|/.test(line)) {
+      const rows = splitCollapsedTable(line);
+      if (rows) { out.pop(); out.push('', ...rows, ''); changed = true; }
+    }
+  }
+  if (!changed) return text;
+  // 전각 ｜ 를 바꾼 것은 표 구분줄이 실제로 생겼을 때만 인정 (그렇지 않으면 일반 문장이므로 원문 그대로)
+  const result = out.join('\n');
+  if (text.includes('｜') && !result.split('\n').some((l) => SEP_ROW.test(l))) return text;
+  return result;
+}
+
+/** HTML 이 <pre> 코드 블록뿐이고(표·제목·목록 없음, 그 밖의 글 없음) 그 안에 Markdown 표가 있으며 글자(text/plain)도 Markdown 인가 */
+function markdownOnlyInPre(html: string, text: string): boolean {
+  if (!/<pre\b/i.test(html) || /<(table|h[1-6]|ul|ol|blockquote|hr|figure)\b/i.test(html)) return false;
+  if (!text.split(/\r?\n/).some((l) => SEP_ROW.test(l)) || !looksMarkdown(text)) return false;
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  const pres = [...doc.body.querySelectorAll('pre')];
+  if (!pres.some((x) => (x.textContent ?? '').split(/\r?\n/).some((l) => SEP_ROW.test(l)))) return false;
+  pres.forEach((x) => x.remove());
+  return !(doc.body.textContent ?? '').trim();
+}
 /**
  * 클립보드에서 구조를 더 잘 지키는 쪽을 고른다.
  *  - HTML 이 표·제목·목록 같은 구조를 담고 있으면 HTML
@@ -39,7 +107,12 @@ export function looksMarkdown(text: string): boolean {
  *  - 그 밖에는 HTML (없으면 null → 편집기 기본 글자 붙여넣기)
  */
 export function pickSource(html: string, text: string): { html: string; kind: PasteSource } | null {
-  if (html && STRUCT.test(html)) return { html, kind: 'html' };
+  text = normalizeTableText(text);
+  if (html && STRUCT.test(html)) {
+    // Markdown 표 원문이 코드 블록(<pre>)에만 담겨 온 경우(AI 의 ‘코드 복사’) → 글자(Markdown)로 표를 만든다
+    if (markdownOnlyInPre(html, text)) return { html: mdToHtml(text), kind: 'markdown' };
+    return { html, kind: 'html' };
+  }
   if (looksMarkdown(text)) return { html: mdToHtml(text), kind: 'markdown' };
   if (html) return { html, kind: 'html' };
   return null;
