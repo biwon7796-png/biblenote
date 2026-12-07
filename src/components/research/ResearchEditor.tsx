@@ -1,4 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useId, useRef, useState } from 'react';
+import WebSources from './WebSources';
 import type { Editor } from '@tiptap/react';
 import { RESEARCH_COLORS, type StudyNote, type StudySource } from '../../types';
 import type { StudyPatch } from '../../data/useStudyNotes';
@@ -271,6 +272,7 @@ export function ResearchEditor(p: Props) {
             })}
           </Fold>
         )}
+        {!reader && <WebSources rich={p.note.rich} onLink={(l, h) => body.current?.linkText(l, h) ?? false} />}
         {reader ? (
           tags.length > 0 && (
             <Fold reader className="rx-tagline" label="태그" n={tags.length} data-testid="rx-tags-fold">
@@ -310,6 +312,8 @@ export function ResearchEditor(p: Props) {
         </div>
         )}
         </Group>
+        {/* 읽기 모드: 출처 목록은 묶음(Group) 밖에 둔다 — 태그·관련 기록이 없어 묶음이 비어도 보이도록. 읽기 전용이라 링크 넣기는 숨김 */}
+        {reader && <WebSources rich={p.note.rich} />}
         {reader ? null : Mod ? (
           <Mod.RichToolbar editor={editor} />
         ) : (

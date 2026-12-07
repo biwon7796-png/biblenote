@@ -1,0 +1,33 @@
+// BN-ASL-001 출처 자동 연결 — 순수 함수 단위 시험 (node --experimental-strip-types tests/source-link.mjs)
+import { linkPieces, normIsbn, safeHref, doiUrl } from '../src/editor/sourceLink.ts';
+let pass = 0, fail = 0;
+const ok = (c, m) => { if (c) pass++; else { fail++; console.log('  ✗', m); } };
+const links = (t) => (linkPieces(t) ?? []).filter((p) => p.href).map((p) => [p.text, p.href]);
+const eq = (a, b, m) => ok(JSON.stringify(a) === JSON.stringify(b), `${m}\n     got ${JSON.stringify(a)}\n     exp ${JSON.stringify(b)}`);
+
+eq(links('자세한 내용은 https://example.com/a?b=1 을 보라.'), [['https://example.com/a?b=1', 'https://example.com/a?b=1']], 'URL + 한글 조사 띄움');
+eq(links('(https://en.wikipedia.org/wiki/Torah_(disambiguation)).'), [['https://en.wikipedia.org/wiki/Torah_(disambiguation)', 'https://en.wikipedia.org/wiki/Torah_(disambiguation)']], '괄호 짝·끝 문장부호');
+eq(links('https://a.org/x에서 확인'), [['https://a.org/x', 'https://a.org/x']], '한글이 붙은 URL 은 한글 앞에서 끊음');
+eq(links('www.biblegateway.com 참조'), [['www.biblegateway.com', 'https://www.biblegateway.com']], 'www. → https://');
+eq(links('[개역개정 성경](https://www.bskorea.or.kr/bible) 참고'), [['개역개정 성경', 'https://www.bskorea.or.kr/bible']], 'Markdown 링크');
+eq(links('doi:10.1017/S0028688500012345, 2004.'), [['doi:10.1017/S0028688500012345', 'https://doi.org/10.1017/S0028688500012345']], 'doi: 접두');
+eq(links('DOI 10.1163/156853608X257527.'), [['10.1163/156853608X257527', 'https://doi.org/10.1163/156853608X257527']], '맨 DOI');
+eq(links('https://doi.org/10.2307/3267738'), [['https://doi.org/10.2307/3267738', 'https://doi.org/10.2307/3267738']], 'doi.org URL 은 그대로');
+eq(links('ISBN 978-89-531-1234-5'), [], 'ISBN 검사 숫자 틀림 → 링크 없음');
+eq(links('ISBN 978-0-8028-2491-2 (Eerdmans)').map((x) => x[1]), ['https://www.google.com/search?tbm=bks&q=isbn%3A9780802824912'], 'ISBN-13 검색 링크');
+eq(links('ISBN-10: 0-8028-2491-1').map((x) => x[1]).length, 0, 'ISBN-10 검사 숫자 틀림');
+ok(normIsbn('0-306-40615-2') === '0306406152', 'ISBN-10 검사 (0-306-40615-2)');
+ok(normIsbn('080442957X') === '080442957X', 'ISBN-10 X 검사');
+eq(links('javascript:alert(1) data:text/html,<b>x</b>'), [], 'javascript:·data: 는 링크 아님');
+eq(links('[x](javascript:alert(1))'), [], 'Markdown 링크의 javascript: 거절');
+ok(!safeHref('javascript:alert(1)') && !safeHref('data:text/html,x') && !safeHref('http://') && safeHref('https://a.b'), 'safeHref');
+eq(links('창 1:1 · 요 3:16 · 1.2.3 · 10.5절'), [], '성경 장절·숫자는 링크 아님');
+eq(links('[1] Calvin, Institutes 1.1.1'), [], '각주 표시 [1] 은 그대로');
+ok(doiUrl('10.1000/a#b c') === 'https://doi.org/10.1000/a%23b%20c', 'DOI 주소 인코딩');
+eq(links('בְּרֵאשִׁית https://x.org/a λόγος'), [['https://x.org/a', 'https://x.org/a']], '히브리어·그리스어 사이 URL');
+const t = 'Bruce, F. F. The Book of Acts. Grand Rapids: Eerdmans, 1988.';
+ok(linkPieces(t) === null, '서지 정보는 바꾸지 않음');
+const src = '본문 https://a.org/x 끝';
+ok((linkPieces(src) ?? []).map((p) => p.text).join('') === src, '글자 보존 (조각을 이으면 원문)');
+console.log(`source-link: ${pass}/${pass + fail}`);
+process.exit(fail ? 1 : 0);
