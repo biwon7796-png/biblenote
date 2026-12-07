@@ -3,6 +3,7 @@ import { HIGHLIGHT_PENS, type ChapterRef, type Settings, type TranslationIndex, 
 import { IconChevron, IconNext, IconPrev, IconPrint, IconSettings, IconStudy } from './Icons';
 import { PenDots, Popover } from './Popover';
 import { STATUS_LABEL, type SyncStatus } from '../sync/useSync';
+import { SaveStatus } from './SaveStatus';
 
 interface Props {
   index: TranslationIndex | null;
@@ -183,13 +184,14 @@ export function TopBar(p: Props) {
               <path d="M12 3a6 6 0 0 0-3.6 10.8c.7.5 1.1 1.3 1.1 2.2h5c0-.9.4-1.7 1.1-2.2A6 6 0 0 0 12 3z" />
             </svg>
           </button>
+          <SaveStatus />
           <button type="button" className="icon-btn" aria-label="출력" title="출력 · PDF" onClick={p.onPrint}>
             <IconPrint />
           </button>
           <button type="button" className={`icon-btn help-btn ${p.helpOpen ? 'active' : ''}`} aria-label="사용 안내" aria-expanded={p.helpOpen} aria-haspopup="menu" title="사용 안내 · 도움말" onClick={(e) => p.onHelp(e.currentTarget)}>
             ?
           </button>
-          <button type="button" className="icon-btn sync-host" aria-label="설정" title={p.syncStatus && p.syncStatus !== 'off' ? `설정 · ${STATUS_LABEL[p.syncStatus]}` : '설정'} onClick={p.onSettings}>
+          <button type="button" className="icon-btn sync-host" aria-label="설정" title={p.syncStatus && p.syncStatus !== 'off' ? `설정 · 클라우드: ${STATUS_LABEL[p.syncStatus]}` : '설정'} onClick={p.onSettings}>
             <IconSettings />
             {p.syncStatus && p.syncStatus !== 'off' && <span className={`sync-dot s-${p.syncStatus}`} data-testid="sync-dot" data-status={p.syncStatus} aria-label={STATUS_LABEL[p.syncStatus]} role="status" />}
           </button>
