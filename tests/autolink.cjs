@@ -67,7 +67,7 @@ const SEED = [
     return t.replace(/\s+/g, ' ');
   });
   await check('성구를 누르면 그 본문으로 이동', async () => {
-    await row(p, 'auto-verse').locator('button.rx-used-item', { hasText: /22/ }).click();
+    await row(p, 'auto-verse').locator('button.rx-chip', { hasText: /22/ }).click();
     await p.waitForFunction(() => document.querySelector('.ch-book')?.textContent === '창세기' && document.querySelector('.ch-num')?.textContent === '22');
     await goJohn1(p);
     await p.click('.mode-btn[data-mode="study"]'); await p.waitForSelector('.rx-item'); await openNote(p, 'al-c'); await waitAuto(p, 'auto-out');
@@ -86,7 +86,10 @@ const SEED = [
     await waitAuto(p, 'auto-back');
     const auto = await row(p, 'auto-back').innerText();
     assert(auto.includes('자동 연결 메모') && !auto.includes('수동 연결 메모'), auto);
-    const manual = await p.locator('[data-testid="related-records"] > .rx-related-row[data-kind="back"]').innerText();
+    // 관련 기록 묶음은 기본 접힘 — 펼쳐서 확인
+    const mrow = p.locator('[data-testid="related-records"] > .rx-related-row[data-kind="back"]');
+    await mrow.locator('> summary').click();
+    const manual = await mrow.innerText();
     assert(manual.includes('수동 연결 메모'), manual);
     return '자동: 자동 연결 메모 · 수동: 수동 연결 메모';
   });
@@ -99,7 +102,7 @@ const SEED = [
   });
   await check('자동 연결 해제 → 사라짐 · 새로고침 뒤에도 다시 생기지 않음 · ‘다시 보기’ 로 복원', async () => {
     await openNote(p, 'al-c'); await waitAuto(p, 'auto-out');
-    await row(p, 'auto-out').locator('.rx-auto-chip', { hasText: T_CRE }).locator('[data-testid="auto-dismiss"]').click();
+    await row(p, 'auto-out').locator('.rx-link-row', { hasText: T_CRE }).locator('[data-testid="auto-dismiss"]').click();
     await p.waitForFunction((t) => !document.querySelector('[data-kind="auto-out"]')?.textContent.includes(t), T_CRE);
     await restart(p); await openNote(p, 'al-c'); await waitAuto(p, 'auto-out');
     assert(!(await row(p, 'auto-out').innerText()).includes(T_CRE), '재생성');

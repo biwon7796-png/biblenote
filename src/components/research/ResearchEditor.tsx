@@ -4,6 +4,7 @@ import { RESEARCH_COLORS, type StudyNote, type StudySource } from '../../types';
 import type { StudyPatch } from '../../data/useStudyNotes';
 import type { RichEditorHandle } from '../../editor/RichEditor';
 import { Popover } from '../Popover';
+import { IconStudy } from '../Icons';
 import { isEmptyStudy, numText, paint } from '../../lib/refs';
 import { RESEARCH_TAG_SUGGESTIONS } from '../../lib/researchTags';
 import type { WikiProps } from '../../editor/WikiSuggest';
@@ -249,13 +250,8 @@ export function ResearchEditor(p: Props) {
           <div className={`rx-related ${reader ? 'folds' : ''}`} aria-label="관련 기록" data-testid="related-records">
             {([['이 노트를 가리키는 기록', p.related.backlinks, 'back'], ['이 노트가 가리키는 기록', p.related.outgoing, 'out'], ['같은 구절의 기록', p.related.sameVerse, 'verse']] as const).map(([label, items, k]) =>
               items.length ? (
-                <Fold key={k} reader={reader} className="rx-related-row" data-kind={k} label={label} n={items.length}>
-                  {items.map((x) => (
-                    <button key={x.id} type="button" className={`rx-used-item ${'broken' in x && x.broken ? 'broken' : ''}`} data-note-id={x.id} disabled={'broken' in x && x.broken} title={'broken' in x && x.broken ? '연결된 노트가 없습니다 — 본문의 링크 글자는 그대로 남아 있습니다' : undefined} onClick={() => p.onOpenNote?.(x.id)}>
-                      {'broken' in x && x.broken ? '⚠ ' : ''}
-                      {x.title || '제목 없는 연구'}
-                    </button>
-                  ))}
+                <Fold key={k} reader className="rx-related-row" data-kind={k} label={label} n={items.length}>
+                  <LinkList items={items} onOpen={p.onOpenNote} />
                 </Fold>
               ) : null,
             )}
@@ -365,7 +361,11 @@ function Fold(p: { reader: boolean; className: string; label: string; n: number;
     );
   return (
     <details className={`${p.className} rx-fold`} aria-label={p['aria-label']} data-kind={p['data-kind']} data-testid={p['data-testid']}>
-      <summary>{p.label} {p.n}</summary>
+      <summary>
+        <span>
+          {p.label} <span className="rx-count">{p.n}</span>
+        </span>
+      </summary>
       <div className="rx-fold-body">{p.children}</div>
     </details>
   );
@@ -388,58 +388,102 @@ function Group(p: { reader: boolean; parts: [string, number][]; children: React.
 
 const hasAuto = (a?: AutoRelated) => !!a && (a.links.length > 0 || a.referrers.length > 0 || a.suggest.length > 0 || a.verses.length > 0 || a.hidden > 0);
 
-/** 자동 연결: 본문에서 계산한 연결 — 모바일에서는 접어 둔다. 해제하면 다시 만들지 않는다 */
+const MORE = 5;
+
+/** 연결된 연구 목록: 테두리·바탕 없는 조용한 링크 줄 — 행 전체가 이동 버튼, 처음 5개 뒤로는 ‘더 보기’ */
+function LinkList(p: { items: { id: string; title: string; broken?: boolean; key?: string }[]; onOpen?: (id: string) => void; extra?: (x: { id: string; title: string; key?: string }) => React.ReactNode }) {
+  const [all, setAll] = useState(false);
+  const shown = all ? p.items : p.items.slice(0, MORE);
+  return (
+    <ul className="rx-links">
+      {shown.map((x, i) => (
+        <li key={`${x.id}:${i}`} className="rx-link-row">
+          <button
+            type="button"
+            className={`rx-used-item rx-link ${x.broken ? 'broken' : ''}`}
+            data-note-id={x.id}
+            disabled={x.broken}
+            title={x.broken ? '연결된 노트가 없습니다 — 본문의 링크 글자는 그대로 남아 있습니다' : undefined}
+            onClick={() => p.onOpen?.(x.id)}
+          >
+            <span className="rx-link-icon" aria-hidden="true"><IconStudy /></span>
+            <span className="rx-link-title">{x.broken ? '⚠ ' : ''}{x.title || '제목 없는 연구'}</span>
+          </button>
+          {p.extra?.(x)}
+        </li>
+      ))}
+      {p.items.length > MORE && (
+        <li>
+          <button type="button" className="rx-more" data-testid="rx-more" aria-expanded={all} onClick={() => setAll(!all)}>
+            {all ? '접기' : `더 보기 (${p.items.length - MORE}개)`}
+          </button>
+        </li>
+      )}
+    </ul>
+  );
+}
+
+/** 자동 연결: 본문에서 계산한 연결 — 모바일에서는 접어 둔다. 해제하면 다시 만들지 않는다.
+ *  해제(×)는 데스크톱에서는 지나가거나 초점이 갈 때만 또렷하게, 터치 화면에서는 ‘정리’를 눌렀을 때만 보인다 */
 function AutoPanel(p: { a: AutoRelated; onOpen?: (id: string) => void; onDismiss?: (key: string) => void; onRestore?: () => void; onVerse?: (r: ScriptureRange) => void }) {
   const narrow = typeof window !== 'undefined' && window.matchMedia?.('(max-width: 700px)').matches;
+  const [manage, setManage] = useState(false);
   const n = p.a.links.length + p.a.referrers.length + p.a.suggest.length + p.a.verses.length;
   const x = (key: string, what: string) => (
     <button type="button" className="rx-auto-x" data-testid="auto-dismiss" aria-label={`${what} 자동 연결 해제`} title="이 자동 연결 해제 (다시 만들지 않습니다)" onClick={() => p.onDismiss?.(key)}>
       ×
     </button>
   );
+  const [moreVerses, setMoreVerses] = useState(false);
+  const verses = moreVerses ? p.a.verses : p.a.verses.slice(0, 12);
   return (
-    <details className="rx-auto" data-testid="auto-links" open={!narrow}>
-      <summary>자동 연결 {n}</summary>
+    <details className={`rx-auto ${manage ? 'manage' : ''}`} data-testid="auto-links" open={!narrow}>
+      <summary>
+        자동 연결 <span className="rx-count">{n}</span>
+      </summary>
+      {n > 0 && (
+        <button type="button" className="rx-auto-manage" data-testid="auto-manage" aria-pressed={manage} onClick={() => setManage(!manage)}>
+          {manage ? '정리 끝' : '연결 정리'}
+        </button>
+      )}
       {p.a.verses.length > 0 && (
-        <div className="rx-related-row" data-kind="auto-verse">
-          <span className="rx-used-label">본문에서 언급한 성구</span>
-          {p.a.verses.map((v) => (
-            <span key={v.key} className="rx-auto-chip">
-              <button type="button" className="rx-used-item" onClick={() => p.onVerse?.(v.range)} title="이 본문으로 이동">{v.label}</button>
-              {x(v.key, v.label)}
-            </span>
-          ))}
+        <div className="rx-related-row rx-group-row" data-kind="auto-verse">
+          <span className="rx-used-label">본문에서 언급한 성구 <span className="rx-count">{p.a.verses.length}</span></span>
+          <div className="rx-chips">
+            {verses.map((v) => (
+              <span key={v.key} className="rx-auto-chip">
+                <button type="button" className="rx-chip" onClick={() => p.onVerse?.(v.range)} title="이 본문으로 이동">{v.label}</button>
+                {x(v.key, v.label)}
+              </span>
+            ))}
+            {p.a.verses.length > 12 && (
+              <button type="button" className="rx-more" aria-expanded={moreVerses} onClick={() => setMoreVerses(!moreVerses)}>
+                {moreVerses ? '접기' : `더 보기 (${p.a.verses.length - 12}개)`}
+              </button>
+            )}
+          </div>
         </div>
       )}
       {p.a.links.length > 0 && (
-        <div className="rx-related-row" data-kind="auto-out">
-          <span className="rx-used-label">본문에서 언급한 연구</span>
-          {p.a.links.map((l) => (
-            <span key={l.id} className="rx-auto-chip">
-              <button type="button" className="rx-used-item" data-note-id={l.id} onClick={() => p.onOpen?.(l.id)}>{l.title || '제목 없는 연구'}</button>
-              {x(l.key, l.title)}
-            </span>
-          ))}
+        <div className="rx-related-row rx-group-row" data-kind="auto-out">
+          <span className="rx-used-label">본문에서 언급한 연구 <span className="rx-count">{p.a.links.length}</span></span>
+          <LinkList items={p.a.links} onOpen={p.onOpen} extra={(l) => x(l.key!, l.title)} />
         </div>
       )}
       {p.a.referrers.length > 0 && (
-        <div className="rx-related-row" data-kind="auto-back">
-          <span className="rx-used-label">이 기록을 참조한 연구</span>
-          {p.a.referrers.map((l) => (
-            <button key={l.id} type="button" className="rx-used-item" data-note-id={l.id} onClick={() => p.onOpen?.(l.id)}>{l.title || '제목 없는 연구'}</button>
-          ))}
+        <div className="rx-related-row rx-group-row" data-kind="auto-back">
+          <span className="rx-used-label">이 기록을 참조한 연구 <span className="rx-count">{p.a.referrers.length}</span></span>
+          <LinkList items={p.a.referrers} onOpen={p.onOpen} />
         </div>
       )}
       {p.a.suggest.length > 0 && (
-        <div className="rx-related-row" data-kind="auto-suggest">
+        <div className="rx-related-row rx-group-row" data-kind="auto-suggest">
           <span className="rx-used-label">관련 연구 (같은 제목이 여러 개 — 직접 고르세요)</span>
           {p.a.suggest.map((s) => (
-            <span key={s.key} className="rx-auto-chip">
-              {s.notes.map((m, i) => (
-                <button key={m.id} type="button" className="rx-used-item" data-note-id={m.id} onClick={() => p.onOpen?.(m.id)}>{m.title || '제목 없는 연구'}{s.notes.length > 1 ? ` (${i + 1})` : ''}</button>
-              ))}
+            <div key={s.key} className="rx-suggest">
+              <LinkList items={s.notes.map((m, i) => ({ ...m, title: `${m.title || '제목 없는 연구'}${s.notes.length > 1 ? ` (${i + 1})` : ''}` }))} onOpen={p.onOpen} />
               {x(s.key, s.title)}
-            </span>
+            </div>
           ))}
         </div>
       )}
