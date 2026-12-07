@@ -14,9 +14,9 @@ export const STATUS_LABEL: Record<SyncStatus, string> = {
   syncing: '동기화 중',
   synced: '클라우드 동기화 완료',
   pending: '동기화 대기',
-  offline: '오프라인 — 기기에 저장됨',
+  offline: '오프라인 — 클라우드 동기화 대기',
   conflict: '충돌 확인 필요',
-  error: '동기화 오류 — 기기에 저장됨',
+  error: '클라우드 동기화 오류 — 이 기기 저장과는 별개',
   account: '계정 확인 필요',
   expired: '다시 로그인 필요',
 };

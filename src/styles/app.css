@@ -519,3 +519,13 @@ button { font: inherit; color: inherit; }
 .sync-usage.u-warn { color: var(--warn, #a85a24); }
 .sync-usage.u-stop { color: var(--danger, #a33d32); font-weight: 600; }
 .btn.danger { color: var(--danger, #a33d32); border-color: rgba(163, 61, 50, 0.5); }
+
+/* 이 기기 저장 상태 (클라우드 동기화 점과 별개) */
+.save-status { font-size: 12px; color: var(--ink-2); white-space: nowrap; padding: 0 6px; align-self: center; }
+.save-status.s-saving { opacity: 0.8; }
+.save-status.s-error { background: #b3261e; color: #fff; border: 0; border-radius: 6px; padding: 4px 8px; font-weight: 600; cursor: pointer; }
+@media (max-width: 560px) {
+  .save-status.s-saved, .save-status.s-saving { max-width: 3.2em; overflow: hidden; text-indent: -999em; position: relative; padding: 0; width: 1.2em; }
+  .save-status.s-saved::before, .save-status.s-saving::before { text-indent: 0; position: absolute; left: 0; content: '✓'; }
+  .save-status.s-saving::before { content: '…'; }
+}

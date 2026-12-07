@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { deleteSermon, getAllSermons, putSermon } from '../data/db';
-import { cancelSave, now, saveLater, uid } from '../lib/util';
+import { cancelSave, now, saveLater, saveNow, uid } from '../lib/util';
 import { newSermon, normalizeSermon, type Sermon } from './model';
 
 /**
@@ -25,11 +25,15 @@ export function useSermons() {
       await putSermon(s);
       setSavedAt(new Date().toISOString());
     };
+    const persistLatest = async (id: string) => {
+      const s = ref.current?.find((x) => x.id === id);
+      if (s) await persist(s);
+    };
     return {
       add(init: Partial<Sermon> & { translationId: string }) {
         const s = newSermon({ ...init, id: uid(), now: now() });
         write(s);
-        void persist(s);
+        saveNow(`sermon:${s.id}`, () => persistLatest(s.id));
         return s;
       },
       /** patch 는 이전 값을 받아 새 값을 돌려주는 함수도 된다 (자료·개요 배열 편집) */
@@ -39,17 +43,8 @@ export function useSermons() {
         const next: Sermon = { ...cur, ...(typeof patch === 'function' ? patch(cur) : patch), updatedAt: now() };
         write(next);
         if (immediate) {
-          cancelSave(`sermon:${id}`);
-          void persist(next);
-        } else
-          saveLater(
-            `sermon:${id}`,
-            () => {
-              const s = ref.current?.find((x) => x.id === id);
-              if (s) return persist(s);
-            },
-            400,
-          );
+          saveNow(`sermon:${id}`, () => persistLatest(id));
+        } else saveLater(`sermon:${id}`, () => persistLatest(id), 400);
       },
       remove(id: string) {
         const cur = ref.current?.find((x) => x.id === id) ?? null;
@@ -61,7 +56,7 @@ export function useSermons() {
       },
       restore(s: Sermon) {
         write(s);
-        void persist(s);
+        saveNow(`sermon:${s.id}`, () => persistLatest(s.id));
       },
       /** 복제: 새 고유 ID, 상태는 준비 중, 자료·개요·원고는 복사 (원본 설교는 그대로) */
       duplicate(id: string) {
@@ -70,7 +65,7 @@ export function useSermons() {
         const t = now();
         const copy: Sermon = { ...structuredClone(cur), id: uid(), title: `${cur.title || '제목 없는 설교'} (사본)`, status: 'draft', favorite: false, date: '', createdAt: t, updatedAt: t, pulpit: { ...cur.pulpit, block: 0 } };
         write(copy);
-        void persist(copy);
+        saveNow(`sermon:${copy.id}`, () => persistLatest(copy.id));
         return copy;
       },
     };
