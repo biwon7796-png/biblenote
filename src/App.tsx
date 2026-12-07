@@ -1,5 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { backlinksOf, buildBacklinks, outgoing, sameVerseNotes } from './lib/knowledge';
+import { backlinksOf, buildBacklinks, extractLinks, outgoing, sameVerseNotes } from './lib/knowledge';
+import { createAutoLinker, linkKey, suggestDismissKey, verseDismissKey, type VerseRange } from './lib/autolink';
+import { loadDismissed, saveDismissed } from './lib/autolinkStore';
 import type { WikiProps } from './editor/WikiSuggest';
 import type { RelatedData } from './components/research/ResearchEditor';
 import { createPortal } from 'react-dom';
@@ -38,7 +40,7 @@ import type { StudyMarks, VerseStudy } from './components/Chapter';
 import type { StudyNote, StudySource, ViewMode } from './types';
 import { useLibrary } from './library/useLibrary';
 import { applyRange, rangeOpFor, toggleOne, type RangeOp } from './lib/verseSelect';
-import { citation, rangeHitsChapter, rangeVersesIn, typeOf, type Excerpt, type Resource, type ScriptureRange } from './library/model';
+import { citation, formatRange, rangeHitsChapter, rangeVersesIn, typeOf, type Excerpt, type Resource, type ScriptureRange } from './library/model';
 import type { ExcerptTarget } from './library/LibraryParts';
 import type { ExploreCtx } from './explore/ExplorePanel';
 import { tourForMode, type TourId } from './guide/tours';
@@ -717,6 +719,36 @@ export default function App() {
   const past = useMemo(() => (activeSermon && sermons.all ? pastSermons(activeSermon, sermons.all) : []), [activeSermon, sermons.all]);
   /** 연결된 지식: 링크 · 역링크 · 같은 구절 — 저장 없이 그때그때 계산 (제목은 지금 제목으로 풀어서 이름을 바꿔도 따라간다) */
   const backlinkMap = useMemo(() => buildBacklinks(study.all ?? []), [study.all]);
+  // 자동 연결 (비파괴 · 로컬 계산): 노트 본문은 읽기만 한다. 입력이 멈춘 뒤(0.6초)에만 다시 계산하고, 고친 노트만 다시 분석한다
+  const [dismissed, setDismissed] = useState<Set<string>>(() => new Set());
+  const [verseFinder, setVerseFinder] = useState<((t: string) => VerseRange[]) | null>(null);
+  useEffect(() => {
+    void loadDismissed().then(setDismissed);
+  }, []);
+  useEffect(() => {
+    const books = index?.books;
+    if (!books?.length) return;
+    let alive = true;
+    void import('./library/parse').then((m) => alive && setVerseFinder(() => (t: string) => m.findMentions(t, books, 20)));
+    return () => {
+      alive = false;
+    };
+  }, [index]);
+  const autoLinker = useMemo(() => createAutoLinker(verseFinder ?? undefined, extractLinks), [verseFinder]);
+  const [autoNotes, setAutoNotes] = useState<StudyNote[]>([]);
+  useEffect(() => {
+    const t = window.setTimeout(() => setAutoNotes(study.all ?? []), autoNotes.length ? 600 : 0);
+    return () => window.clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [study.all]);
+  const autoGraph = useMemo(() => autoLinker(autoNotes, dismissed), [autoLinker, autoNotes, dismissed]);
+  const openVerseRange = useCallback((r: ScriptureRange) => ref && go({ translationId: ref.translationId, book: r.book, chapter: r.c1 ?? 1 }), [ref, go]);
+  const persistDismissed = (next: Set<string>) => {
+    setDismissed(next);
+    void saveDismissed(next).catch(() => toast('자동 연결 해제를 저장하지 못했습니다'));
+  };
+  const dismissAuto = (key: string) => persistDismissed(new Set([...dismissed, key]));
+  const restoreAuto = (id: string) => persistDismissed(new Set([...dismissed].filter((k) => !k.startsWith(`${id}>`))));
   const relatedOf = useCallback(
     (n: StudyNote): RelatedData => {
       const titleOf = (id: string) => study.byId.get(id)?.title ?? '';
@@ -725,9 +757,21 @@ export default function App() {
         backlinks: backlinksOf(backlinkMap, { kind: 'study', id: n.id }).map((b) => ({ id: b.from, title: titleOf(b.from) })),
         outgoing: [...out.live, ...out.broken].map((l) => ({ id: l.id, title: study.byId.get(l.id)?.title ?? l.text, broken: !study.byId.has(l.id) })),
         sameVerse: sameVerseNotes(n, study.all ?? []).map((x) => ({ id: x.id, title: x.title ?? '' })),
+        auto: (() => {
+          const a = autoGraph.of(n.id);
+          const manualBack = new Set(backlinksOf(backlinkMap, { kind: 'study', id: n.id }).map((b) => b.from));
+          const live = (id: string) => study.byId.has(id);
+          return {
+            links: a.links.filter(live).map((id) => ({ id, title: titleOf(id), key: linkKey(n.id, id) })),
+            referrers: autoGraph.referrers(n.id).filter((id) => live(id) && !manualBack.has(id)).map((id) => ({ id, title: titleOf(id) })),
+            suggest: a.suggest.map((s) => ({ title: s.title, key: suggestDismissKey(n.id, s.title), notes: s.ids.filter(live).map((id) => ({ id, title: titleOf(id) })) })),
+            verses: a.verses.map((r) => ({ label: formatRange(r, index?.books ?? []), key: verseDismissKey(n.id, r), range: r })),
+            hidden: [...dismissed].filter((k) => k.startsWith(`${n.id}>`)).length,
+          };
+        })(),
       };
     },
-    [backlinkMap, study.all, study.byId],
+    [backlinkMap, study.all, study.byId, autoGraph, dismissed, index],
   );
   const wikiFor = useCallback(
     (n: StudyNote): WikiProps => ({
@@ -1461,6 +1505,9 @@ export default function App() {
                     wiki={wikiFor(activeNote)}
                     related={relatedOf(activeNote)}
                     onOpenNote={(id) => activate(id, { scroll: true })}
+                    onAutoDismiss={dismissAuto}
+                    onAutoRestore={() => restoreAuto(activeNote.id)}
+                    onOpenVerse={openVerseRange}
                   />
                 ) : (
                   <div className="rx-editor rx-editor-empty">
@@ -1562,6 +1609,9 @@ export default function App() {
           wiki={wikiFor(activeNote)}
           related={relatedOf(activeNote)}
           onOpenNote={(id) => activate(id, { scroll: true })}
+          onAutoDismiss={dismissAuto}
+          onAutoRestore={() => restoreAuto(activeNote.id)}
+          onOpenVerse={openVerseRange}
           usedIn={usedIn(activeNote.id)}
           onOpenSermon={(id) => (setEditorSheet(false), openSermon(id))}
           onClose={() => {

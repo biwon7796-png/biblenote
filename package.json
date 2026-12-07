@@ -40,6 +40,8 @@
     "test:litmap": "node tests/litmap.cjs",
     "test:knowledge-unit": "node --experimental-strip-types tests/knowledge.mjs",
     "test:knowledge": "node tests/knowledge.cjs",
+    "test:autolink-unit": "node --experimental-strip-types tests/autolink.mjs",
+    "test:autolink": "node tests/autolink.cjs",
     "data:litmap": "node scripts/litmap/build.mjs"
   },
   "dependencies": {
