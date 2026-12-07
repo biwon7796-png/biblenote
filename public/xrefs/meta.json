@@ -1,0 +1,27 @@
+{
+ "v": 1,
+ "name": "CrossReferences.org 관주",
+ "source": "https://github.com/CrossReferences-org/bible-cross-references",
+ "file": "tsv/crossreferences_kjv.tsv",
+ "commit": "1235f5c20924b122b67569a0bc767dba301d4e8c",
+ "license": "CC BY 4.0",
+ "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+ "attribution": "관주 자료: CrossReferences.org (Treasury of Scripture Knowledge 기반) · CC BY 4.0 · 구절 단위 연결만 가져와 개역한글 장절에 맞춰 검증·중복 제거했습니다.",
+ "changes": "영어 기준 문구 제외 · 구절 단위 연결만 사용 · 쉼표 목록을 개별 연결로 분리 · 같은 기준 절의 중복 연결 제거 · 자기 자신 연결 제거 · 개역한글 본문에 없는 절 제외",
+ "versification": "KJV — 개역한글과 장절 수가 다른 3곳(아 6:13~ · 고후 13:12~ · 요삼 1:14~)은 검토 대상으로 제외, 나머지는 절 존재 검증",
+ "generatedAt": "2026-12-07T18:46:51.185Z",
+ "stats": {
+  "versificationReview": 58,
+  "sourceRows": 63677,
+  "sourceRefs": 305923,
+  "expanded": 336774,
+  "kept": 334794,
+  "duplicates": 1900,
+  "selfRefs": 27,
+  "excludedSource": 29,
+  "excludedTarget": 32,
+  "unknownBook": 0,
+  "sourceVerses": 29051,
+  "bytes": 3596754
+ }
+}

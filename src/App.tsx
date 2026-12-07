@@ -78,6 +78,7 @@ const HelpMenu = lazy(() => guideMod().then((m) => ({ default: m.HelpMenu })));
 const TtsPlayer = lazy(() => import('./tts/TtsPlayer').then((m) => ({ default: m.TtsPlayer })));
 const ResearchEditor = lazy(() => import('./components/research/ResearchEditor').then((m) => ({ default: m.ResearchEditor })));
 import { AnnotationCard, CurveOverlay, RangeToggle, Resizer, SelectionBar } from './components/research/Links';
+import { useChapterXrefs, XrefPopover } from './components/CrossRefs';
 
 function useMedia(q: string) {
   const [m, setM] = useState(() => window.matchMedia(q).matches);
@@ -353,7 +354,7 @@ export default function App() {
   // ══ 연구 노트 연결 · 세 보기 모드 ═══════════════════════════════════
   const mode: ViewMode = s.viewMode ?? 'read';
   const pure = mode === 'read' && s.pureReading;
-  const disp = pure ? { underline: false, highlight: false, notes: false, studyNumbers: false, brackets: false } : s.display;
+  const disp = pure ? { underline: false, highlight: false, notes: false, studyNumbers: false, brackets: false, xrefs: false } : s.display;
   const litMode = headingMode(s.literaryHeadings);
   useEffect(() => {
     if (litMode !== 'none' && !litmap) void loadLitmap().then((d) => d && setLitmap(d));
@@ -365,6 +366,13 @@ export default function App() {
   const selectMode = research || sermonMode;
   const chapterStudies = useMemo(() => study.forChapter(ref), [study, ref]);
   const numMap = useMemo(() => new Map(chapterStudies.map((n, i) => [n.id, i + 1])), [chapterStudies]);
+  // 본문 관주 (BN-PCR-001) — 순수 읽기·설정 끄기에서는 받지도 그리지도 않는다
+  const xrefOn = disp.xrefs !== false;
+  const xrefResearch = useMemo(() => chapterStudies.filter((n) => (n.refs?.length ?? 0) > 1).map((n) => ({ noteId: n.id, refs: n.refs ?? [] })), [chapterStudies]);
+  const xr = useChapterXrefs({ book: ref?.book, chapter: ref?.chapter, verses: verseNumbers, research: xrefResearch, enabled: xrefOn });
+  const [xrefPop, setXrefPop] = useState<{ verse: number; el: HTMLElement } | null>(null);
+  const [xrefReturn, setXrefReturn] = useState<{ chapter: ChapterRef; verse: number; scrollY: number } | null>(null);
+  useEffect(() => setXrefPop(null), [key, xrefOn]);
   const refLabel = useCallback((n: StudyNote) => formatRefs(n.refs, index, { book: n.book, chapter: n.chapter }), [index]);
   const byVerse = useMemo(() => {
     const m = new Map<number, VerseStudy[]>();
@@ -1431,6 +1439,7 @@ export default function App() {
                 </>
               }
               rootRef={rootRef}
+              xrefs={xrefOn ? { counts: xr.counts, open: xrefPop?.verse ?? null, onOpen: (verse, el) => setXrefPop((cur) => (cur?.verse === verse ? null : { verse, el })) } : undefined}
               onMarkClick={(m, rect) => !pure && setMarkPop({ ...m, rect })}
               onVerseNumberClick={(verse, el) => setVerseMenu({ verse, el })}
               study={studyMarks}
@@ -1906,6 +1915,48 @@ export default function App() {
       />
       )}
 
+      {xrefPop && xrefOn && ref && index && (
+        <XrefPopover
+          translationId={ref.translationId}
+          book={ref.book}
+          chapter={ref.chapter}
+          verse={xrefPop.verse}
+          marker={xrefPop.el}
+          items={xr.itemsFor(xrefPop.verse)}
+          links={xr.links}
+          books={index.books}
+          onGo={(r) => {
+            // 이동 전 읽던 자리를 기억 → ‘돌아가기’ 로 그대로 복원
+            setXrefReturn({ chapter: ref, verse: xrefPop.verse, scrollY: window.scrollY });
+            setXrefPop(null);
+            goVerse({ book: r.book, chapter: r.c1 ?? 1, verse: r.v1 ?? 1 });
+          }}
+          onExplore={() => (setXrefPop(null), setExplore({ refs: [{ book: ref.book, chapter: ref.chapter, verse: xrefPop.verse }] }))}
+          onOpenNote={(id) => (setXrefPop(null), activate(id, { scroll: true }))}
+          onClose={() => setXrefPop(null)}
+        />
+      )}
+      {xrefReturn && (
+        <div className="xref-return" role="status">
+          <button
+            type="button"
+            className="xref-return-go"
+            data-testid="xref-return"
+            onClick={() => {
+              const { chapter, scrollY } = xrefReturn;
+              setXrefReturn(null);
+              setPendingVerse(null);
+              if (chapterKey(chapter) === key) window.scrollTo(0, scrollY);
+              else go(chapter, scrollY);
+            }}
+          >
+            ↩ {index ? formatRange({ book: xrefReturn.chapter.book, c1: xrefReturn.chapter.chapter, v1: xrefReturn.verse }, index.books) : '이전 위치'}(으)로 돌아가기
+          </button>
+          <button type="button" className="xref-return-x" aria-label="돌아가기 닫기" onClick={() => setXrefReturn(null)}>
+            ×
+          </button>
+        </div>
+      )}
       {markPop && notes.data && (() => {
         const live = (m: Underline | null) => (m ? notes.data!.underlines.find((u) => u.id === m.id) ?? null : null);
         const ul = live(markPop.underline);

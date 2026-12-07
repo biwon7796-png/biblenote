@@ -6,6 +6,7 @@ import './styles/app.css';
 import './styles/print.css';
 import './styles/research.css';
 import './styles/themes.css';
+import './styles/xrefs.css';
 import App from './App';
 import { installImageHydrator } from './editor/images';
 

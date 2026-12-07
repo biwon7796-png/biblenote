@@ -42,6 +42,12 @@ export interface StudyMarks {
   beforeVerses?: React.ReactNode;
 }
 const MAX_BADGES = 3;
+/** 본문 관주 표시 (BN-PCR-001) — 절 → 관주 개수, 열린 절, 표시를 눌렀을 때 */
+export interface XrefMarks {
+  counts: Map<number, number>;
+  open: number | null;
+  onOpen: (verse: number, el: HTMLElement) => void;
+}
 
 interface Props extends ChapterHandlers {
   text: ChapterText;
@@ -58,6 +64,7 @@ interface Props extends ChapterHandlers {
   headExtra?: React.ReactNode;
   rootRef: React.RefObject<HTMLElement>;
   footer: React.ReactNode;
+  xrefs?: XrefMarks;
   study: StudyMarks;
   /** 문학 구조 제목 (성경문학지도) — 절 번호 → 그 절 위에 붙는 대제목·소제목 */
   headings?: Map<number, VerseHeading>;
@@ -138,6 +145,9 @@ export function Chapter(props: Props) {
               onFocusHandled={props.onFocusHandled}
               study={props.study}
               links={props.study.byVerse.get(v.v)}
+              xref={props.xrefs?.counts.get(v.v) ?? 0}
+              xrefOpen={props.xrefs?.open === v.v}
+              onXref={props.xrefs?.onOpen}
             />
             </Fragment>
           );
@@ -160,6 +170,9 @@ function Verse(
     fontSize: number;
     study: StudyMarks;
     links: VerseStudy[] | undefined;
+    xref?: number;
+    xrefOpen?: boolean;
+    onXref?: (verse: number, el: HTMLElement) => void;
   },
 ) {
   const st = p.study;
@@ -270,6 +283,20 @@ function Verse(
             ),
           )}
         </span>
+        {!!p.xref && p.onXref && (
+          <button
+            type="button"
+            className={`vxref ${p.xrefOpen ? 'on' : ''}`}
+            data-xref-verse={p.verse}
+            aria-haspopup="dialog"
+            aria-expanded={!!p.xrefOpen}
+            aria-label={`${p.verse}절 관주 ${p.xref}개`}
+            title={`관주 ${p.xref}개`}
+            onClick={(e) => p.onXref!(p.verse, e.currentTarget)}
+          >
+            {p.xref}
+          </button>
+        )}
         {!selecting && badges}
       </p>
       {st.showPlus && (

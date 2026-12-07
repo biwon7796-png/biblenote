@@ -85,10 +85,11 @@ export function SettingsPanel({ settings, update, index, persisted, onClose, onR
               ['notes', '필기(메모)'],
               ['studyNumbers', '연구 번호'],
               ['brackets', '연구 연결 막대·브래킷'],
+              ['xrefs', '관주 표시 (구절 끝 작은 숫자)'],
             ] as const
           ).map(([k, label]) => (
             <label key={k} className="check">
-              <input type="checkbox" checked={settings.display[k]} onChange={(e) => update({ display: { ...settings.display, [k]: e.target.checked } })} />
+              <input type="checkbox" checked={settings.display[k] !== false} onChange={(e) => update({ display: { ...settings.display, [k]: e.target.checked } })} />
               {label}
             </label>
           ))}

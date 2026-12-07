@@ -263,6 +263,8 @@ export async function restoreBackup(file: File) {
     }));
   }
   const r = await mergeAll(b.data);
+  // 복원한 개인 관주를 열려 있는 본문 관주 표시에 알린다 (lib/passageLinks · components/CrossRefs 와 같은 알림)
+  if (b.data.xrefs?.length) globalThis.dispatchEvent?.(new Event('bn-xrefs-changed'));
   // 원본 파일이 백업에 없던 자료: 이 기기에 사본이 없으면 다시 연결해야 열람할 수 있다
   const withFiles = new Set((b.data.library?.files ?? []).map((f) => f.id));
   const needRelink = (b.data.library?.resources ?? []).filter((x) => (x as Resource).file?.fileHash && !withFiles.has(x.id)).length;

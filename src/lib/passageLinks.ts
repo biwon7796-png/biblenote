@@ -47,12 +47,16 @@ export async function getAllLinks(): Promise<PassageLink[]> {
   const rows = await (await getDB()).getAll('meta', all());
   return rows.map((r) => normalizeLink(r.value)).filter((x): x is PassageLink => !!x);
 }
+/** 개인 관주가 바뀌었음을 본문 관주 표시에 알린다 (components/CrossRefs 의 XREF_EVENT) */
+const changed = () => globalThis.dispatchEvent?.(new Event('bn-xrefs-changed'));
 export async function putLink(l: PassageLink) {
   await (await getDB()).put('meta', { key: P + l.id, value: l });
+  changed();
 }
 /** 연결 기록만 지운다 — 관련 연구 노트·성경 본문은 그대로 */
 export async function deleteLink(id: string) {
   await (await getDB()).delete('meta', P + id);
+  changed();
 }
 
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
