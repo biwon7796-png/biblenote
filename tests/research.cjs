@@ -524,6 +524,7 @@ const overflow = (page) => page.evaluate(() => document.documentElement.scrollWi
   });
   await check('주석 모드 — 접이식 인라인 연구 (마지막 연결 절 아래 한 번 · 장 단위는 장 머리 · 펼치기/접기 · 모두)', async () => {
     await mode(page, 'annotate');
+    if (await page.locator('[data-testid="ws-toggle"]:has-text("인라인 보기")').count()) await page.click('[data-testid="ws-toggle"]'); // 연구 작업실(기본) → 기존 인라인 주석
     const pos = await page.evaluate(() => [...document.querySelectorAll('.annot')].map((a) => {
       const prev = a.closest('.annots').previousElementSibling;
       return { title: a.querySelector('.annot-title').textContent, after: prev?.dataset?.verse ?? (a.closest('.annots-top') ? 'top' : '?') };

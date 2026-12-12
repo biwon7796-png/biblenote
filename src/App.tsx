@@ -5,7 +5,7 @@ import { loadDismissed, saveDismissed } from './lib/autolinkStore';
 import type { WikiProps } from './editor/WikiSuggest';
 import type { RelatedData } from './components/research/ResearchEditor';
 import { createPortal } from 'react-dom';
-import { chapterKey, DEFAULT_SETTINGS, HIGHLIGHT_PENS, type ChapterRef, type ChapterText, type Settings, type TranslationIndex, type Underline } from './types';
+import { chapterKey, DEFAULT_SETTINGS, HIGHLIGHT_PENS, type AnnotWorkspacePrefs, type AnnotWsTab, type ChapterRef, type ChapterText, type Settings, type TranslationIndex, type Underline } from './types';
 import { DEFAULT_TRANSLATION, bookName, chapterLabel, flatChapters, loadChapter, loadIndex } from './data/bible';
 import { loadSettings, requestPersistence, saveSettings } from './data/db';
 import { applyTheme, deviceTheme } from './theme';
@@ -40,7 +40,7 @@ import type { StudyMarks, VerseStudy } from './components/Chapter';
 import type { StudyNote, StudySource, ViewMode } from './types';
 import { useLibrary } from './library/useLibrary';
 import { applyRange, rangeOpFor, toggleOne, type RangeOp } from './lib/verseSelect';
-import { citation, formatRange, rangeHitsChapter, rangeVersesIn, typeOf, type Excerpt, type Resource, type ScriptureRange } from './library/model';
+import { citation, formatRange, rangeHitsChapter, rangeHitsVerse, rangeVersesIn, statusBadge, typeOf, type Excerpt, type Resource, type ScriptureRange } from './library/model';
 import type { ExcerptTarget } from './library/LibraryParts';
 import type { ExploreCtx } from './explore/ExplorePanel';
 import { tourForMode, type TourId } from './guide/tours';
@@ -79,6 +79,9 @@ const TtsPlayer = lazy(() => import('./tts/TtsPlayer').then((m) => ({ default: m
 const ResearchEditor = lazy(() => import('./components/research/ResearchEditor').then((m) => ({ default: m.ResearchEditor })));
 import { AnnotationCard, CurveOverlay, RangeToggle, Resizer, SelectionBar } from './components/research/Links';
 import { useChapterXrefs, XrefPopover } from './components/CrossRefs';
+import { CommentaryCenter, CommentaryLinks, useFolded, VerseStudyIcon, type WsJump, type WsRelated, type WsResource, type WsVerseLink, type WsVerseNotes } from './components/commentary/Workspace';
+import { extractSources, type SourceItem } from './editor/sourceLink';
+import './styles/commentary.css';
 
 function useMedia(q: string) {
   const [m, setM] = useState(() => window.matchMedia(q).matches);
@@ -114,6 +117,9 @@ export default function App() {
   const [editorRev, setEditorRev] = useState(0);
   const openLibrary = (id?: string, query?: string) => (setLibFocus(id ?? null), setLibQuery(query), setLibOpen(true), setLibSheet(false));
   const wide = useMedia('(min-width: 1000px)');
+  /** 주석 작업실 화면 단계: 1280px 이상 3단 · 768px 이상 2단(연결 패널은 펼침 서랍) · 그 아래 화면 전환 */
+  const wsDesk = useMedia('(min-width: 1280px)');
+  const wsWide = useMedia('(min-width: 768px)');
   /** 아주 좁은 화면: 머리 막대의 ? 단추 대신 설정 안에서 사용 안내 */
   const narrow = useMedia('(max-width: 400px)');
   const [studyOverlay, setStudyOverlay] = useState(false);
@@ -607,6 +613,143 @@ export default function App() {
   );
   const commitPanels = (p: Partial<Settings['panels']>) => update({ panels: { ...s.panels, ...p } }, true);
 
+  // ══ 주석 모드 3단 연구 작업실 (BN-COMMENTARY-WORKSPACE-01) ════════════
+  // 성경 본문(왼쪽 · 기존 화면) / 개인 주석 · 연구(가운데) / 연구 연결(오른쪽). 화면 설정만 이 기기에 기억하고, 연구 자료는 읽기만 한다.
+  const aw: AnnotWorkspacePrefs = s.annotWs ?? {};
+  const setAw = useCallback((p: Partial<AnnotWorkspacePrefs>) => update({ annotWs: { ...(settingsRef.current?.annotWs ?? {}), ...p } }, true), [update]);
+  const wsTier: 'desk' | 'tablet' | 'phone' = wsDesk ? 'desk' : wsWide ? 'tablet' : 'phone';
+  const wsOn = mode === 'annotate' && !pure && ((wsTier === 'phone' ? aw.phone ?? 'inline' : aw.wide ?? 'workspace') === 'workspace');
+  const wsTab: AnnotWsTab = aw.tab ?? 'core';
+  const [wsFocus, setWsFocus] = useState<number[]>([]);
+  const [wsStudyId, setWsStudyId] = useState<string | null>(null);
+  const [wsTag, setWsTag] = useState<string | null>(null);
+  const [wsJump, setWsJump] = useState<WsJump | null>(null);
+  const [wsZen, setWsZen] = useState(false);
+  const [wsScreen, setWsScreenState] = useState<'bible' | 'center' | 'links'>('bible');
+  const [wsLinksSheet, setWsLinksSheet] = useState(false);
+  const [wsNoteFocus, setWsNoteFocus] = useState<string | null>(null);
+  const [wsW, setWsW] = useState({ center: 0, right: 0 });
+  type WsLoc = { studyId: string | null; tag: string | null; chapter: ChapterRef; focus: number[] };
+  const [wsHist, setWsHist] = useState<{ stack: WsLoc[]; i: number }>({ stack: [], i: -1 });
+  const wsPending = useRef<{ key: string; focus: number[] } | null>(null);
+  const wsBibleY = useRef(0);
+  const jumpN = useRef(0);
+  const wsDoJump = useCallback((j: Omit<WsJump, 'n'>) => setWsJump({ ...j, n: ++jumpN.current }), []);
+  const wsCenterW = wsW.center || aw.center || Math.round(Math.min(640, Math.max(380, window.innerWidth * 0.34)));
+  const wsRightW = wsW.right || aw.right || 300;
+  const wsRightOpen = aw.rightOpen !== false;
+  // 장을 옮기면 범위는 그 장의 것만 — 다른 장의 연구로 이동한 경우는 그 연구 범위를 다시 잡는다
+  useEffect(() => {
+    const p = wsPending.current;
+    wsPending.current = null;
+    setWsFocus(p && p.key === key ? p.focus : []);
+  }, [key]);
+  useEffect(() => {
+    if (!wsOn) setWsZen(false);
+  }, [wsOn]);
+  /** 휴대폰 화면 전환 · 집중 읽기: 본문을 숨기는 동안 읽던 위치를 기억했다가 돌아오면 되돌린다 */
+  const setWsScreen = (to: 'bible' | 'center' | 'links') => {
+    if (to === wsScreen) return;
+    if (wsScreen === 'bible') wsBibleY.current = window.scrollY;
+    setWsScreenState(to);
+    if (to === 'bible') requestAnimationFrame(() => window.scrollTo(0, wsBibleY.current));
+  };
+  const setZen = (on: boolean) => {
+    if (on && !wsZen) wsBibleY.current = window.scrollY;
+    setWsZen(on);
+    if (!on && wsZen) requestAnimationFrame(() => window.scrollTo(0, wsBibleY.current));
+  };
+  const wsVersesOf = useCallback((n: StudyNote) => (ref ? versesIn(n, ref) : []), [ref]);
+  const wsScrollVerse = (v: number | undefined) => {
+    if (v == null || (wsTier === 'phone' && wsScreen !== 'bible')) return;
+    requestAnimationFrame(() => {
+      const el = document.getElementById(`v${v}`);
+      if (!el) return;
+      const r = el.getBoundingClientRect();
+      if (r.top < 70 || r.bottom > window.innerHeight - 20) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    });
+  };
+  const wsLoc = (): WsLoc | null => (ref ? { studyId: wsStudyId, tag: wsTag, chapter: ref, focus: wsFocus } : null);
+  const wsPush = (next: WsLoc) =>
+    setWsHist((h) => {
+      const cur = wsLoc();
+      const stack = h.stack.slice(0, h.i + 1);
+      if (!stack.length && cur) stack.push(cur);
+      const last = stack[stack.length - 1];
+      if (last && last.studyId === next.studyId && last.tag === next.tag && chapterKey(last.chapter) === chapterKey(next.chapter) && last.focus.join() === next.focus.join()) return { stack, i: stack.length - 1 };
+      stack.push(next);
+      return { stack: stack.slice(-60), i: Math.min(stack.length, 60) - 1 };
+    });
+  const wsApply = (l: WsLoc) => {
+    setWsStudyId(l.studyId);
+    setWsTag(l.tag);
+    if (l.studyId) wsDoJump({ to: 'tab' });
+    if (chapterKey(l.chapter) !== key) {
+      wsPending.current = { key: chapterKey(l.chapter), focus: l.focus };
+      go(l.chapter);
+    } else {
+      setWsFocus(l.focus);
+      wsScrollVerse(l.focus[0]);
+    }
+  };
+  const wsBack = () => {
+    if (wsHist.i <= 0) return;
+    const l = wsHist.stack[wsHist.i - 1];
+    setWsHist((h) => ({ ...h, i: h.i - 1 }));
+    wsApply(l);
+  };
+  const wsForward = () => {
+    if (wsHist.i >= wsHist.stack.length - 1) return;
+    const l = wsHist.stack[wsHist.i + 1];
+    setWsHist((h) => ({ ...h, i: h.i + 1 }));
+    wsApply(l);
+  };
+  /** 연구 열기 (기존 연구 id 로만) — 다른 장의 연구면 그 장으로 옮겨 연결 범위를 강조한다 */
+  const wsOpenStudy = (id: string): boolean => {
+    const n = study.byId.get(id);
+    if (!n || !ref) return false;
+    const here = versesIn(n, ref);
+    let chapter: ChapterRef = ref;
+    let focus = here;
+    if (!here.length && n.chapterKey !== key) {
+      const r0 = n.refs?.[0];
+      chapter = { translationId: n.translationId, book: r0?.book ?? n.book, chapter: r0?.chapter ?? n.chapter };
+      focus = (n.refs ?? []).filter((r) => r.book === chapter.book && r.chapter === chapter.chapter).map((r) => r.verse);
+    }
+    const next: WsLoc = { studyId: id, tag: null, chapter, focus };
+    wsPush(next);
+    if (wsTab === 'personal') setAw({ tab: 'core' });
+    wsApply(next);
+    if (wsTier === 'phone') setWsScreen('center');
+    setWsLinksSheet(false);
+    return true;
+  };
+  const wsVerse = (v: number) => {
+    if (!ref) return;
+    const hits = chapterStudies.filter((n) => !isEmptyStudy(n) && versesIn(n, ref).includes(v));
+    if (hits.length === 1) return void wsOpenStudy(hits[0].id);
+    const next: WsLoc = { studyId: null, tag: null, chapter: ref, focus: [v] };
+    wsPush(next);
+    wsApply(next);
+    if (wsTier === 'phone') setWsScreen('center');
+  };
+  const wsShowTag = (t: string) => {
+    if (!ref) return;
+    const next: WsLoc = { studyId: null, tag: t, chapter: ref, focus: wsFocus };
+    wsPush(next);
+    wsApply(next);
+    if (wsTier === 'phone') setWsScreen('center');
+    setWsLinksSheet(false);
+  };
+  const wsTabTo = (t: AnnotWsTab) => {
+    setAw({ tab: t });
+    if (wsStudyId) wsDoJump({ to: 'tab' });
+  };
+  const wsAddNote = (verse: number) => {
+    const n = notes.addNote(verse, s.noteColor, null);
+    setWsNoteFocus(n.id);
+  };
+
   // 주석 모드: 연결된 마지막 절 아래 한 번, 장 단위 연구는 장 머리 아래
   const af = s.annotFilter ?? 'all';
   const showPersonal = af === 'all' || af === 'personal';
@@ -669,19 +812,26 @@ export default function App() {
     mode,
     byVerse: disp.studyNumbers || disp.brackets ? byVerse : new Map(),
     activeId: research ? activeId : null,
-    selected: selectMode || rangeEdit ? selected : new Set(),
+    selected: selectMode || rangeEdit ? selected : wsOn ? new Set(wsFocus) : new Set(),
     showNumbers: disp.studyNumbers,
     showBrackets: disp.brackets && mode === 'study',
     showPlus: research && !pure,
     onVnum,
     onVnumDrag,
     onPlus,
-    onBadges,
+    onBadges: wsOn
+      ? (ids, el) => {
+          const v = Number((el.closest('.verse') as HTMLElement | null)?.dataset.verse);
+          if (ids.length === 1 || !v) wsOpenStudy(ids[0]);
+          else wsVerse(v);
+        }
+      : onBadges,
+    verseIcon: wsOn ? (v) => (byVerse.get(v)?.length ? <VerseStudyIcon verse={v} count={byVerse.get(v)!.length} on={wsFocus.includes(v)} onClick={wsVerse} /> : null) : undefined,
     afterVerse:
-      mode === 'annotate' && !pure
+      mode === 'annotate' && !pure && !wsOn
         ? (v) => (annot.after.get(v)?.length || annotLib.after.get(v)?.length ? <div className="annots">{(annot.after.get(v) ?? []).map(card)}{(annotLib.after.get(v) ?? []).map(libCard)}</div> : null)
         : undefined,
-    beforeVerses: mode === 'annotate' && !pure && (annot.top.length || annotLib.top.length) ? <div className="annots annots-top">{annot.top.map(card)}{annotLib.top.map(libCard)}</div> : undefined,
+    beforeVerses: mode === 'annotate' && !pure && !wsOn && (annot.top.length || annotLib.top.length) ? <div className="annots annots-top">{annot.top.map(card)}{annotLib.top.map(libCard)}</div> : undefined,
   };
   const shownUnderlines = useMemo(
     () => (notes.data?.underlines ?? []).filter((u) => (kindOf(u) === 'highlight' ? disp.highlight : disp.underline)),
@@ -792,6 +942,141 @@ export default function App() {
     }),
     [study.all, study.byId, activate],
   );
+  // ── 주석 작업실: 가운데 · 오른쪽 자료 (기존 엔진 결과를 모아 보여 줄 뿐 — 저장 없음) ──
+  const wsOpen = wsOn && wsStudyId ? study.byId.get(wsStudyId) ?? null : null;
+  const wsShort = (b: string) => index?.books.find((x) => x.id === b)?.short ?? b;
+  const wsRefsOf = (vs: number[]) => (ref ? vs.map((v) => ({ book: ref.book, chapter: ref.chapter, verse: v })) : []);
+  const wsRangeLabel = wsFocus.length ? formatRefs(wsRefsOf(wsFocus), index) : null;
+  /** 기존 ‘주석 표시’ 고르기를 작업실에도 그대로 적용 (모두 · 개인 연구만 · 서재 자료만 · 유형 · 자료 · 모두 숨기기) */
+  const wsShowStudies = af === 'all' || af === 'personal';
+  const wsList = useMemo(() => {
+    if (!wsOn || !ref) return [];
+    if (wsTag) return (study.all ?? []).filter((n) => n.tags?.includes(wsTag) && !isEmptyStudy(n)).sort((a, b) => bibleKey(a) - bibleKey(b));
+    if (!wsShowStudies) return [];
+    const live = chapterStudies.filter((n) => !isEmptyStudy(n));
+    return wsFocus.length ? live.filter((n) => versesIn(n, ref).some((v) => wsFocus.includes(v))) : live;
+  }, [wsOn, ref, wsTag, study.all, chapterStudies, wsFocus, bibleKey, wsShowStudies]);
+  const wsPersonal = useMemo((): WsVerseNotes[] => {
+    if (!wsOn || !ref || !text || !notes.data) return [];
+    const all = notes.data.notes;
+    const vs = wsFocus.length ? [...wsFocus].sort((a, b) => a - b) : [...new Set(all.map((n) => n.verse))].sort((a, b) => a - b);
+    return vs.map((v) => {
+      const t = text.verses.find((x) => x.v === v)?.t ?? '';
+      return { verse: v, label: `${wsShort(ref.book)} ${ref.chapter}:${v}`, text: t.length > 64 ? `${t.slice(0, 63)}…` : t, notes: all.filter((n) => n.verse === v).sort((a, b) => a.order - b.order) };
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wsOn, ref, text, notes.data, wsFocus, index]);
+  const wsResources = useMemo((): WsResource[] => {
+    if (!wsOn || !ref) return [];
+    const books = index?.books ?? [];
+    return lib
+      .forChapter(ref.book, ref.chapter)
+      .linked.filter((r) => {
+        if (!(af === 'all' || af === 'library' || af === `type:${r.type}` || af === `res:${r.id}`)) return false;
+        if (!wsFocus.length) return true;
+        const rs = [...r.refs, ...r.sections.flatMap((x) => x.refs ?? [])];
+        return rs.some((x) => wsFocus.some((v) => rangeHitsVerse(x, ref.book, ref.chapter, v)));
+      })
+      .map((r) => ({
+        id: r.id,
+        title: r.title,
+        typeLabel: typeOf(lib.types, r.type).label,
+        worbs: typeOf(lib.types, r.type).group === 'worbs',
+        badge: statusBadge(r),
+        rangeLabel: r.refs.filter((x) => rangeHitsChapter(x, ref.book, ref.chapter)).map((x) => formatRange(x, books)).join(', ') || '이 장',
+      }));
+  }, [wsOn, ref, lib, wsFocus, index, af]);
+  const wsLinks = useMemo(() => {
+    const empty = { related: [] as WsRelated[], backlinks: [] as WsRelated[], verses: [] as WsVerseLink[], personal: [] as WsVerseLink[], sources: [] as SourceItem[] };
+    if (!wsOn || !ref) return empty;
+    const books = index?.books ?? [];
+    const out = { ...empty, related: [] as WsRelated[], backlinks: [] as WsRelated[], verses: [] as WsVerseLink[], personal: [] as WsVerseLink[] };
+    const n = wsOpen;
+    const item = (id: string, why: string, into: Map<string, WsRelated>) => {
+      const x = study.byId.get(id);
+      if (!x || (n && id === n.id)) return;
+      const it = into.get(id) ?? into.set(id, { id, title: x.title.trim(), ref: refLabel(x), reasons: [] }).get(id)!;
+      if (!it.reasons.includes(why)) it.reasons.push(why);
+    };
+    if (n) {
+      const r = relatedOf(n);
+      const rel = new Map<string, WsRelated>();
+      const back = new Map<string, WsRelated>();
+      for (const l of r.outgoing) if (!l.broken) item(l.id, '원고의 연구 링크', rel);
+      for (const l of r.auto?.links ?? []) item(l.id, '원고에서 이 연구 제목을 언급', rel);
+      for (const sg of r.auto?.suggest ?? []) for (const x of sg.notes) item(x.id, `같은 제목 후보 ‘${sg.title}’`, rel);
+      const key3 = (v: VerseRef) => `${v.book}.${v.chapter}.${v.verse}`;
+      const mine = new Set((n.refs ?? []).map(key3));
+      for (const x of r.sameVerse) {
+        const shared = (study.byId.get(x.id)?.refs ?? []).filter((v) => mine.has(key3(v)));
+        item(x.id, `같은 본문 ${formatRefs(shared, index)}`, rel);
+      }
+      // 공통 주제어 두 개 이상 (기존 태그 그대로 비교 — 새 분류를 만들지 않는다)
+      const tags = new Set(n.tags ?? []);
+      if (tags.size >= 2)
+        for (const x of study.all ?? []) {
+          if (x.id === n.id || isEmptyStudy(x)) continue;
+          const common = (x.tags ?? []).filter((t) => tags.has(t));
+          if (common.length >= 2) item(x.id, `공통 주제어 ${common.join(', ')}`, rel);
+        }
+      for (const b of r.backlinks) item(b.id, '이 연구를 연구 링크로 가리킴', back);
+      for (const b of r.auto?.referrers ?? []) item(b.id, '원고에서 이 연구 제목을 언급', back);
+      const order = (a: WsRelated, b: WsRelated) => b.reasons.length - a.reasons.length || bibleKey(study.byId.get(a.id)!) - bibleKey(study.byId.get(b.id)!);
+      out.related = [...rel.values()].sort(order);
+      out.backlinks = [...back.values()].sort(order);
+      out.sources = extractSources(n.rich);
+      for (const v of r.auto?.verses ?? []) out.verses.push({ key: `m:${v.key}`, label: v.label, range: v.range, reason: '원고에서 언급' });
+    }
+    const vf = n ? wsVersesOf(n) : wsFocus;
+    const seen = new Set(out.verses.map((v) => v.label));
+    for (const v of [...vf].sort((a, b) => a - b).slice(0, 12)) {
+      const here = `${ref.chapter}:${v}`;
+      for (const it of xr.itemsFor(v)) {
+        const label = formatRange(it.range, books);
+        if (it.kinds.includes('personal') || it.kinds.includes('reverse')) {
+          const kind = it.kinds.includes('personal') ? '개인 관주' : '역관주';
+          out.personal.push({ key: `p:${v}:${label}`, label, range: it.range, reason: `${here}의 ${kind}${it.reason ? ` — ${it.reason}` : ''}` });
+        }
+        if ((it.kinds.includes('base') || it.kinds.includes('research')) && !seen.has(label) && out.verses.length < 80) {
+          seen.add(label);
+          out.verses.push({ key: `x:${v}:${label}`, label, range: it.range, reason: `${here}의 ${it.kinds.includes('research') ? '연구 관주' : '공개 관주'}` });
+        }
+      }
+    }
+    return out;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wsOn, ref, wsOpen, wsFocus, relatedOf, study.byId, study.all, xr.itemsFor, index]);
+  const [wsFolded, wsFold] = useFolded(aw.folded, (v) => setAw({ folded: v }));
+  const wsGoRange = (r: ScriptureRange) => {
+    if (!ref || r.c1 == null) return;
+    const loc = wsLoc();
+    if (loc) wsPush(loc);
+    const target = { translationId: ref.translationId, book: r.book, chapter: r.c1 };
+    const focus = r.c1 === (r.c2 ?? r.c1) && r.v1 != null ? Array.from({ length: Math.max(1, (r.v2 ?? r.v1) - r.v1 + 1) }, (_, i) => r.v1! + i).slice(0, 60) : [];
+    const next: WsLoc = { studyId: wsStudyId, tag: wsTag, chapter: target, focus };
+    wsPush(next);
+    if (wsTier === 'phone') setWsScreen('bible');
+    if (chapterKey(target) !== key) {
+      wsPending.current = { key: chapterKey(target), focus };
+      setPendingVerse(focus.length ? { key: chapterKey(target), verse: focus[0] } : null);
+      go(target);
+    } else {
+      setWsFocus(focus);
+      wsScrollVerse(focus[0]);
+    }
+  };
+  const wsEditXref = () => {
+    const v = (wsOpen ? wsVersesOf(wsOpen) : wsFocus)[0];
+    if (v == null) return;
+    if (wsTier === 'phone') setWsScreen('bible');
+    requestAnimationFrame(() => {
+      const el = (document.querySelector(`[data-xref-verse="${v}"]`) as HTMLElement | null) ?? document.getElementById(`v${v}`);
+      if (el) {
+        el.scrollIntoView({ block: 'center' });
+        setXrefPop({ verse: v, el });
+      }
+    });
+  };
   const usedIn = useCallback((studyId: string) => (sermons.all ?? []).filter((x) => x.materials.some((m) => m.source?.kind === 'study' && m.source.studyId === studyId)), [sermons.all]);
   useEffect(() => {
     if (sermonMode) void sermonUI(); // 작업실 화면을 미리
@@ -1255,12 +1540,26 @@ export default function App() {
       </button>
     ) : mode === 'annotate' ? (
       <span className="mode-extra-group">
-        <button type="button" className="mode-extra" onClick={() => setExpanded(new Set([...chapterStudies.map((n) => n.id), ...libChapter.map((r) => `lib:${r.id}`)]))}>
-          모두 펼치기
+        <button
+          type="button"
+          className={`mode-extra ws-toggle ${wsOn ? 'on' : ''}`}
+          data-testid="ws-toggle"
+          aria-pressed={wsOn}
+          title={wsOn ? '기존 인라인 주석 보기로' : '성경 · 주석 · 연구 연결 3단 작업실로'}
+          onClick={() => (setWsZen(false), setAw(wsTier === 'phone' ? { phone: wsOn ? 'inline' : 'workspace' } : { wide: wsOn ? 'inline' : 'workspace' }))}
+        >
+          {wsOn ? '인라인 보기' : '연구 작업실'}
         </button>
-        <button type="button" className="mode-extra" onClick={() => setExpanded(new Set())}>
-          모두 접기
-        </button>
+        {!wsOn && (
+          <>
+            <button type="button" className="mode-extra" onClick={() => setExpanded(new Set([...chapterStudies.map((n) => n.id), ...libChapter.map((r) => `lib:${r.id}`)]))}>
+              모두 펼치기
+            </button>
+            <button type="button" className="mode-extra" onClick={() => setExpanded(new Set())}>
+              모두 접기
+            </button>
+          </>
+        )}
         <select className="mode-extra annot-filter" aria-label="주석 표시" value={af} onChange={(e) => update({ annotFilter: e.target.value }, true)}>
           <option value="all">모두 표시</option>
           <option value="personal">개인 연구만</option>
@@ -1333,9 +1632,11 @@ export default function App() {
         syncStatus={sync.status}
       />
       <div
-        className={`layout ${mode === 'read' && !pure && wide && studyVisible ? 'with-panel' : ''} ${research && wide ? 'research' : ''} ${sermonMode && wide ? `research sermon sm-${sermonView}` : ''} ${pure ? 'pure' : ''}`}
+        className={`layout ${mode === 'read' && !pure && wide && studyVisible ? 'with-panel' : ''} ${research && wide ? 'research' : ''} ${sermonMode && wide ? `research sermon sm-${sermonView}` : ''} ${pure ? 'pure' : ''} ${wsOn ? `annot-ws ws-${wsTier} ws-screen-${wsScreen} ${wsZen ? 'ws-zen' : ''} ${wsRightOpen ? '' : 'ws-right-folded'}` : ''}`}
         style={
-          research && wide
+          wsOn
+            ? ({ ['--ws-center' as string]: `${wsCenterW}px`, ['--ws-right' as string]: wsRightOpen ? `${wsRightW}px` : '40px' } as React.CSSProperties)
+            : research && wide
             ? ({
                 ['--rx-list' as string]: s.panels.listOpen ? `${listW}px` : '40px',
                 ['--rx-editor' as string]: s.panels.editorOpen ? `${editorW}px` : '40px',
@@ -1391,6 +1692,21 @@ export default function App() {
               </button>
             )}
           </aside>
+        )}
+        {wsOn && wsTier === 'phone' && (
+          <div className="ws-switch" role="tablist" aria-label="주석 작업실 화면">
+            {(
+              [
+                ['bible', '성경'],
+                ['center', '주석 · 연구'],
+                ['links', '연결'],
+              ] as const
+            ).map(([k, t]) => (
+              <button key={k} type="button" role="tab" aria-selected={wsScreen === k} className={wsScreen === k ? 'on' : ''} data-ws-screen={k} onClick={() => setWsScreen(k)}>
+                {t}
+              </button>
+            ))}
+          </div>
         )}
         <main className="page">
           {ready && text && notes.data ? (
@@ -1472,6 +1788,103 @@ export default function App() {
             <div className="loading" aria-busy="true" />
           )}
         </main>
+        {wsOn && ref && (
+          <aside className="ws-center-wrap" aria-label="개인 주석 · 연구">
+            {wsTier !== 'phone' && !wsZen && (
+              <Resizer side="right" width={wsCenterW} min={340} max={Math.max(420, Math.round(window.innerWidth * 0.55))} onChange={(w) => setWsW((x) => ({ ...x, center: w }))} onCommit={(w) => setAw({ center: w })} />
+            )}
+            <CommentaryCenter
+              heading={label}
+              rangeLabel={wsRangeLabel}
+              onClearRange={wsFocus.length ? () => (setWsFocus([]), setWsStudyId(null), setWsTag(null)) : undefined}
+              tab={wsTab}
+              onTab={wsTabTo}
+              listTitle={wsTag ? `주제어 ‘${wsTag}’ 연구` : wsRangeLabel ? `${wsRangeLabel}에 연결된 연구` : `${label}의 연구`}
+              studies={wsList}
+              onClearList={wsTag ? () => setWsTag(null) : undefined}
+              open={wsOpen}
+              numOf={(id) => numMap.get(id) ?? null}
+              colorOf={studyColor}
+              refLabel={refLabel}
+              onOpen={(id) => void wsOpenStudy(id)}
+              onCloseStudy={() => setWsStudyId(null)}
+              canBack={wsHist.i > 0}
+              canForward={wsHist.i < wsHist.stack.length - 1}
+              onBack={wsBack}
+              onForward={wsForward}
+              onEdit={(id) => (setWsZen(false), activate(id, { scroll: true }))}
+              onRangeClick={(n) => {
+                const vs = wsVersesOf(n);
+                if (!vs.length) return void wsOpenStudy(n.id);
+                setWsFocus(vs);
+                if (wsTier === 'phone') setWsScreen('bible');
+                if (wsZen) setZen(false);
+                wsScrollVerse(vs[0]);
+              }}
+              personal={wsPersonal}
+              personalScope={wsRangeLabel ?? `${label} 전체`}
+              underlines={notes.data?.underlines ?? []}
+              fontSize={s.fontSize}
+              onNoteChange={notes.updateNote}
+              onNoteDelete={notes.deleteNote}
+              onAddNote={wsAddNote}
+              focusNoteId={wsNoteFocus}
+              onFocusHandled={() => setWsNoteFocus(null)}
+              resources={wsResources}
+              onOpenResource={(id) => openLibrary(id)}
+              readerFs={aw.readerFs ?? 16}
+              onReaderFs={(px) => setAw({ readerFs: px })}
+              zen={wsZen}
+              onZen={setZen}
+              jump={wsJump}
+              onWikiLink={wsOpenStudy}
+              onShowLinks={wsTier === 'tablet' ? () => setWsLinksSheet((x) => !x) : wsTier === 'desk' && !wsRightOpen ? () => setAw({ rightOpen: true }) : undefined}
+              linksOpen={wsTier === 'tablet' ? wsLinksSheet : wsRightOpen}
+              filterNote={wsShowStudies ? undefined : af === 'none' ? '‘주석 표시’ 가 ‘모두 숨기기’ 입니다. 위 표시 고르기에서 바꿀 수 있습니다.' : '‘주석 표시’ 에서 개인 연구를 숨겼습니다. 서재 · 전문 자료만 보입니다.'}
+            />
+          </aside>
+        )}
+        {wsOn && ref && !wsZen && (wsTier === 'phone' || (wsTier === 'tablet' ? wsLinksSheet : wsRightOpen)) && (
+          <aside className={`ws-links-wrap ${wsTier === 'tablet' ? 'ws-sheet' : ''}`} aria-label="연구 연결">
+            {wsTier === 'desk' && <Resizer side="right" width={wsRightW} min={240} max={480} onChange={(w) => setWsW((x) => ({ ...x, right: w }))} onCommit={(w) => setAw({ right: w })} />}
+            <CommentaryLinks
+              open={wsOpen}
+              related={wsLinks.related}
+              backlinks={wsLinks.backlinks}
+              verses={wsLinks.verses}
+              personalXrefs={wsLinks.personal}
+              xrefVerseLabel={(() => {
+                const v = (wsOpen ? wsVersesOf(wsOpen) : wsFocus)[0];
+                return v == null ? null : `${ref.chapter}:${v}`;
+              })()}
+              onEditXref={wsEditXref}
+              sources={wsLinks.sources}
+              libSources={wsOpen?.sources ?? []}
+              resourceLive={(id) => lib.byId.has(id)}
+              tags={wsOpen?.tags ?? []}
+              activeTag={wsTag}
+              folded={wsFolded}
+              onFold={wsFold}
+              onOpenStudy={(id) => void wsOpenStudy(id)}
+              onGoRange={wsGoRange}
+              onJumpSource={(x) => {
+                if (wsTier === 'phone') setWsScreen('center');
+                setWsLinksSheet(false);
+                wsDoJump(x.href ? { to: 'href', value: x.href, alt: x.label } : { to: 'text', value: x.label });
+              }}
+              onOpenResource={(id) => openLibrary(id)}
+              onTag={wsShowTag}
+              onClose={wsTier === 'desk' ? () => setAw({ rightOpen: false }) : wsTier === 'tablet' ? () => setWsLinksSheet(false) : undefined}
+            />
+          </aside>
+        )}
+        {wsOn && ref && !wsZen && wsTier === 'desk' && !wsRightOpen && (
+          <aside className="ws-links-wrap folded">
+            <button type="button" className="rx-rail" aria-label="연구 연결 펼치기" title="연구 연결 펼치기" onClick={() => setAw({ rightOpen: true })}>
+              <span>‹ 연구 연결</span>
+            </button>
+          </aside>
+        )}
         {research && wide && (
           <div className={`rx-editor-wrap tabbed ${s.panels.editorOpen ? '' : 'folded'}`}>
             {s.panels.editorOpen ? (

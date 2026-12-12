@@ -531,6 +531,7 @@ const selectFig = async (p, sel, i = 0) => {
 
   await check('주석 모드 — 접이식 연구 노트 안 그림 표시 · 눌러서 크게 보기', async () => {
     await p.click('.mode-btn[data-mode="annotate"]');
+    if (await p.locator('[data-testid="ws-toggle"]:has-text("인라인 보기")').count()) await p.click('[data-testid="ws-toggle"]'); // 연구 작업실(기본) → 기존 인라인 주석
     await p.waitForSelector('.annot');
     const head = p.locator('.annot:has(.annot-title:text-is("[합성] 그림 노트")) .annot-head');
     await head.click();

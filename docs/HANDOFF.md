@@ -562,6 +562,17 @@ main(동기화 #16 · #18) 병합 · 도구 모음 사진 아이콘 추가 뒤 �
 - 연구 노트 위키 링크(`[[`) · 영구 주소 `bn:study/ID` · 역링크 · 관련 기록 패널 · 백업/Markdown 보존. 자세한 내용 `docs/KNOWLEDGE.md`.
 - 운영 DB · 가입 · 결제 · 인증 변경 없음, VerseNote · Underline 변경 없음. xref · 서재 동기화는 DB 마이그레이션이 필요해 보류(별도 승인).
 
+## 6-14. 주석모드 3단 연구 작업실 (BN-COMMENTARY-WORKSPACE-01 · Draft · 승인 전 병합·배포 금지)
+
+- 브랜치 `claude/busy-pasteur-nc0zk5`. 기존 주석모드를 **성경 본문 / 개인 주석·연구 / 연구 연결** 3단 작업실로 확장했다. 별도 앱 · 새 저장소 · DB 스키마 변경 없음.
+- 새 파일: `src/components/commentary/Workspace.tsx`(중앙 · 오른쪽 패널), `src/lib/studyOutline.ts`(목차 · `[핵심 연구]`/`[더 깊은 연구]` 표지 찾기), `src/styles/commentary.css`, `tests/commentary-workspace.cjs`(`npm run test:commentary`).
+- 기존 코드 변경은 최소: `App.tsx`(상태 · 배치 · 토글), `Chapter.tsx`(`StudyMarks.verseIcon` 선택 항목, `NoteItem` export), `types.ts`(`Settings.annotWs` 선택 항목 — 기기별 화면 설정, 동기화·백업 대상 아님).
+- 재사용: `relatedOf`(백링크 · 자동 연결 · 같은 본문), `useChapterXrefs`(관련 구절 · 개인 관주 · `XrefPopover` 편집), `extractSources`(출처), `richForPrint`(본문 표시), `NoteItem`(절 메모 편집 · IME · 자동저장), 서재 `rangeHitsVerse` · `statusBadge`.
+- 원고 보호: 연구 원고는 읽기 전용으로 표시만 한다. ‘핵심 연구 / 더 깊은 연구’ 탭은 원고 안 표지 문단 위치로 **스크롤만** 하고 나누거나 요약하지 않는다. 표지가 없으면 안내만 표시. 새 연구 자동 생성 없음.
+- 반응형: 1280px 이상 3단(패널 너비 조절 · 오른쪽 접기), 768~1279px 2단 + 연결 서랍, 767px 이하 기본은 **기존 인라인 주석**(위쪽 ‘연구 작업실’ 버튼으로 전환하면 성경/주석·연구/연결 화면 전환). 데스크톱·태블릿도 위쪽 ‘인라인 보기’로 기존 카드 화면에 돌아갈 수 있고, 선택은 기기에 기억된다.
+- 기존 시험 중 데스크톱 인라인 카드를 검사하던 7개(research · library · editor-format · research-paste · orig-fonts · images · research-colors)는 시작 시 ‘인라인 보기’로 전환하도록 한 줄 추가했다(검사 내용 변경 없음).
+- 실제 자료 검증: 운영 DB 읽기 전용 조회로 창세기 1장 연구 18편의 ID · 메타 · 원고 MD5를 확인했고, 저장소 밖 임시 사본(`WS_FIXTURE`)으로 22/22. 실제 자료와 화면은 저장소에 넣지 않았다.
+
 ## 7. 다음 할 일
 
 정상 운영 및 유지보수 단계. Stage 5 운영 검증을 마쳤으며 대규모 기능 개발을 종료했다.

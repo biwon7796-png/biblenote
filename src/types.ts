@@ -157,6 +157,29 @@ export interface Settings {
   theme?: 'white' | 'paper' | 'sepia' | 'sage' | 'dark';
   /** 본문 위 문학 구조 제목 (성경문학지도): both = 대제목 + 소제목 · sub = 소제목만 · none = 본문만. 없으면 both */
   literaryHeadings?: 'both' | 'sub' | 'none';
+  /**
+   * 주석 모드 연구 작업실 (BN-COMMENTARY-WORKSPACE-01) — 이 기기의 화면 설정만. 연구 자료와 무관하며 동기화 · 백업하지 않는다.
+   * 없으면 기본값 (데스크톱 · 태블릿 = 작업실, 휴대폰 = 기존 인라인 주석).
+   */
+  annotWs?: AnnotWorkspacePrefs;
+}
+export type AnnotWsTab = 'personal' | 'core' | 'deep';
+export interface AnnotWorkspacePrefs {
+  /** 넓은 화면(768px 이상)의 주석 보기: 작업실 또는 기존 인라인 */
+  wide?: 'workspace' | 'inline';
+  /** 휴대폰의 주석 보기 */
+  phone?: 'workspace' | 'inline';
+  /** 가운데(주석·연구) · 오른쪽(연구 연결) 패널 너비(px) */
+  center?: number;
+  right?: number;
+  /** 오른쪽 연구 연결 패널 펼침 */
+  rightOpen?: boolean;
+  /** 마지막 탭 */
+  tab?: AnnotWsTab;
+  /** 연구 원고 글자 크기(px) */
+  readerFs?: number;
+  /** 접어 둔 연결 영역 */
+  folded?: string[];
 }
 
 export const PENS = [
