@@ -200,6 +200,7 @@ const counts = (page) => page.evaluate(() => ({
   });
 
   await check('연구 노트 작성 (제목 자유, 제안 제목 사용)', async () => {
+    if (!(await page.locator('.study').count())) await page.click('button[aria-label="연구 노트"]'); // 읽기 모드 연구 노트 패널은 기본으로 닫혀 있다
     await page.click('.chip:has-text("문학적 구조")');
     await page.waitForSelector('.study-body:focus');
     await typeLines(page, 'A  1–2절   서론: 혼돈·공허·흑암\nB  3–13절  형태를 만드심 (빛 · 궁창 · 뭍과 식물)\nB′ 14–31절 채우심 (광명 · 새와 물고기 · 짐승과 사람)\n\n“저녁이 되며 아침이 되니” 여섯 번 반복되는 후렴이 단락을 나눈다.');
@@ -448,6 +449,8 @@ const counts = (page) => page.evaluate(() => ({
     await fp.waitForSelector('.toast:has-text("복원했습니다")');
     const toast = await fp.locator('.toast').textContent();
     await fp.keyboard.press('Escape');
+    if (!(await fp.locator('.study').count())) await fp.click('button[aria-label="연구 노트"]'); // 읽기 모드 연구 노트 패널은 기본으로 닫혀 있다
+    await fp.waitForSelector('.study');
     const after = await counts(fp);
     assert(after.notes >= 5 && after.study === 3, JSON.stringify(after));
     // 같은 파일을 다시 복원해도 중복되지 않음
@@ -566,6 +569,8 @@ const counts = (page) => page.evaluate(() => ({
   await tp.waitForSelector('.toast');
   await tp.keyboard.press('Escape');
   await check('태블릿: 본문 오른쪽 연구 노트 패널', async () => {
+    if (!(await tp.locator('.study').count())) await tp.click('button[aria-label="연구 노트"]'); // 읽기 모드 연구 노트 패널은 기본으로 닫혀 있다
+    await tp.waitForSelector('.study');
     const r = await tp.evaluate(() => {
       const a = document.querySelector('.chapter').getBoundingClientRect();
       const s = document.querySelector('.study').getBoundingClientRect();

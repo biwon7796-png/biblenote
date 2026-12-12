@@ -458,14 +458,14 @@ const ms = '.sm-ms-scroll .ProseMirror';
   await page.waitForSelector(ms);
 
   await check('원고 화면 3단 / 2단 / 전체 화면 집중', async () => {
-    await page.click('.sm-view:has-text("2단")');
+    await page.click('.sm-view[data-view="two"]');
     await page.waitForSelector('.sm-side-wrap.folded');
-    await page.click('.sm-view:has-text("집중")');
+    await page.click('.sm-view[data-view="focus"]');
     await page.waitForSelector('.sm-work-wrap.focus');
     const r = await page.locator('.sm-work-wrap').evaluate((e) => { const b = e.getBoundingClientRect(); return { w: b.width, pos: getComputedStyle(e).position }; });
     assert(r.pos === 'fixed' && r.w >= 1400, JSON.stringify(r));
     await shot(page, 'sermon-06-focus.png');
-    await page.click('.sm-view:has-text("3단")');
+    await page.click('.sm-view[data-view="three"]');
     await page.waitForSelector('.sm-side-wrap:not(.folded)');
     assert((await page.locator('.sm-work-wrap.focus').count()) === 0, '집중 해제');
     return '2단: 목록 접힘 · 집중: 고정 전체 화면';

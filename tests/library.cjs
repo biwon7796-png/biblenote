@@ -611,6 +611,7 @@ const CAFE = fx('library.json', JSON.stringify({ libraryName: '[합성] 북카�
   // ── 주석 모드 ──
   await check('주석 모드 — 서재 자료는 제목·출처만(접힘) · 펼치면 그 장 단락 · 표시 선택(개인만·서재만·유형·자료·모두 숨기기)', async () => {
     await mode(page, 'annotate');
+    if (await page.locator('[data-testid="ws-toggle"]:has-text("인라인 보기")').count()) await page.click('[data-testid="ws-toggle"]'); // 연구 작업실(기본) → 기존 인라인 주석
     await page.waitForSelector('.lib-annot');
     const n0 = await page.locator('.lib-annot').count();
     const open0 = await page.locator('.lib-annot.open').count();

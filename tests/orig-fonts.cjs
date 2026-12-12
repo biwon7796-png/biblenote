@@ -176,6 +176,7 @@ const zoom = (file, name, y = 0) => execFileSync('pdftoppm', ['-png', '-r', '220
 
   await check('주석 모드 — 같은 글꼴 규칙', async () => {
     await p.click('.mode-btn[data-mode="annotate"]');
+    if (await p.locator('[data-testid="ws-toggle"]:has-text("인라인 보기")').count()) await p.click('[data-testid="ws-toggle"]'); // 연구 작업실(기본) → 기존 인라인 주석
     await p.waitForSelector('.annot');
     await p.click('.mode-extra:has-text("모두 펼치기")').catch(() => {});
     const loc = `.annot:has(.annot-title:text-is("${NOTE.title}")) .annot-body .rt`;

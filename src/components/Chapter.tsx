@@ -40,6 +40,8 @@ export interface StudyMarks {
   onBadges: (ids: string[], el: HTMLElement) => void;
   afterVerse?: (verse: number) => React.ReactNode;
   beforeVerses?: React.ReactNode;
+  /** 주석 작업실: 연구가 연결된 절 끝의 작은 표시 (없으면 그리지 않음) */
+  verseIcon?: (verse: number) => React.ReactNode;
 }
 const MAX_BADGES = 3;
 /** 본문 관주 표시 (BN-PCR-001) — 절 → 관주 개수, 열린 절, 표시를 눌렀을 때 */
@@ -152,6 +154,8 @@ export function Chapter(props: Props) {
             </Fragment>
           );
         })}
+        {/* 여러 단 읽기의 끝 여백 (글자 없음 · 평소에는 숨김) — 마지막 페이지까지 넘길 수 있게 */}
+        <div className="pg-tail" aria-hidden="true" />
       </div>
       {props.footer}
     </article>
@@ -298,6 +302,7 @@ function Verse(
           </button>
         )}
         {!selecting && badges}
+        {st.verseIcon?.(p.verse)}
       </p>
       {st.showPlus && (
         <button type="button" className="vplus" aria-label={`${p.verse}절에 연구 노트 만들기`} title="연구 노트 만들기" onClick={(e) => st.onPlus(p.verse, e.currentTarget)}>
@@ -336,7 +341,7 @@ export function shortQuote(q: string, max = 16) {
   return q.length > max ? `${q.slice(0, max - 1)}…` : q;
 }
 
-function NoteItem({
+export function NoteItem({
   note,
   quote,
   autoFocus,

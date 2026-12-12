@@ -142,7 +142,19 @@ export interface Settings {
   panels: { list: number; editor: number; listOpen: boolean; editorOpen: boolean };
   /** 설교 준비 모드: 열려 있던 설교와 패널(목록·작업실) 너비·접힘 */
   activeSermonId: string | null;
-  sermonPanels: { list: number; work: number; listOpen: boolean };
+  /** 성경 읽기 배치 (데스크톱 읽기 모드) — scroll(1단 · 기본) · c2 · c3 · fit(한 장 맞춤) */
+  readLayout?: 'scroll' | 'c2' | 'c3' | 'fit';
+  sermonPanels: {
+    list: number;
+    work: number;
+    listOpen: boolean;
+    /** 작성 화면 구성 — three(자료·성경·작성) · two(성경·작성) · refs(자료·작성) · focus(작성만). 없으면 three */
+    view?: 'three' | 'two' | 'refs' | 'focus';
+    /** 집중 보기 전 구성 (집중을 끝내면 돌아갈 곳) */
+    prev?: 'three' | 'two' | 'refs';
+    /** 왼쪽 자료 패널에 펼친 것 — 설교 목록 · 자료함 · 개요 */
+    ref?: 'list' | 'materials' | 'outline';
+  };
   /** 주석 모드 표시: all · personal(개인 연구만) · library(서재 자료만) · none · type:<유형> · res:<자료 id> */
   annotFilter: string;
   /** 연구 모드 오른쪽 패널 탭 */
@@ -157,6 +169,29 @@ export interface Settings {
   theme?: 'white' | 'paper' | 'sepia' | 'sage' | 'dark';
   /** 본문 위 문학 구조 제목 (성경문학지도): both = 대제목 + 소제목 · sub = 소제목만 · none = 본문만. 없으면 both */
   literaryHeadings?: 'both' | 'sub' | 'none';
+  /**
+   * 주석 모드 연구 작업실 (BN-COMMENTARY-WORKSPACE-01) — 이 기기의 화면 설정만. 연구 자료와 무관하며 동기화 · 백업하지 않는다.
+   * 없으면 기본값 (데스크톱 · 태블릿 = 작업실, 휴대폰 = 기존 인라인 주석).
+   */
+  annotWs?: AnnotWorkspacePrefs;
+}
+export type AnnotWsTab = 'personal' | 'core' | 'deep';
+export interface AnnotWorkspacePrefs {
+  /** 넓은 화면(768px 이상)의 주석 보기: 작업실 또는 기존 인라인 */
+  wide?: 'workspace' | 'inline';
+  /** 휴대폰의 주석 보기 */
+  phone?: 'workspace' | 'inline';
+  /** 가운데(주석·연구) · 오른쪽(연구 연결) 패널 너비(px) */
+  center?: number;
+  right?: number;
+  /** 오른쪽 연구 연결 패널 펼침 */
+  rightOpen?: boolean;
+  /** 마지막 탭 */
+  tab?: AnnotWsTab;
+  /** 연구 원고 글자 크기(px) */
+  readerFs?: number;
+  /** 접어 둔 연결 영역 */
+  folded?: string[];
 }
 
 export const PENS = [

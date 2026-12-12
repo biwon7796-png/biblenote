@@ -329,6 +329,7 @@ async function caretEnd(p, root, phrase) {
   });
   await check('주석 모드에 밑줄 색 표시', async () => {
     await p.click('.mode-btn[data-mode="annotate"]');
+    if (await p.locator('[data-testid="ws-toggle"]:has-text("인라인 보기")').count()) await p.click('[data-testid="ws-toggle"]'); // 연구 작업실(기본) → 기존 인라인 주석
     await p.waitForSelector('.annot');
     await p.click('.mode-extra:has-text("모두 펼치기")');
     const deco = await p.locator('.annot-body .rt u[data-color="#2F6B45"]').first().evaluate((e) => getComputedStyle(e).textDecorationColor);

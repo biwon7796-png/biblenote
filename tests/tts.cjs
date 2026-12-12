@@ -308,6 +308,7 @@ const idb = (p) => p.evaluate(() => new Promise((res) => { const r = indexedDB.o
     assert(mini === 1 && gone === 0 && hl.length === 0 && !speaking, `${mini} ${gone} ${hl} ${speaking}`);
   });
   await check('오프라인: 온라인 음성 선택 불가 · 기기 내장 음성으로 낭독', async () => {
+    await p.waitForTimeout(600); // 앱의 설정 저장(250ms 모아 쓰기)이 끝난 뒤에 직접 고친다 — 아니면 새로고침 직전 저장이 덮어쓴다
     await p.evaluate(() => new Promise((res) => { const r = indexedDB.open('bible-study-notes'); r.onsuccess = () => { const tx = r.result.transaction('meta', 'readwrite'); const st = tx.objectStore('meta'); st.get('settings').onsuccess = (e) => { const v = e.target.result.value; v.tts = { ...v.tts, voice: 'sunhi-online' }; st.put({ key: 'settings', value: v }); }; tx.oncomplete = () => { r.result.close(); res(); }; }; }));
     await ctx.setOffline(true);
     await p.reload();

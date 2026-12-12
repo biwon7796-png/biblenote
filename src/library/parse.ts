@@ -12,11 +12,55 @@ export function bookId(name: string, books: BookName[]): string | null {
   return ENG[t.toLowerCase()] ?? null;
 }
 
+const reCache = new WeakMap<BookName[], RegExp | null>();
+function mentionRe(books: BookName[]): RegExp | null {
+  if (reCache.has(books)) return reCache.get(books)!;
+  const names = [...new Set(books.flatMap((b) => [b.name, b.short]))].sort((a, b) => b.length - a.length).map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  const re = names.length ? new RegExp(`(?<![가-힣A-Za-z])(${names.join('|')})\\s?(\\d{1,3})(?:\\s?[:장편]\\s?(\\d{1,3})절?)?(?:\\s?[-–~]\\s?(\\d{1,3})(?:[:]\\s?(\\d{1,3}))?(?:절|장)?)?`, 'g') : null;
+  reCache.set(books, re);
+  return re;
+}
+
+export interface MentionSpan {
+  start: number;
+  end: number;
+  range: ScriptureRange;
+}
+/**
+ * 본문 속 성경 인용의 위치 (화면에서 글자를 연결로 바꿔 보여 줄 때만 쓴다 — 원고는 바꾸지 않음).
+ * ‘골 1:15, 3:10’ 처럼 책 이름 없이 이어지는 장:절은 앞 책으로 본다.
+ */
+export function findMentionSpans(text: string, books: BookName[], limit = 300): MentionSpan[] {
+  const re = mentionRe(books);
+  if (!re) return [];
+  const out: MentionSpan[] = [];
+  const more = /^\s?[,，]\s?(\d{1,3}):(\d{1,3})(?:\s?[-–~]\s?(\d{1,3}))?/;
+  for (const m of text.matchAll(new RegExp(re.source, 'g'))) {
+    const id = bookId(m[1], books);
+    const r = id ? toRange(id, m[2], m[3], m[4], m[5], m[0]) : null;
+    if (!id || !r) continue;
+    let end = m.index! + m[0].length;
+    out.push({ start: m.index!, end, range: r });
+    // 이어지는 장:절 (콜론이 있는 인용 뒤에서만)
+    if (m[3]) {
+      for (let k = 0; k < 12; k++) {
+        const c = more.exec(text.slice(end));
+        if (!c) break;
+        const s = end + c[0].indexOf(c[1]);
+        end += c[0].length;
+        out.push({ start: s, end, range: c[3] ? { book: id, c1: +c[1], v1: +c[2], v2: +c[3] } : { book: id, c1: +c[1], v1: +c[2] } });
+      }
+    }
+    if (out.length >= limit) break;
+  }
+  return out;
+}
+
 /** 본문 속 성경 인용 찾기 (명시 연결이 아니라 '언급' — 관련 후보로만 쓴다). 책 이름 뒤에 숫자가 있어야 인정 */
 export function findMentions(text: string, books: BookName[], limit = 200): ScriptureRange[] {
-  const names = [...new Set(books.flatMap((b) => [b.name, b.short]))].sort((a, b) => b.length - a.length).map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
-  if (!names.length) return [];
-  const re = new RegExp(`(?<![가-힣A-Za-z])(${names.join('|')})\\s?(\\d{1,3})(?:\\s?[:장편]\\s?(\\d{1,3})절?)?(?:\\s?[-–~]\\s?(\\d{1,3})(?:[:]\\s?(\\d{1,3}))?(?:절|장)?)?`, 'g');
+  const re0 = mentionRe(books);
+  if (!re0) return [];
+  const re = new RegExp(re0.source, 'g');
   const out: ScriptureRange[] = [];
   for (const m of text.matchAll(re)) {
     const id = bookId(m[1], books);

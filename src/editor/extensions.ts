@@ -165,6 +165,44 @@ export const RefCard = Node.create({
       ['span', { class: 'ref-card-text' }, a.text || ''],
     ];
   },
+  /**
+   * 편집 화면에서만 오른쪽 위에 ‘빼기 ✕’ 를 붙인다. 지우는 것은 원고에 넣은 이 카드 한 개뿐 —
+   * 설교 자료함의 발췌와 원본 연구는 건드리지 않는다. 저장되는 HTML(renderHTML)에는 단추가 들어가지 않는다.
+   */
+  addNodeView() {
+    return ({ node, getPos, editor, HTMLAttributes }) => {
+      const a = node.attrs as Record<string, string>;
+      const dom = document.createElement('aside');
+      for (const [k, v] of Object.entries(mergeAttributes(HTMLAttributes, { 'data-ref-card': '', class: 'ref-card', contenteditable: 'false' }))) if (v != null) dom.setAttribute(k, String(v));
+      const span = (cls: string, t: string) => {
+        const el = document.createElement('span');
+        el.className = cls;
+        el.textContent = t;
+        return el;
+      };
+      dom.append(span('ref-card-label', '연구 자료'), span('ref-card-title', `${a.title || '제목 없음'}${a.refs ? ` · ${a.refs}` : ''}`), span('ref-card-text', a.text || ''));
+      if (editor.isEditable) {
+        const x = document.createElement('button');
+        x.type = 'button';
+        x.className = 'ref-card-x';
+        x.textContent = '✕';
+        x.setAttribute('aria-label', `원고에서 이 연구 자료 빼기 — ${a.title || '제목 없음'} (자료함과 원본 연구는 그대로)`);
+        x.title = '원고에서 빼기 (자료함·원본 연구는 그대로)';
+        x.addEventListener('mousedown', (e) => (e.preventDefault(), e.stopPropagation()));
+        x.addEventListener('click', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          const pos = typeof getPos === 'function' ? getPos() : undefined;
+          if (typeof pos !== 'number') return;
+          const cur = editor.state.doc.nodeAt(pos);
+          if (cur?.type.name !== 'refCard') return;
+          editor.chain().focus().deleteRange({ from: pos, to: pos + cur.nodeSize }).run();
+        });
+        dom.append(x);
+      }
+      return { dom, ignoreMutation: () => true, stopEvent: (e) => (e.target as HTMLElement).closest?.('.ref-card-x') != null };
+    };
+  },
 });
 
 /**

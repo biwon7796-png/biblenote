@@ -298,6 +298,7 @@ const norm = (t) => t.replace(/\s+/g, ' ').trim();
   });
   await check('주석 모드 — 표·코드·링크 표시, 표는 자기 영역 안 가로 스크롤', async () => {
     await p.click('.mode-btn[data-mode="annotate"]');
+    if (await p.locator('[data-testid="ws-toggle"]:has-text("인라인 보기")').count()) await p.click('[data-testid="ws-toggle"]'); // 연구 작업실(기본) → 기존 인라인 주석
     await p.waitForSelector('.annot');
     await p.click('.mode-extra:has-text("모두 펼치기")');
     const r = await p.locator('.annot:has(.annot-title:text-is("[합성] 붙여넣기")) .annot-body .rt').evaluate((e) => ({ table: e.querySelectorAll('table').length, th: e.querySelectorAll('th').length, pre: e.querySelectorAll('pre').length, display: getComputedStyle(e.querySelector('table')).display, page: document.documentElement.scrollWidth - innerWidth }));

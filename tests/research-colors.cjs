@@ -319,6 +319,7 @@ const read = (p, id) => p.evaluate((id) => {
   console.log('\n[주석 모드 카드]');
   await check('주석 모드: 카드 왼쪽 띠 · 번호가 연구 색, 제목 글자 대비 4.5:1', async () => {
     await p.click('.mode-btn[data-mode="annotate"]').catch(async () => p.click('.mode-btn:nth-child(2)'));
+    if (await p.locator('[data-testid="ws-toggle"]:has-text("인라인 보기")').count()) await p.click('[data-testid="ws-toggle"]'); // 연구 작업실(기본) → 기존 인라인 주석
     await p.waitForSelector('[data-annot]', { timeout: 8000 });
     const r = await p.evaluate(() => [...document.querySelectorAll('[data-annot]')].slice(0, 8).map((e) => {
       const s = getComputedStyle(e);
