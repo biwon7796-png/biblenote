@@ -143,6 +143,44 @@ const audit = (page) =>
       });
     }
 
+    await check(`${vp} · 시편 119편 세 자리 절 번호 (99·100·101·176) — 1단·2단·3단·한 장 맞춤: 줄바꿈·겹침·잘림 없음 · 본문 정렬 유지`, async () => {
+      await goChapter(page, '시편', 119);
+      const out = [];
+      for (const L of ['scroll', 'c2', 'c3', 'fit']) {
+        await setLayout(page, L);
+        const r = await page.evaluate(() => {
+          const bad = [];
+          const m = {};
+          for (const v of [9, 99, 100, 101, 176]) {
+            const el = document.getElementById('v' + v);
+            const n = el.querySelector('.vnum');
+            const rg = document.createRange();
+            rg.selectNodeContents(n);
+            const digits = rg.getBoundingClientRect();
+            const lines = rg.getClientRects().length;
+            const nb = n.getBoundingClientRect();
+            const t = el.querySelector('.verse-line').getClientRects()[0];
+            const lh = parseFloat(getComputedStyle(n).lineHeight);
+            if (n.textContent.trim() !== String(v)) bad.push(`${v}: 번호 ${n.textContent}`);
+            if (lines !== 1 || nb.height > lh * 1.2) bad.push(`${v}: 줄바꿈 ${lines}줄 ${nb.height}px`);
+            if (n.scrollWidth > n.clientWidth + 0.5) bad.push(`${v}: 넘침 ${n.scrollWidth}>${n.clientWidth}`);
+            if (digits.left < nb.left - 0.5) bad.push(`${v}: 왼쪽 잘림`);
+            if (digits.right > t.left - 4) bad.push(`${v}: 본문과 겹침 (간격 ${(t.left - digits.right).toFixed(1)}px)`);
+            m[v] = { gap: t.left - digits.right, indent: t.left - el.getBoundingClientRect().left };
+          }
+          // 본문 들여쓰기는 한 자리·두 자리·세 자리 절이 모두 같다
+          const ind = [...new Set(Object.values(m).map((x) => Math.round(x.indent)))];
+          if (ind.length !== 1) bad.push(`들여쓰기 불일치 ${ind}`);
+          return { bad, gap: Math.min(...Object.values(m).map((x) => x.gap)).toFixed(1), over: document.documentElement.scrollWidth - innerWidth };
+        });
+        assert(r.bad.length === 0 && r.over <= 0, `${L}: ${r.bad.join(', ')} over=${r.over}`);
+        out.push(`${L} 간격≥${r.gap}px`);
+      }
+      const a = await audit(page);
+      assert(a.verses === 176 && a.ordered && a.missing.length === 0 && a.clipped.length === 0 && a.hscroll <= 0, JSON.stringify({ ...a, text: undefined }).slice(0, 200));
+      return out.join(' · ');
+    });
+
     if (vp === '1920x1080') {
       await check('창세기 1장 · 1920×1080 한 장 맞춤 = 한 화면 (1쪽) · 시편 23편도 1쪽 · 시편 119편은 여러 쪽', async () => {
         await setLayout(page, 'fit');

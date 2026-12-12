@@ -106,7 +106,7 @@ export function Chapter(props: Props) {
   const first = props.headings?.get(firstVerse);
 
   return (
-    <article className={`chapter mode-${props.study.mode}`} ref={props.rootRef as React.RefObject<HTMLElement>} lang="ko">
+    <article className={`chapter mode-${props.study.mode}${text.verses.some((v) => v.v >= 100) ? ' num3' : ''}`} ref={props.rootRef as React.RefObject<HTMLElement>} lang="ko">
       <header className="ch-head">
         <h1>
           <span className="ch-book">{props.bookName}</span>
