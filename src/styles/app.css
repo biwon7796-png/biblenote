@@ -154,7 +154,10 @@ button { font: inherit; color: inherit; }
   text-align: right; font-size: calc(var(--fs) * 0.56); line-height: calc(var(--fs) * var(--lh));
   color: color-mix(in srgb, var(--brand) 72%, var(--muted)); font-family: var(--ui); font-weight: 600;
   font-variant-numeric: tabular-nums; cursor: pointer; user-select: none; -webkit-user-select: none;
+  white-space: nowrap; flex-shrink: 0;
 }
+/* 세 자리 절 번호(시편 119편 등)가 있는 장은 절 번호 자리를 넓힌다 — 글자 크기에 맞춰 늘어난다 */
+.chapter.num3 { --gut: max(2.1rem, calc(var(--fs) * 1.1 + 0.85rem)); }
 .vt { -webkit-tap-highlight-color: transparent; }
 .ul {
   text-decoration-line: underline;
@@ -419,6 +422,7 @@ button { font: inherit; color: inherit; }
   .page { padding: 0 18px 0 12px; }
   .chapter { padding-top: 36px; }
   .vnum { padding-right: 0.55rem; }
+  .chapter.num3 { --gut: max(1.55rem, calc(var(--fs) * 1.1 + 0.55rem)); }
   .tb-inner { padding: 0 6px 0 14px; gap: 0; }
   .tb-title { font-size: 16px; }
   .tb-wordmark { display: none; }
