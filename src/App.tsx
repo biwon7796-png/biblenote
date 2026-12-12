@@ -123,6 +123,7 @@ export default function App() {
   /** 주석 작업실 화면 단계: 1280px 이상 3단 · 768px 이상 2단(연결 패널은 펼침 서랍) · 그 아래 화면 전환 */
   const wsDesk = useMedia('(min-width: 1280px)');
   const wsWide = useMedia('(min-width: 768px)');
+  const touchPhone = useMedia('(pointer: coarse)');
   /** 아주 좁은 화면: 머리 막대의 ? 단추 대신 설정 안에서 사용 안내 */
   const narrow = useMedia('(max-width: 400px)');
   const [studyOverlay, setStudyOverlay] = useState(false);
@@ -641,7 +642,11 @@ export default function App() {
   const aw: AnnotWorkspacePrefs = s.annotWs ?? {};
   const setAw = useCallback((p: Partial<AnnotWorkspacePrefs>) => update({ annotWs: { ...(settingsRef.current?.annotWs ?? {}), ...p } }, true), [update]);
   const wsTier: 'desk' | 'tablet' | 'phone' = wsDesk ? 'desk' : wsWide ? 'tablet' : 'phone';
-  const wsOn = mode === 'annotate' && !pure && ((wsTier === 'phone' ? aw.phone ?? 'inline' : aw.wide ?? 'workspace') === 'workspace');
+  // 넓은 화면은 언제나 3단 작업실로 연다 — 인라인 보기 선택은 이 탭에서만 유지(예전에 저장된 inline 값은 따르지 않는다).
+  // 좁은 창이라도 터치 기기가 아니면(데스크톱 창을 반으로 줄인 경우) 작업실을 기본으로, 휴대폰은 기존 인라인 그대로.
+  const [wsInlineWide, setWsInlineWide] = useState(() => { try { return sessionStorage.getItem('bn-annot-inline') === '1'; } catch { return false; } });
+  const wsPhoneView = aw.phone ?? (touchPhone ? 'inline' : 'workspace');
+  const wsOn = mode === 'annotate' && !pure && (wsTier === 'phone' ? wsPhoneView === 'workspace' : !wsInlineWide);
   const wsTab: AnnotWsTab = aw.tab ?? 'core';
   const [wsFocus, setWsFocus] = useState<number[]>([]);
   const [wsStudyId, setWsStudyId] = useState<string | null>(null);
@@ -1594,7 +1599,12 @@ export default function App() {
           data-testid="ws-toggle"
           aria-pressed={wsOn}
           title={wsOn ? '기존 인라인 주석 보기로' : '성경 · 주석 · 연구 연결 3단 작업실로'}
-          onClick={() => (setWsZen(false), setAw(wsTier === 'phone' ? { phone: wsOn ? 'inline' : 'workspace' } : { wide: wsOn ? 'inline' : 'workspace' }))}
+          onClick={() => {
+            setWsZen(false);
+            if (wsTier === 'phone') return setAw({ phone: wsOn ? 'inline' : 'workspace' });
+            try { sessionStorage.setItem('bn-annot-inline', wsOn ? '1' : '0'); } catch { /* 저장 불가 — 이번 화면만 */ }
+            setWsInlineWide(wsOn);
+          }}
         >
           {wsOn ? '인라인 보기' : '연구 작업실'}
         </button>

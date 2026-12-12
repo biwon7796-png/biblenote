@@ -471,6 +471,32 @@ const bodyTop = (page, sel) =>
     return `인라인 카드 ${n}개 · 펼침 정상 · 다시 작업실`;
   });
 
+  await check('예전에 저장된 인라인 보기 설정이 있어도 데스크톱은 새 탭에서 3단 작업실로 연다 · 인라인 선택은 그 탭에서만 유지', async () => {
+    await page.click('[data-testid="ws-toggle"]');
+    await page.waitForSelector('.annot');
+    await page.waitForTimeout(600);
+    await page.evaluate(() => new Promise((res, rej) => {
+      const r = indexedDB.open('bible-study-notes');
+      r.onsuccess = () => { const tx = r.result.transaction('meta', 'readwrite'); const st = tx.objectStore('meta'); const g = st.get('settings');
+        g.onsuccess = () => { const v = g.result; v.value.annotWs = { ...(v.value.annotWs ?? {}), wide: 'inline' }; v.value.mode = 'annotate'; st.put(v); };
+        tx.oncomplete = () => { r.result.close(); res(); }; tx.onerror = () => rej(tx.error); };
+      r.onerror = () => rej(r.error);
+    }));
+    await page.reload();
+    await page.waitForSelector('.verse');
+    const sameTab = await page.locator('[data-testid="ws-center"]').count();
+    const p2 = await page.context().newPage();
+    await p2.goto(URL);
+    await p2.waitForSelector('.verse');
+    if (!(await p2.locator('.layout.annot-ws').count())) await p2.click('.mode-btn[data-mode="annotate"]');
+    await p2.waitForSelector('[data-testid="ws-center"]');
+    await p2.close();
+    await page.click('[data-testid="ws-toggle"]');
+    await page.waitForSelector('[data-testid="ws-center"]');
+    assert(sameTab === 0, `같은 탭 인라인 유지 실패 ${sameTab}`);
+    return '새 탭 = 작업실 · 같은 탭 = 인라인 유지';
+  });
+
   await check('편집기에서 열기 → 연구 모드 기존 편집기 (같은 연구 id)', async () => {
     await iconClick(page, 26);
     if (await page.locator('.ws-item').count()) await page.click(`.ws-item[data-ws-study="${roles.A}"]`);
