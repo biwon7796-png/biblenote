@@ -443,3 +443,16 @@ body.pulpit-open { overflow: hidden; }
 .sm-ref-outline li { padding: 2px 0 12px 12px; border-left: 3px solid var(--rc, var(--rule-strong)); margin-bottom: 10px; }
 .sm-ref-outline h4 { margin: 0 0 4px; font-size: 13.5px; font-weight: 600; }
 .sm-ref-outline li p { margin: 0; font-family: var(--serif); font-size: 13.5px; line-height: 1.85; white-space: pre-wrap; word-break: keep-all; user-select: text; }
+
+/* ── 왼쪽 패널: 연구 목록 · 연구 전문 (플로팅 창 대신 패널 안에서) ── */
+.sm-ref-listbtn { width: 28px; height: 28px; font-size: 14px; margin-right: 4px; color: var(--muted); }
+.sm-ref-listbtn.on { color: var(--brand); }
+.sm-ref-tabs { overflow-x: auto; scrollbar-width: none; }
+.sm-ref-studies li + li { border-top: 1px solid var(--rule); }
+.sm-ref-study { display: flex; flex-direction: column; gap: 2px; width: 100%; padding: 9px 2px; border: 0; background: none; text-align: left; font: inherit; cursor: pointer; color: var(--ink); }
+.sm-ref-study b { font-weight: 600; font-size: 14.5px; line-height: 1.45; }
+.sm-ref-study span { font-family: var(--ui); font-size: 12px; color: var(--muted); }
+.sm-ref-study:hover b { color: var(--brand); }
+.sm-ref-num { font-family: var(--ui); font-size: 11px; color: var(--brand); margin-right: 6px; font-weight: 600; }
+.sm-peek.inline { width: auto; max-height: none; overflow: visible; background: none; border-radius: 0; box-shadow: none; padding: 0; border-top: 3px solid var(--rc, var(--brand)); padding-top: 8px; }
+.sm-peek.inline .sm-peek-body { font-size: 15.5px; }
