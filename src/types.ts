@@ -153,7 +153,7 @@ export interface Settings {
     /** 집중 보기 전 구성 (집중을 끝내면 돌아갈 곳) */
     prev?: 'three' | 'two' | 'refs';
     /** 왼쪽 자료 패널에 펼친 것 — 설교 목록 · 자료함 · 개요 */
-    ref?: 'list' | 'materials' | 'outline';
+    ref?: 'list' | 'studies' | 'study' | 'materials' | 'outline';
   };
   /** 주석 모드 표시: all · personal(개인 연구만) · library(서재 자료만) · none · type:<유형> · res:<자료 id> */
   annotFilter: string;

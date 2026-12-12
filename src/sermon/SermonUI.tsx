@@ -263,7 +263,7 @@ export function SermonSidebar(p: {
 // 오른쪽: 설교 작업실 (기본 정보 · 자료함 · 개요 · 원고)
 // ════════════════════════════════════════════════════════════════
 export type WorkView = 'three' | 'two' | 'refs' | 'focus';
-export type RefTab = 'list' | 'materials' | 'outline';
+export type RefTab = 'list' | 'studies' | 'study' | 'materials' | 'outline';
 /** 작성 화면 구성 — 자료(왼쪽) · 성경(가운데) · 작성(오른쪽) 조합 */
 export const VIEWS: { v: WorkView; label: string; cols: ('r' | 'b' | 'w')[] }[] = [
   { v: 'focus', label: '작성만', cols: ['w'] },
@@ -986,12 +986,13 @@ export function StudyPeek(p: {
   onAdd: () => void;
   onOpenResearch: () => void;
   onClose: () => void;
+  /** 왼쪽 패널 안에 전문으로 (플로팅 창 없이) */
+  inline?: boolean;
 }): ReactNode {
   useEscape(p.onClose);
   const html = p.note ? richForPrint(p.note.rich) : null;
-  return (
-    <div className="modal-backdrop" onClick={(e) => e.target === e.currentTarget && p.onClose()}>
-      <div className="sm-peek" role="dialog" aria-modal="true" aria-label="연구 노트 열람" style={p.note ? { ['--rc' as string]: paint(studyColor(p.note)) } : undefined}>
+  const body = (
+      <div className={`sm-peek ${p.inline ? 'inline' : ''}`} role={p.inline ? 'region' : 'dialog'} aria-modal={p.inline ? undefined : true} aria-label="연구 노트 열람" data-peek-study={p.note?.id ?? p.missingId ?? ''} style={p.note ? { ['--rc' as string]: paint(studyColor(p.note)) } : undefined}>
         <div className="sm-peek-head">
           <span className="rx-kicker">연구 노트 {numText(p.num)}</span>
           <span className="rx-spacer" />
@@ -1024,8 +1025,8 @@ export function StudyPeek(p: {
           <p className="sm-source broken">⚠ 원본 연구 노트가 삭제되어 연결이 끊겼습니다 (id {p.missingId}). 설교 원고의 발췌는 그대로 보존됩니다.</p>
         )}
       </div>
-    </div>
   );
+  return p.inline ? body : <div className="modal-backdrop" onClick={(e) => e.target === e.currentTarget && p.onClose()}>{body}</div>;
 }
 
 // ════════════════════════════════════════════════════════════════
@@ -1042,6 +1043,10 @@ export function SermonRefPanel(p: {
   onOpenResource?: (id: string) => void;
   onOpenIdea?: (id: string) => void;
   onFold: () => void;
+  /** 연구 목록: 이 장의 연구 · 설교 본문과 관련된 연구 */
+  studies?: { id: string; title: string; label: string; num: string; why: string }[];
+  /** 연구 전문 (선택한 연구 노트 — 기존 열람 화면을 패널 안에) */
+  study?: ReactNode;
 }) {
   const s = p.sermon;
   const tab = s ? p.tab : 'list';
@@ -1049,11 +1054,15 @@ export function SermonRefPanel(p: {
     <div className="sm-refpanel" data-ref-tab={tab}>
       {s && (
         <div className="sm-ref-tabs" role="tablist" aria-label="왼쪽 자료 패널">
+          <button type="button" className={`icon-btn sm-ref-listbtn ${tab === 'list' ? 'on' : ''}`} data-ref-tab="list" aria-pressed={tab === 'list'} aria-label="설교 목록" title="설교 목록 (필요할 때만 펼치기)" onClick={() => p.setTab(tab === 'list' ? 'studies' : 'list')}>
+            ☰
+          </button>
           {(
             [
-              ['list', '설교 목록'],
-              ['materials', `자료함 ${s.materials.length}`],
+              ['studies', `연구 목록 ${p.studies?.length ?? 0}`],
+              ['study', '연구 전문'],
               ['outline', `개요 ${s.outline.length}`],
+              ['materials', `자료함 ${s.materials.length}`],
             ] as const
           ).map(([k, l]) => (
             <button key={k} type="button" role="tab" aria-selected={tab === k} className={`sm-ref-tab ${tab === k ? 'on' : ''}`} data-ref-tab={k} onClick={() => p.setTab(k)}>
@@ -1070,6 +1079,23 @@ export function SermonRefPanel(p: {
       )}
       {tab === 'list' ? (
         p.list
+      ) : tab === 'studies' && s ? (
+        p.studies?.length ? (
+          <ol className="sm-ref-scroll sm-ref-studies" aria-label="연구 목록">
+            {p.studies.map((n) => (
+              <li key={n.id}>
+                <button type="button" className="sm-ref-study" data-ref-study={n.id} onClick={() => p.onPeekStudy(n.id)}>
+                  <b>{n.num && <span className="sm-ref-num">{n.num}</span>}{n.title || '제목 없음'}</b>
+                  <span>{n.label}{n.why && ` · ${n.why}`}</span>
+                </button>
+              </li>
+            ))}
+          </ol>
+        ) : (
+          <p className="sm-ref-empty">이 장이나 설교 본문에 연결된 연구가 없습니다.</p>
+        )
+      ) : tab === 'study' && s ? (
+        <div className="sm-ref-scroll sm-ref-study-full">{p.study ?? <p className="sm-ref-empty">연구 목록이나 성경 본문의 연구 표시에서 연구를 고르면 전문이 여기 펼쳐집니다.</p>}</div>
       ) : tab === 'materials' && s ? (
         <RefMaterials refLabel={p.refLabel} onPeekStudy={p.onPeekStudy} onOpenResource={p.onOpenResource} onOpenIdea={p.onOpenIdea} sermon={s} />
       ) : s ? (

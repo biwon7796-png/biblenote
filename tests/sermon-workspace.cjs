@@ -229,13 +229,15 @@ const VIEWS = ['focus', 'two', 'refs', 'three'];
     const t = await m1.innerText();
     assert(t.includes('설교용 발췌 문장') && t.includes('원본과 따로 저장') && t.includes('서론에서 인용'), t);
     await m1.locator('button:has-text("원본 열람")').click();
-    await page.waitForSelector('.sm-peek');
-    const peek = await page.locator('.sm-peek').innerText();
+    // 플로팅 창 없이 왼쪽 패널 ‘연구 전문’ 탭에 펼쳐진다
+    await page.waitForSelector('.sm-refpanel[data-ref-tab="study"] .sm-peek.inline');
+    const peek = await page.locator('.sm-peek.inline').innerText();
     assert(peek.includes('원본 연구') && peek.includes('고치면 안 됨'), peek);
+    assert((await page.locator('.modal-backdrop .sm-peek').count()) === 0, '플로팅 창이 열림');
     await page.screenshot({ path: path.join(OUT, 'manuscript-refs-materials-peek.png') });
-    await page.keyboard.press('Escape');
-    await page.waitForSelector('.sm-peek', { state: 'detached' });
-    return '발췌 표시 · 원본 열람';
+    await page.click('.sm-ref-tab[data-ref-tab="materials"]');
+    await page.waitForSelector('.sm-ref-mat');
+    return '발췌 표시 · 원본 열람(왼쪽 패널 전문)';
   });
 
   await check('구성·왼쪽 패널 선택을 기억 (새로고침 뒤 자료+작성 · 자료함 그대로)', async () => {
@@ -245,6 +247,46 @@ const VIEWS = ['focus', 'two', 'refs', 'three'];
     await page.waitForSelector('.sm-ref-mat');
     await expectLayout(page, 'refs');
     return 'view=refs · ref=materials';
+  });
+
+  await check('3단 기본 너비 30:30:40 (왼쪽 연구·개요 / 가운데 성경 / 오른쪽 작성) · 연구 목록 → 왼쪽 패널에 전문 · 탭을 바꿔도 원고 내용·커서 그대로', async () => {
+    await setView(page, 'three');
+    await tab(page, 'manuscript');
+    const p = await expectLayout(page, 'three');
+    const r = [p.side.w, p.page.w, p.work.w].map((w) => w / p.vw);
+    assert(Math.abs(r[0] - 0.3) < 0.03 && Math.abs(r[1] - 0.3) < 0.03 && Math.abs(r[2] - 0.4) < 0.03, r.map((x) => x.toFixed(2)).join(':'));
+    await page.click(ms);
+    await page.keyboard.press('Control+End');
+    await page.keyboard.type('AAA');
+    await page.keyboard.press('ArrowLeft');
+    await page.click('.sm-ref-tab[data-ref-tab="studies"]');
+    await page.click('.sm-ref-study[data-ref-study="t-ws"]');
+    await page.waitForSelector('.sm-refpanel[data-ref-tab="study"] .sm-peek.inline[data-peek-study="t-ws"]');
+    assert((await page.locator('.modal-backdrop').count()) === 0, '플로팅 창이 열림');
+    const full = await page.locator('.sm-peek.inline .sm-peek-body').innerText();
+    await page.click('.sm-ref-tab[data-ref-tab="outline"]');
+    await page.waitForSelector('.sm-refpanel[data-ref-tab="outline"]');
+    await page.click('.sm-ref-tab[data-ref-tab="study"]');
+    await page.waitForSelector('.sm-peek.inline[data-peek-study="t-ws"]');
+    // 설교 목록은 필요할 때만 (☰)
+    await page.click('.sm-ref-listbtn');
+    await page.waitForSelector('.sm-refpanel[data-ref-tab="list"]');
+    await page.click('.sm-ref-listbtn');
+    await page.waitForSelector('.sm-refpanel[data-ref-tab="studies"]');
+    await page.focus(ms);
+    await page.keyboard.type('Z');
+    const txt = await page.locator(ms).innerText();
+    assert(txt.includes('AAZA'), `커서 위치 바뀜: …${txt.slice(-30)}`);
+    await until(page, async () => (await active(page))?.manuscript?.body?.includes('AAZA'), '원고 저장');
+    const independent = await page.evaluate(() => {
+      const a = document.querySelector('.sm-ref-scroll');
+      return a && getComputedStyle(a).overflowY === 'auto';
+    });
+    assert(full.includes('고치면 안 됨') && independent, `${full} / ${independent}`);
+    await page.screenshot({ path: path.join(OUT, 'three-30-30-40-study-inline.png') });
+    await page.click('.sm-ref-tab[data-ref-tab="materials"]');
+    await setView(page, 'refs'); // 다음 시험의 출발점(자료+작성) 그대로
+    return `${r.map((x) => Math.round(x * 100)).join(':')} · 전문 왼쪽 · 커서·저장 유지`;
   });
 
   await check('집중 보기는 이전 구성을 기억하고, 왼쪽 패널 ‹ 접기는 성경+작성으로', async () => {

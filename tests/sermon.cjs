@@ -129,7 +129,7 @@ const ms = '.sm-ms-scroll .ProseMirror';
     return `진입 후 로드: ${after.join(', ')}`;
   });
 
-  await check('3단 배치 (설교 탐색기 25% · 본문 35% · 작업실 40%)', async () => {
+  await check('3단 배치 (왼쪽 연구·개요 30% · 본문 30% · 작업실 40%)', async () => {
     const w = await page.evaluate(() => ({
       l: document.querySelector('.sm-side-wrap').getBoundingClientRect().width,
       c: document.querySelector('.layout.sermon > .page').getBoundingClientRect().width,
@@ -137,7 +137,7 @@ const ms = '.sm-ms-scroll .ProseMirror';
     }));
     const t = w.l + w.c + w.r;
     const pct = [w.l, w.c, w.r].map((x) => Math.round((x / t) * 100));
-    assert(Math.abs(pct[0] - 25) <= 3 && Math.abs(pct[2] - 40) <= 3, JSON.stringify(pct));
+    assert(Math.abs(pct[0] - 30) <= 3 && Math.abs(pct[1] - 30) <= 3 && Math.abs(pct[2] - 40) <= 3, JSON.stringify(pct));
     assert((await overflow(page)) <= 0, '가로 넘침');
     return `${pct.join('% / ')}%`;
   });
@@ -146,6 +146,9 @@ const ms = '.sm-ms-scroll .ProseMirror';
   await check('새 설교 — 필수 입력 없이 생성 · 고유 ID · 즉시 저장', async () => {
     await page.click('.sm-new');
     await page.waitForSelector('[data-sermon-work]');
+    // 설교 목록은 필요할 때만 펼친다 (왼쪽 ☰) — 이후 시험은 목록을 펴 둔 채 진행
+    await page.click('.sm-ref-listbtn');
+    await page.waitForSelector('.sm-refpanel[data-ref-tab="list"] .sm-item');
     await settle(page);
     const all = await sermonsOf(page);
     assert(all.length === 1, `개수 ${all.length}`);
@@ -942,6 +945,7 @@ const ms = '.sm-ms-scroll .ProseMirror';
       await clickVnum(ip, 16);
       await ip.click('.sm-sel-bar button:has-text("새 설교")');
       await ip.waitForSelector('[data-sermon-work]');
+      if (await ip.locator('.sm-ref-listbtn:not(.on)').count()) await ip.click('.sm-ref-listbtn'); // 설교 목록은 필요할 때만
       await ip.fill('.sm-title', '[테스트] 독립성 확인');
       await ip.click('.sm-related li[data-related="t-overlap"] .sm-add');
       await ip.click('.sm-related li[data-related="t-chapter"] .sm-add');
@@ -985,6 +989,7 @@ const ms = '.sm-ms-scroll .ProseMirror';
       await clickVnum(ip, 16);
       await ip.click('.sm-sel-bar button:has-text("새 설교")');
       await ip.waitForSelector('[data-sermon-work]');
+      if (await ip.locator('.sm-ref-listbtn:not(.on)').count()) await ip.click('.sm-ref-listbtn'); // 설교 목록은 필요할 때만
       await ip.click('.sm-related li[data-related="t-overlap"] .sm-add');
       await ip.click('.sm-related li[data-related="t-range"] .sm-add');
       await settle(ip, 600);
