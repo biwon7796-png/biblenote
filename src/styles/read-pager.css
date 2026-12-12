@@ -1,0 +1,66 @@
+/* ─────────────────────────────────────────────────────────────
+   성경 읽기 — 여러 단 · 한 장 맞춤 · 페이지 넘김 (데스크톱 읽기 모드)
+   본문 DOM 은 그대로, CSS 다단으로만 배치한다. 1단(기본)은 기존 화면 그대로.
+   ───────────────────────────────────────────────────────────── */
+.chapter.paged {
+  --fs: var(--pg-fs); --lh: var(--pg-lh);
+  max-width: var(--pg-w); padding-top: 14px;
+}
+/* 장 머리는 한 줄로 줄여 본문 자리를 넓힌다 (저작권 표기는 작게 유지) */
+.chapter.paged .ch-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; text-align: left; margin: 0 0 10px; padding: 0 0 8px; border-bottom: 1px solid var(--rule); }
+.chapter.paged .ch-head h1 { display: flex; align-items: baseline; gap: 8px; }
+.chapter.paged .ch-book { font-size: 15px; letter-spacing: 0.18em; padding: 0; }
+.chapter.paged .ch-num { font-size: 26px; line-height: 1; }
+.chapter.paged .ch-unit { font-size: 15px; }
+.chapter.paged .ch-head .ch-listen, .chapter.paged .ch-head .ch-other { margin: 0; }
+.chapter.paged .ch-notice { margin: 0 0 0 auto; font-size: 11px; }
+.chapter.paged .ch-hint, .chapter.paged .ch-foot, .chapter.paged .research-history { display: none; }
+.chapter.paged .superscription { margin-bottom: 0.4em; }
+
+.chapter.paged .verses {
+  height: var(--pg-h); overflow: hidden; overscroll-behavior: contain;
+  column-count: var(--pg-cols); column-gap: calc(var(--fs) * 2); column-fill: auto;
+  column-rule: 1px solid var(--rule);
+}
+.chapter.paged.pg-balance .verses { column-fill: balance; }
+/* 가능한 한 절 중간에서 단이 나뉘지 않게 · 문학 제목은 다음 절과 붙여 둔다 */
+.chapter.paged .verse { break-inside: avoid; }
+.chapter.paged .lit-heads { break-after: avoid; break-inside: avoid; }
+.chapter.paged .verses > .lit-heads:first-child { margin-top: 0; }
+
+/* 아래 막대 */
+.rl-bar {
+  position: fixed; z-index: 30; left: 0; right: 0; bottom: 0; height: 48px;
+  display: flex; align-items: center; gap: 14px; padding: 0 18px;
+  background: color-mix(in srgb, var(--paper) 94%, transparent); border-top: 1px solid var(--rule);
+  font-family: var(--ui); font-size: 13px; color: var(--ink-2);
+  backdrop-filter: blur(6px);
+}
+.layout.with-panel .rl-bar { right: clamp(320px, 30vw, 420px); }
+.rl-side { flex: 1; min-width: 0; display: flex; }
+.rl-side.end { justify-content: flex-end; }
+.rl-ch { border: 0; background: none; font: inherit; color: var(--ink-2); cursor: pointer; padding: 6px 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rl-ch:hover { color: var(--brand); }
+.rl-pages, .rl-type { display: inline-flex; align-items: center; gap: 2px; }
+.rl-btn {
+  min-width: 30px; height: 30px; border: 0; border-radius: 7px; background: none; font: inherit; font-size: 15px;
+  color: var(--ink-2); cursor: pointer; padding: 0 6px; display: inline-flex; align-items: center; justify-content: center;
+}
+.rl-btn small { font-size: 11px; margin-left: 1px; }
+.rl-btn:hover:not(:disabled) { color: var(--brand); background: color-mix(in srgb, var(--brand) 8%, transparent); }
+.rl-btn:disabled { color: var(--faint); cursor: default; }
+.rl-pnum { min-width: 4.2em; text-align: center; font-variant-numeric: tabular-nums; color: var(--ink); }
+.rl-val { min-width: 2.4em; text-align: center; font-variant-numeric: tabular-nums; font-size: 12px; color: var(--muted); }
+.rl-type { padding-left: 10px; border-left: 1px solid var(--rule); }
+
+.rl-switch { display: inline-flex; align-items: center; gap: 1px; font-family: var(--ui); }
+.rl-opt { border: 0; background: none; font: inherit; font-size: 12.5px; color: var(--muted); padding: 4px 8px; border-radius: 6px; cursor: pointer; white-space: nowrap; }
+.rl-opt:hover { color: var(--ink); }
+.rl-opt.on { color: var(--brand); font-weight: 600; background: color-mix(in srgb, var(--brand) 8%, transparent); }
+/* 1단(기본)일 때는 장 머리에 작게 */
+.ch-head .rl-switch { margin: 8px 6px 0; vertical-align: middle; }
+.chapter.paged .ch-head .rl-switch { display: none; }
+@media (max-width: 1100px) { .rl-type { display: none; } }
+@media print { .rl-bar, .rl-switch { display: none !important; } .chapter.paged .verses { height: auto; overflow: visible; column-count: 1; } }
+.pg-tail { display: none; }
+.chapter.paged.pg-multi .pg-tail { display: block; height: calc(var(--pg-h) * var(--pg-cols)); break-inside: auto; }

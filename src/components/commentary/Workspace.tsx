@@ -14,10 +14,11 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { AnnotWsTab, StudyNote, StudySource, Underline, VerseNote } from '../../types';
 import type { ScriptureRange } from '../../library/model';
+import type { MentionSpan } from '../../library/parse';
 import type { SourceItem } from '../../editor/sourceLink';
 import { richForPrint } from '../../editor/format';
 import { numText, paint } from '../../lib/refs';
-import { deepMarker, coreMarker, outlineOf, type OutlineItem } from '../../lib/studyOutline';
+import { deepMarker, coreMarker, markerKind, outlineOf, type OutlineItem } from '../../lib/studyOutline';
 import { NoteItem } from '../Chapter';
 
 export const WS_TABS: { id: AnnotWsTab; label: string }[] = [
@@ -43,12 +44,89 @@ export interface WsVerseNotes {
   notes: VerseNote[];
 }
 
-const Book = () => (
-  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" aria-hidden="true">
-    <path d="M3 5.5c3-1.3 6-1.3 9 .6 3-1.9 6-1.9 9-.6v13c-3-1.3-6-1.3-9 .6-3-1.9-6-1.9-9-.6z" />
-    <path d="M12 6v13" />
+const Svg = (p: { size?: number; children: React.ReactNode }) => (
+  <svg width={p.size ?? 14} height={p.size ?? 14} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    {p.children}
   </svg>
 );
+const Book = (p: { size?: number }) => (
+  <Svg size={p.size ?? 13}>
+    <path d="M3 5.5c3-1.3 6-1.3 9 .6 3-1.9 6-1.9 9-.6v13c-3-1.3-6-1.3-9 .6-3-1.9-6-1.9-9-.6z" />
+    <path d="M12 6v13" />
+  </Svg>
+);
+/** 작은 선 아이콘 (연결 패널 · 도구) */
+export const WsIcon = {
+  related: () => (
+    <Svg>
+      <circle cx="6" cy="12" r="2.4" />
+      <circle cx="18" cy="6" r="2.4" />
+      <circle cx="18" cy="18" r="2.4" />
+      <path d="M8.2 10.9l7.6-3.8M8.2 13.1l7.6 3.8" />
+    </Svg>
+  ),
+  backlinks: () => (
+    <Svg>
+      <path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1.2 1.2" />
+      <path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1.2-1.2" />
+    </Svg>
+  ),
+  verses: () => <Book size={14} />,
+  xrefs: () => (
+    <Svg>
+      <path d="M4 20h4L19 9l-4-4L4 16z" />
+      <path d="M13.5 6.5l4 4" />
+    </Svg>
+  ),
+  sources: () => (
+    <Svg>
+      <path d="M14 4h6v6" />
+      <path d="M20 4l-9 9" />
+      <path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" />
+    </Svg>
+  ),
+  tags: () => (
+    <Svg>
+      <path d="M5 9h14M5 15h14M10 4L8 20M16 4l-2 16" />
+    </Svg>
+  ),
+  toc: () => (
+    <Svg size={16}>
+      <path d="M9 6h11M9 12h11M9 18h11" />
+      <circle cx="4.5" cy="6" r="0.6" fill="currentColor" />
+      <circle cx="4.5" cy="12" r="0.6" fill="currentColor" />
+      <circle cx="4.5" cy="18" r="0.6" fill="currentColor" />
+    </Svg>
+  ),
+  expand: () => (
+    <Svg size={16}>
+      <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
+    </Svg>
+  ),
+  shrink: () => (
+    <Svg size={16}>
+      <path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" />
+    </Svg>
+  ),
+  list: () => (
+    <Svg size={16}>
+      <rect x="4" y="4" width="16" height="16" rx="2" />
+      <path d="M8 9h8M8 12h8M8 15h5" />
+    </Svg>
+  ),
+  chev: (p: { dir: 'up' | 'down' | 'left' | 'right' }) => (
+    <Svg size={15}>
+      <path d={{ up: 'M6 15l6-6 6 6', down: 'M6 9l6 6 6-6', left: 'M15 6l-6 6 6 6', right: 'M9 6l6 6-6 6' }[p.dir]} />
+    </Svg>
+  ),
+  ext: () => (
+    <Svg size={13}>
+      <path d="M14 4h6v6" />
+      <path d="M20 4l-9 9" />
+      <path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" />
+    </Svg>
+  ),
+};
 
 /** 절 끝의 작은 연구 표시 (본문 패널) */
 export function VerseStudyIcon(p: { verse: number; count: number; on: boolean; onClick: (verse: number) => void }) {
@@ -110,6 +188,9 @@ interface CenterProps {
   linksOpen?: boolean;
   /** ‘주석 표시’ 고르기로 개인 연구를 숨긴 경우의 안내 */
   filterNote?: string;
+  /** 원고 속 성경 인용 위치 (화면에서만 연결로 보여 준다) */
+  findRefs?: ((text: string) => MentionSpan[]) | null;
+  onVerseRef?: (r: ScriptureRange) => void;
 }
 
 const FS_MIN = 13;
@@ -123,9 +204,30 @@ export function CommentaryCenter(p: CenterProps) {
   const [noMarker, setNoMarker] = useState(false);
   const html = useMemo(() => (p.open ? richForPrint(p.open.rich) : null), [p.open]);
 
+  const [infoOpen, setInfoOpen] = useState(false);
+  useEffect(() => setInfoOpen(false), [p.open?.id]);
+  // 화면 조판만 다듬는다 (저장된 원고는 그대로): 표는 가로 스크롤 틀에 넣어 폭을 채우고, 표지 문단 · 관주 문단에 표시를 붙이고,
+  // 원고 속 성경 인용(창 1:26–27 등)은 누르면 본문으로 가는 연결로 보여 준다. 글자는 하나도 바꾸지 않는다.
   useLayoutEffect(() => {
-    setOutline(outlineOf(rt.current));
-  }, [html]);
+    const root = rt.current;
+    if (root && html) {
+      for (const t of root.querySelectorAll('table')) {
+        if (t.parentElement?.classList.contains('ws-table')) continue;
+        const w = document.createElement('div');
+        w.className = 'ws-table';
+        t.replaceWith(w);
+        w.appendChild(t);
+      }
+      for (const el of root.querySelectorAll('p, h1, h2, h3, h4')) {
+        const t = (el.textContent ?? '').trim();
+        if (markerKind(t)) el.classList.add('ws-marker');
+        else if (el.tagName === 'P' && /^(관주|참조 구절|관련 구절)\s*[:：]/.test(t)) el.classList.add('ws-xref-p');
+      }
+      if (p.findRefs && !root.querySelector('a.ws-vref')) linkRefs(root, p.findRefs);
+    }
+    setOutline(outlineOf(root));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [html, p.findRefs]);
 
   const scrollTo = (el: Element | null, flash = false) => {
     const box = body.current;
@@ -134,9 +236,7 @@ export function CommentaryCenter(p: CenterProps) {
       box.scrollTop = 0;
       return;
     }
-    // 고정된 읽기 도구 줄 아래로 (표지 · 제목이 도구 줄에 가리지 않게)
-    const bar = (box.querySelector('.ws-reader-bar') as HTMLElement | null)?.offsetHeight ?? 0;
-    const top = (el as HTMLElement).getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop - bar - 14;
+    const top = (el as HTMLElement).getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop - 18;
     box.scrollTop = Math.max(0, top);
     if (flash) {
       el.classList.remove('ws-flash');
@@ -177,6 +277,12 @@ export function CommentaryCenter(p: CenterProps) {
   const onBodyClick = (e: React.MouseEvent) => {
     const a = (e.target as Element).closest?.('a') as HTMLAnchorElement | null;
     if (!a || !rt.current?.contains(a)) return;
+    if (a.classList.contains('ws-vref')) {
+      e.preventDefault();
+      const r = a.getAttribute('data-ws-ref');
+      if (r && p.onVerseRef) p.onVerseRef(JSON.parse(r) as ScriptureRange);
+      return;
+    }
     const bn = a.getAttribute('data-bn');
     if (bn) {
       const m = /^study\/([A-Za-z0-9_-]{1,64})$/.exec(bn);
@@ -203,6 +309,11 @@ export function CommentaryCenter(p: CenterProps) {
     };
   }, [n]);
   const fmtDate = (s?: string) => (s ? new Date(s).toLocaleString('ko-KR', { dateStyle: 'medium', timeStyle: 'short' }) : '—');
+  const fmtDay = (s?: string) => {
+    if (!s) return '';
+    const d = new Date(s);
+    return Number.isNaN(+d) ? '' : `${d.getFullYear()}. ${String(d.getMonth() + 1).padStart(2, '0')}. ${String(d.getDate()).padStart(2, '0')}`;
+  };
 
   const tabs = (
     <div className="ws-tabs" role="tablist" aria-label="주석 · 연구">
@@ -218,10 +329,21 @@ export function CommentaryCenter(p: CenterProps) {
     <div className="ws-list" data-testid="ws-list">
       <div className="ws-list-head">
         <h3>{p.listTitle}</h3>
-        <span className="ws-count">{p.studies.length}편</span>
+        <span className="ws-pill">{p.studies.length}</span>
+        <span className="ws-spacer" />
+        {p.rangeLabel && (
+          <span className="ws-range" data-testid="ws-range">
+            {p.rangeLabel}
+            {p.onClearRange && (
+              <button type="button" className="ws-x" aria-label="범위 해제" title="범위 해제 — 장 전체" onClick={p.onClearRange}>
+                ✕
+              </button>
+            )}
+          </span>
+        )}
         {p.onClearList && (
           <button type="button" className="ws-text-btn" onClick={p.onClearList}>
-            해제
+            주제어 해제
           </button>
         )}
       </div>
@@ -302,64 +424,27 @@ export function CommentaryCenter(p: CenterProps) {
 
   const reader = n && (
     <article className="ws-reader" style={{ ['--rc' as string]: paint(p.colorOf(n)) }} data-ws-open={n.id}>
-      <div className="ws-reader-bar">
-        <button type="button" className="ws-icon" aria-label="이전 연구" title="이전 (뒤로)" disabled={!p.canBack} onClick={p.onBack}>
-          ‹
-        </button>
-        <button type="button" className="ws-icon" aria-label="다음 연구" title="다음 (앞으로)" disabled={!p.canForward} onClick={p.onForward}>
-          ›
-        </button>
-        <button type="button" className="ws-text-btn" onClick={p.onCloseStudy} title="연구 목록으로">
-          목록
-        </button>
-        <span className="ws-spacer" />
-        <div className="ws-toc-wrap">
-          <button type="button" className="ws-text-btn" aria-expanded={tocOpen} aria-controls="ws-toc" onClick={() => setTocOpen((x) => !x)} disabled={!outline.length}>
-            목차
-          </button>
-          {tocOpen && (
-            <ol className="ws-toc" id="ws-toc" data-testid="ws-toc">
-              <li>
-                <button type="button" onClick={() => (setTocOpen(false), scrollTo(null))}>
-                  원고 처음
-                </button>
-              </li>
-              {outline.map((o) => (
-                <li key={o.index} className={`lv${o.level} ${o.kind !== 'heading' ? 'marker' : ''}`}>
-                  <button type="button" onClick={() => (setTocOpen(false), scrollTo(o.el, true))}>
-                    {o.text}
-                  </button>
-                </li>
-              ))}
-            </ol>
-          )}
-        </div>
-        <button type="button" className="ws-icon" aria-label="글자 작게" title="글자 작게" disabled={p.readerFs <= FS_MIN} onClick={() => p.onReaderFs(Math.max(FS_MIN, p.readerFs - 1))}>
-          가-
-        </button>
-        <button type="button" className="ws-icon" aria-label="글자 크게" title="글자 크게" disabled={p.readerFs >= FS_MAX} onClick={() => p.onReaderFs(Math.min(FS_MAX, p.readerFs + 1))}>
-          가+
-        </button>
-        <button type="button" className={`ws-icon ${p.zen ? 'on' : ''}`} aria-pressed={p.zen} aria-label="집중 읽기" title="집중 읽기 — 원고만 넓게" onClick={() => p.onZen(!p.zen)}>
-          ⤢
-        </button>
-      </div>
       <header className="ws-reader-head">
-        <span className="ws-kicker">
-          개인 연구 {numText(p.numOf(n.id))}
-        </span>
-        <h2>{n.title.trim() || '제목 없음'}</h2>
-        <button type="button" className="ws-ref" onClick={() => p.onRangeClick(n)} title="본문에서 이 범위 보기">
-          {p.refLabel(n)}
-        </button>
-        <div className="ws-reader-actions">
-          <button type="button" className="ws-text-btn" onClick={() => p.onEdit(n.id)}>
-            편집기에서 열기 ›
+        <div className="ws-kicker-row">
+          {numText(p.numOf(n.id)) && <span className="ws-num">{numText(p.numOf(n.id))}</span>}
+          <button type="button" className="ws-ref" onClick={() => p.onRangeClick(n)} title="본문에서 이 범위 보기">
+            <Book size={14} />
+            {p.refLabel(n)}
           </button>
+          {fmtDay(n.createdAt) && <span className="ws-date">{fmtDay(n.createdAt)}</span>}
+          <span className="ws-spacer" />
+          <span className="ws-reader-actions">
+            <button type="button" className="ws-text-btn" onClick={() => p.onEdit(n.id)}>
+              편집기에서 열기
+            </button>
+            <button type="button" className={`ws-text-btn ${infoOpen ? 'on' : ''}`} aria-expanded={infoOpen} aria-controls="ws-info" onClick={() => setInfoOpen((x) => !x)}>
+              등록 정보
+            </button>
+          </span>
         </div>
-        <details className="ws-info">
-          <summary>등록 정보</summary>
-          <dl>
+        <h2>{n.title.trim() || '제목 없음'}</h2>
+        {infoOpen && (
+          <dl className="ws-info" id="ws-info">
             <dt>연구 ID</dt>
             <dd>
               <code>{n.id}</code>
@@ -382,7 +467,7 @@ export function CommentaryCenter(p: CenterProps) {
             <dt>발췌 출처</dt>
             <dd>{n.sources?.length ?? 0}건</dd>
           </dl>
-        </details>
+        )}
       </header>
       {p.tab === 'deep' && noMarker && (
         <p className="ws-note ws-nomarker" role="status">
@@ -402,32 +487,96 @@ export function CommentaryCenter(p: CenterProps) {
   return (
     <div className={`ws-center ${p.zen ? 'zen' : ''}`} data-testid="ws-center">
       <div className="ws-head">
-        <div className="ws-head-row">
-          <span className="ws-heading">{p.heading}</span>
-          {p.rangeLabel && (
-            <span className="ws-range" data-testid="ws-range">
-              {p.rangeLabel}
-              {p.onClearRange && (
-                <button type="button" className="ws-x" aria-label="범위 해제" title="범위 해제 — 장 전체" onClick={p.onClearRange}>
-                  ✕
-                </button>
-              )}
-            </span>
-          )}
-          <span className="ws-spacer" />
-          {p.onShowLinks && (
-            <button type="button" className={`ws-text-btn ${p.linksOpen ? 'on' : ''}`} aria-expanded={!!p.linksOpen} onClick={p.onShowLinks}>
-              연결
-            </button>
-          )}
-        </div>
+        <button type="button" className="ws-icon ws-nav" aria-label="이전 연구" title="이전 (뒤로)" disabled={!p.canBack} onClick={p.onBack}>
+          <WsIcon.chev dir="left" />
+        </button>
+        <button type="button" className="ws-icon ws-nav" aria-label="다음 연구" title="다음 (앞으로)" disabled={!p.canForward} onClick={p.onForward}>
+          <WsIcon.chev dir="right" />
+        </button>
+        <span className="ws-head-sep" aria-hidden="true" />
         {tabs}
+        <span className="ws-spacer" />
+        {n && p.tab !== 'personal' && (
+          <>
+            <button type="button" className="ws-icon" aria-label="연구 목록" title="연구 목록으로" onClick={p.onCloseStudy}>
+              <WsIcon.list />
+            </button>
+            <div className="ws-toc-wrap">
+              <button type="button" className={`ws-icon ${tocOpen ? 'on' : ''}`} aria-label="목차" title="목차" aria-expanded={tocOpen} aria-controls="ws-toc" onClick={() => setTocOpen((x) => !x)} disabled={!outline.length}>
+                <WsIcon.toc />
+              </button>
+              {tocOpen && (
+                <ol className="ws-toc" id="ws-toc" data-testid="ws-toc">
+                  <li>
+                    <button type="button" onClick={() => (setTocOpen(false), scrollTo(null))}>
+                      원고 처음
+                    </button>
+                  </li>
+                  {outline.map((o) => (
+                    <li key={o.index} className={`lv${o.level} ${o.kind !== 'heading' ? 'marker' : ''}`}>
+                      <button type="button" onClick={() => (setTocOpen(false), scrollTo(o.el, true))}>
+                        {o.text}
+                      </button>
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </div>
+            <button type="button" className="ws-icon ws-fs" aria-label="글자 작게" title="글자 작게" disabled={p.readerFs <= FS_MIN} onClick={() => p.onReaderFs(Math.max(FS_MIN, p.readerFs - 1))}>
+              가<small>-</small>
+            </button>
+            <button type="button" className="ws-icon ws-fs" aria-label="글자 크게" title="글자 크게" disabled={p.readerFs >= FS_MAX} onClick={() => p.onReaderFs(Math.min(FS_MAX, p.readerFs + 1))}>
+              가<small>+</small>
+            </button>
+            <button type="button" className={`ws-icon ${p.zen ? 'on' : ''}`} aria-pressed={p.zen} aria-label="집중 읽기" title="집중 읽기 — 원고만 넓게" onClick={() => p.onZen(!p.zen)}>
+              {p.zen ? <WsIcon.shrink /> : <WsIcon.expand />}
+            </button>
+          </>
+        )}
+        {p.onShowLinks && (
+          <button type="button" className={`ws-text-btn ws-show-links ${p.linksOpen ? 'on' : ''}`} aria-expanded={!!p.linksOpen} onClick={p.onShowLinks}>
+            연결
+          </button>
+        )}
       </div>
       <div className="ws-body" ref={body}>
         {p.tab === 'personal' ? personal : n ? reader : list}
       </div>
     </div>
   );
+}
+
+/** 원고 화면의 글자 속 성경 인용을 연결로 감싼다 (표시용 DOM 만 — 저장된 원고 · 글자는 그대로) */
+function linkRefs(root: HTMLElement, find: (text: string) => MentionSpan[]) {
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+    acceptNode: (t) => (t.parentElement?.closest('a, code, pre, .ws-vref') ? NodeFilter.FILTER_REJECT : /\d/.test(t.nodeValue ?? '') ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP),
+  });
+  const nodes: Text[] = [];
+  for (let t = walker.nextNode(); t; t = walker.nextNode()) nodes.push(t as Text);
+  let made = 0;
+  for (const t of nodes) {
+    const text = t.nodeValue ?? '';
+    const spans = find(text).filter((x) => x.range.c1 != null);
+    if (!spans.length) continue;
+    const frag = document.createDocumentFragment();
+    let at = 0;
+    for (const sp of spans) {
+      if (sp.start < at) continue;
+      frag.append(text.slice(at, sp.start));
+      const a = document.createElement('a');
+      a.className = 'ws-vref';
+      a.href = '#';
+      a.setAttribute('data-ws-ref', JSON.stringify(sp.range));
+      a.title = '본문에서 보기';
+      a.textContent = text.slice(sp.start, sp.end);
+      frag.append(a);
+      at = sp.end;
+      if (++made > 400) break;
+    }
+    frag.append(text.slice(at));
+    t.replaceWith(frag);
+    if (made > 400) break;
+  }
 }
 
 // ── 오른쪽: 연구 연결 ─────────────────────────────────────────────
@@ -443,6 +592,8 @@ export interface WsVerseLink {
   label: string;
   range: ScriptureRange;
   reason: string;
+  /** text: 원고에서 언급 · xref: 공개 · 연구 관주 · personal: 개인 관주 · 역관주 */
+  group?: 'text' | 'xref' | 'personal';
 }
 
 interface LinksProps {
@@ -468,94 +619,121 @@ interface LinksProps {
   onClose?: () => void;
 }
 
-function Sec(p: { id: string; title: string; count: number; folded: Set<string>; onFold: (k: string) => void; children: React.ReactNode }) {
+type SecId = 'related' | 'backlinks' | 'verses' | 'xrefs' | 'sources' | 'tags';
+function Sec(p: { id: SecId; title: string; count: number; folded: Set<string>; onFold: (k: string) => void; children: React.ReactNode }) {
   const open = !p.folded.has(p.id);
+  const Icon = WsIcon[p.id];
   return (
     <section className={`ws-sec ${open ? 'open' : ''}`} data-ws-sec={p.id}>
       <button type="button" className="ws-sec-head" aria-expanded={open} onClick={() => p.onFold(p.id)}>
-        <span className="ws-sec-chev" aria-hidden="true">
-          {open ? '▾' : '▸'}
+        <span className="ws-sec-icon">
+          <Icon />
         </span>
         <span className="ws-sec-title">{p.title}</span>
-        <span className="ws-count">{p.count}</span>
+        <span className="ws-pill">{p.count}</span>
+        <span className="ws-spacer" />
+        <span className="ws-sec-chev">
+          <WsIcon.chev dir={open ? 'up' : 'down'} />
+        </span>
       </button>
       {open && <div className="ws-sec-body">{p.children}</div>}
     </section>
   );
 }
 
+const hostOf = (href: string) => {
+  try {
+    return new URL(href).host.replace(/^www\./, '');
+  } catch {
+    return href;
+  }
+};
+const XREF_SHOW = 24;
+
+function RelList(p: { items: WsRelated[]; kind: 'related' | 'backlink'; onOpen: (id: string) => void }) {
+  return (
+    <ul className="ws-rel">
+      {p.items.map((r) => (
+        <li key={r.id}>
+          <button type="button" className="ws-link ws-rel-title" {...{ [p.kind === 'related' ? 'data-ws-related' : 'data-ws-backlink']: r.id }} onClick={() => p.onOpen(r.id)}>
+            {r.title || '제목 없음'}
+          </button>
+          <span className="ws-meta">
+            <span className="ws-meta-ref">{r.ref}</span>
+            <span className="ws-why">{r.reasons.join(' · ')}</span>
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export function CommentaryLinks(p: LinksProps) {
+  const [allX, setAllX] = useState(false);
   const none = (t: string) => <p className="ws-empty">{t}</p>;
   const needStudy = '가운데에서 연구를 열면 이 연구의 연결을 보여 줍니다.';
+  const inText = p.verses.filter((v) => v.group === 'text');
+  const xrefs = p.verses.filter((v) => v.group !== 'text');
+  const flow = (vs: WsVerseLink[]) => (
+    <ul className="ws-vl ws-flow">
+      {vs.map((v) => (
+        <li key={v.key}>
+          <button type="button" className="ws-vchip" title={v.reason} onClick={() => p.onGoRange(v.range)}>
+            {v.label}
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
   return (
     <div className="ws-links" data-testid="ws-links">
       <div className="ws-links-head">
+        <span className="ws-sec-icon">
+          <WsIcon.related />
+        </span>
         <h2>연구 연결</h2>
-        {p.open && <span className="ws-links-of">{p.open.title.trim() || '제목 없음'}</span>}
+        <span className="ws-spacer" />
         {p.onClose && (
-          <button type="button" className="ws-x" aria-label="연구 연결 닫기" onClick={p.onClose}>
+          <button type="button" className="ws-x" aria-label="연구 연결 닫기" title="연구 연결 닫기" onClick={p.onClose}>
             ✕
           </button>
         )}
       </div>
       <div className="ws-links-body">
         <Sec id="related" title="관련 연구" count={p.related.length} folded={p.folded} onFold={p.onFold}>
-          {!p.open
-            ? none(needStudy)
-            : p.related.length
-              ? (
-                <ul className="ws-rel">
-                  {p.related.map((r) => (
-                    <li key={r.id}>
-                      <button type="button" className="ws-link" data-ws-related={r.id} onClick={() => p.onOpenStudy(r.id)}>
-                        {r.title || '제목 없음'}
-                      </button>
-                      <span className="ws-meta">{r.ref}</span>
-                      <span className="ws-why">{r.reasons.join(' · ')}</span>
-                    </li>
-                  ))}
-                </ul>
-              )
-              : none('연결된 다른 연구가 없습니다.')}
+          {!p.open ? none(needStudy) : p.related.length ? <RelList items={p.related} kind="related" onOpen={p.onOpenStudy} /> : none('연결된 다른 연구가 없습니다.')}
         </Sec>
         <Sec id="backlinks" title="백링크" count={p.backlinks.length} folded={p.folded} onFold={p.onFold}>
-          {!p.open
-            ? none(needStudy)
-            : p.backlinks.length
-              ? (
-                <ul className="ws-rel">
-                  {p.backlinks.map((r) => (
-                    <li key={r.id}>
-                      <button type="button" className="ws-link" data-ws-backlink={r.id} onClick={() => p.onOpenStudy(r.id)}>
-                        {r.title || '제목 없음'}
-                      </button>
-                      <span className="ws-meta">{r.ref}</span>
-                      <span className="ws-why">{r.reasons.join(' · ')}</span>
-                    </li>
-                  ))}
-                </ul>
-              )
-              : none('이 연구를 가리키는 다른 연구가 없습니다.')}
+          {!p.open ? none(needStudy) : p.backlinks.length ? <RelList items={p.backlinks} kind="backlink" onOpen={p.onOpenStudy} /> : none('이 연구를 가리키는 다른 연구가 없습니다.')}
         </Sec>
         <Sec id="verses" title="관련 구절" count={p.verses.length} folded={p.folded} onFold={p.onFold}>
           {p.verses.length ? (
-            <ul className="ws-vl">
-              {p.verses.map((v) => (
-                <li key={v.key}>
-                  <button type="button" className="ws-link" onClick={() => p.onGoRange(v.range)}>
-                    {v.label}
-                  </button>
-                  <span className="ws-why">{v.reason}</span>
-                </li>
-              ))}
-            </ul>
+            <>
+              {inText.length > 0 && (
+                <>
+                  {xrefs.length > 0 && <p className="ws-vgroup">원고에 나오는 구절</p>}
+                  {flow(inText)}
+                </>
+              )}
+              {xrefs.length > 0 && (
+                <>
+                  <p className="ws-vgroup">관주{inText.length ? '' : ' — 고른 절'}</p>
+                  {flow(allX ? xrefs : xrefs.slice(0, XREF_SHOW))}
+                  {xrefs.length > XREF_SHOW && (
+                    <button type="button" className="ws-text-btn ws-more" aria-expanded={allX} onClick={() => setAllX((x) => !x)}>
+                      {allX ? '접기' : `${xrefs.length - XREF_SHOW}개 더 보기`}
+                    </button>
+                  )}
+                </>
+              )}
+            </>
           ) : (
             none('고른 범위의 관련 구절이 없습니다.')
           )}
         </Sec>
         <Sec id="xrefs" title="개인 관주" count={p.personalXrefs.length} folded={p.folded} onFold={p.onFold}>
           {p.personalXrefs.length ? (
-            <ul className="ws-vl">
+            <ul className="ws-vl ws-plist">
               {p.personalXrefs.map((v) => (
                 <li key={v.key}>
                   <button type="button" className="ws-link" onClick={() => p.onGoRange(v.range)}>
@@ -569,7 +747,7 @@ export function CommentaryLinks(p: LinksProps) {
             none('개인 관주가 없습니다.')
           )}
           {p.onEditXref && p.xrefVerseLabel && (
-            <button type="button" className="ws-text-btn" onClick={p.onEditXref}>
+            <button type="button" className="ws-text-btn ws-more" onClick={p.onEditXref}>
               {p.xrefVerseLabel} 관주 보기 · 추가
             </button>
           )}
@@ -581,31 +759,38 @@ export function CommentaryLinks(p: LinksProps) {
             <ul className="ws-src">
               {p.sources.map((s, i) => (
                 <li key={`w${i}`} className={s.href ? '' : 'unverified'}>
-                  {s.href ? (
-                    <a href={s.href} target="_blank" rel="noopener noreferrer nofollow" className="ws-link" title={s.href}>
-                      {s.label}
-                    </a>
-                  ) : (
-                    <span className="ws-src-label">{s.label}</span>
-                  )}
-                  <span className="ws-src-tools">
+                  <span className="ws-src-main">
+                    {s.href ? (
+                      <a href={s.href} target="_blank" rel="noopener noreferrer nofollow" className="ws-link" title={`${s.label}\n${s.href}`}>
+                        <WsIcon.ext />
+                        <span className="ws-src-host">{hostOf(s.href)}</span>
+                      </a>
+                    ) : (
+                      <span className="ws-src-label">{s.label}</span>
+                    )}
+                    {s.href && s.label && !/^https?:/i.test(s.label) && hostOf(s.href) !== s.label && <span className="ws-src-sub">{s.label}</span>}
                     {!s.href && <span className="ws-meta">링크 미확인</span>}
-                    <button type="button" className="ws-text-btn" data-ws-jump={i} onClick={() => p.onJumpSource(s)}>
-                      원고 위치
-                    </button>
                   </span>
+                  <button type="button" className="ws-text-btn ws-src-jump" data-ws-jump={i} title="원고 안 이 출처 위치로" onClick={() => p.onJumpSource(s)}>
+                    원고 위치
+                  </button>
                 </li>
               ))}
               {p.libSources.map((s, i) => (
                 <li key={`l${i}`}>
-                  {p.resourceLive(s.resourceId) ? (
-                    <button type="button" className="ws-link" onClick={() => p.onOpenResource(s.resourceId)}>
-                      {s.title}
-                    </button>
-                  ) : (
-                    <span className="ws-src-label">{s.title} (서재에서 지워짐 — 발췌는 보존)</span>
-                  )}
-                  <span className="ws-meta">서재 발췌{s.locator ? ` · ${s.locator}` : ''}{s.page ? ` · ${s.printed ?? s.page}쪽` : ''}</span>
+                  <span className="ws-src-main">
+                    {p.resourceLive(s.resourceId) ? (
+                      <button type="button" className="ws-link" onClick={() => p.onOpenResource(s.resourceId)}>
+                        {s.title}
+                      </button>
+                    ) : (
+                      <span className="ws-src-label">{s.title} (서재에서 지워짐 — 발췌는 보존)</span>
+                    )}
+                    <span className="ws-src-sub">
+                      서재 발췌{s.locator ? ` · ${s.locator}` : ''}
+                      {s.page ? ` · ${s.printed ?? s.page}쪽` : ''}
+                    </span>
+                  </span>
                 </li>
               ))}
             </ul>

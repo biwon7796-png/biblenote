@@ -50,10 +50,11 @@ export default defineConfig({
         // 앱 셸, 성경 본문 JSON, 한글 폰트(woff2)까지 모두 미리 캐시 → 완전 오프라인 동작
         // mjs: PDF 열람기 작업자(pdf.js worker) — 이 기기에 보관한 PDF 를 오프라인에서도 열기 위해
         globPatterns: ['**/*.{js,mjs,css,html,svg,png,json,woff2}'],
-        // 연구 노트용 한글 글꼴(프리텐다드·본고딕·나눔명조·나눔손글씨)은 수 MB 라 미리 받지 않고,
+        // 화면 글꼴(프리텐다드, 3MB)은 메뉴·패널에 늘 쓰므로 미리 저장한다.
+        // 연구 노트용 한글 글꼴(본고딕·나눔명조·나눔손글씨)은 수 MB 라 미리 받지 않고,
         // 처음 쓸 때 받은 글자 묶음만 아래 runtimeCaching 으로 오프라인 저장한다.
         // (히브리어·헬라어 글꼴은 수십 KB 라 위 globPatterns 로 미리 저장)
-        globIgnores: ['**/PretendardVariable*', '**/noto-sans-kr-*', '**/nanum-myeongjo-*', '**/nanum-pen-script-*', '**/assets/mmd/**', '**/assets/KaTeX_*'],
+        globIgnores: ['**/noto-sans-kr-*', '**/nanum-myeongjo-*', '**/nanum-pen-script-*', '**/assets/mmd/**', '**/assets/KaTeX_*'],
         runtimeCaching: [
           {
             // Mermaid 묶음 — 처음 쓸 때 받은 것만 저장 (파일 이름에 내용 해시가 있어 바뀌면 새로 받는다)
@@ -67,7 +68,7 @@ export default defineConfig({
           },
           {
             urlPattern: ({ url, sameOrigin }) =>
-              sameOrigin && /\/assets\/(PretendardVariable|noto-sans-kr-|nanum-myeongjo-|nanum-pen-script-)[^/]*\.woff2$/.test(url.pathname),
+              sameOrigin && /\/assets\/(noto-sans-kr-|nanum-myeongjo-|nanum-pen-script-)[^/]*\.woff2$/.test(url.pathname),
             handler: 'CacheFirst',
             options: {
               cacheName: 'biblenote-note-fonts',

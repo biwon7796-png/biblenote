@@ -20,6 +20,8 @@
   --on-brand-rgb: 253, 248, 239;
   --ink-deep: #1f1a16;
   --serif: 'Noto Serif KR', 'Nanum Myeongjo', 'AppleMyungjo', 'Batang', serif;
+  /* 메뉴 · 도구 · 패널 머리 · 목록 같은 화면 글자 (본문 · 원고는 --serif 그대로) */
+  --ui: 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', 'Noto Sans CJK KR', system-ui, sans-serif;
   --fs: 21px;
   --lh: 1.9;
   --note-fs: calc(var(--fs) * 0.714); /* 21 → 15px */
@@ -150,7 +152,8 @@ button { font: inherit; color: inherit; }
   position: absolute; left: 0; top: 0;
   width: var(--gut); padding: 0 0.85rem 0 0; border: 0; background: none;
   text-align: right; font-size: calc(var(--fs) * 0.56); line-height: calc(var(--fs) * var(--lh));
-  color: var(--muted); font-variant-numeric: tabular-nums; cursor: pointer; user-select: none; -webkit-user-select: none;
+  color: color-mix(in srgb, var(--brand) 72%, var(--muted)); font-family: var(--ui); font-weight: 600;
+  font-variant-numeric: tabular-nums; cursor: pointer; user-select: none; -webkit-user-select: none;
 }
 .vt { -webkit-tap-highlight-color: transparent; }
 .ul {
@@ -475,7 +478,7 @@ button { font: inherit; color: inherit; }
 @media (hover: hover) {
   .tb-title:hover { background: rgba(0, 0, 0, 0.035); }
   .icon-btn:hover:not(:disabled) { background: rgba(0, 0, 0, 0.04); color: var(--ink); }
-  .verse:hover .vnum, .vnum:focus-visible { color: var(--ink-2); }
+  .verse:hover .vnum, .vnum:focus-visible { color: var(--brand); }
   .link-btn:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
   .picker-ch:hover { background: rgba(0, 0, 0, 0.04); }
   .sel-toolbar button:hover { background: rgba(255, 255, 255, 0.1); }

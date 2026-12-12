@@ -127,6 +127,7 @@ const settle = (page) => page.waitForTimeout(350);
   await ready(page);
 
   // 연구 노트(서식 포함)를 먼저 하나 만들어 두고, 끝에서 그대로인지 본다
+  if (!(await page.locator('.study').count())) await page.click('button[aria-label="연구 노트"]'); // 읽기 모드 연구 노트 패널은 기본으로 닫혀 있다
   await page.click('.study-add .link-btn');
   await page.keyboard.insertText('보존 확인');
   await page.keyboard.press('Enter');
@@ -483,6 +484,7 @@ const settle = (page) => page.waitForTimeout(350);
     const after = (await db(page, 'studyNotes')).find((n) => n.id === studyBefore.id);
     assert(JSON.stringify(after) === JSON.stringify(studyBefore), '연구 노트 기록이 바뀜');
     assert(after.rich.includes('<strong>') && after.body.includes('בְּרֵאשִׁ֖ית'), after.rich);
+    if (!(await page.locator('.study').count())) await page.click('button[aria-label="연구 노트"]'); // 읽기 모드 연구 노트 패널은 기본으로 닫혀 있다
     const html = await page.locator('.study-entry:has(input[value="보존 확인"]) .study-body').innerHTML();
     assert(html.includes('<strong>'), html);
     return '기록 완전 일치 (굵게 · 히브리어)';

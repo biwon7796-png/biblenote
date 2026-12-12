@@ -29,7 +29,7 @@ function synthetic() {
   const T = (k) => `시험 연구 ${k}`;
   const hebTable = '<table><tbody><tr><th><p dir="auto">원어</p></th><th><p dir="auto">발음</p></th></tr><tr><td><p dir="auto">צֶלֶם</p></td><td><p dir="auto">첼렘</p></td></tr><tr><td><p dir="auto">εἰκών</p></td><td><p dir="auto">에이콘</p></td></tr></tbody></table>';
   const full = (title, extra) =>
-    `<p dir="auto"><span style="color: #B83232"><strong>${title}</strong></span></p><p dir="auto"><span style="color: #B83232">핵심 요약 문단 (시험).</span></p><hr><p dir="auto"><strong>[더 깊은 연구]</strong></p><h3 dir="auto">1. 원어</h3>${hebTable}<p dir="auto">본문 시험 문장.</p>` +
+    `<p dir="auto"><span style="color: #B83232"><strong>${title}</strong></span></p><p dir="auto"><span style="color: #B83232">핵심 요약 문단 (시험).</span></p><p dir="auto"><span style="color: #B83232">관주: 창 1:26–27, 시 8:5, 골 1:15, 3:10.</span></p><hr><p dir="auto"><strong>[더 깊은 연구]</strong></p><h3 dir="auto">1. 원어</h3>${hebTable}<p dir="auto">본문 시험 문장.</p>` +
     '<p dir="auto">가</p>'.repeat(40) +
     `<h3 dir="auto">2. 관찰</h3>${hebTable}<h3 dir="auto">학술적 근거</h3><p dir="auto"><a href="https://example.org/ws-source" target="_blank" rel="noopener noreferrer nofollow">https://example.org/ws-source</a></p>${extra}<h2 dir="auto">후속 연구 질문</h2><p dir="auto">질문 (시험).</p>`;
   const mk = (id, title, verses, tags, rich, order) => ({
@@ -218,13 +218,13 @@ const bodyTop = (page, sel) =>
 
   await check('창 1:2–3 범위 연구 — 열면 두 절 함께 강조', async () => {
     await iconClick(page, 2);
-    if (await page.locator('.ws-reader').count()) await page.click('.ws-reader-bar .ws-text-btn:has-text("목록")');
+    if (await page.locator('.ws-reader').count()) await page.click('.ws-icon[aria-label="연구 목록"]');
     await page.click(`.ws-item[data-ws-study="${roles.R}"]`);
     await page.waitForSelector(`[data-ws-open="${roles.R}"]`);
     const sel = await selectedVerses(page);
     assert(sel.join() === versesOf(roles.R).join(), `${sel} ≠ ${versesOf(roles.R)}`);
-    const label = await page.locator('[data-testid="ws-range"]').innerText();
-    return `강조 ${sel.join(',')}절 · 범위 ‘${label.replace('✕', '').trim()}’`;
+    const label = await page.locator('.ws-reader-head .ws-ref').innerText();
+    return `강조 ${sel.join(',')}절 · 범위 ‘${label.trim()}’`;
   });
 
   await check('창 1:26–27 복수 절 강조 · 형상과 우상숭배 원고 렌더 (원어 표 · 히브리어/헬라어 · 표지)', async () => {
@@ -249,10 +249,10 @@ const bodyTop = (page, sel) =>
       };
     });
     assert(r.tables >= 2 && r.heb && r.grk, JSON.stringify(r));
-    await page.click('.ws-reader-bar button:has-text("목차")');
+    await page.click('.ws-icon[aria-label="목차"]');
     const toc = await page.locator('[data-testid="ws-toc"] li').allInnerTexts();
     assert(toc.some((t) => /더 깊은 연구/.test(t)), `목차에 표지 없음 ${toc.join('|')}`);
-    await page.click('.ws-reader-bar button:has-text("목차")');
+    await page.click('.ws-icon[aria-label="목차"]');
     await shot(page, '03-image-idolatry-26-27.png');
     return `강조 ${sel.join(',')}절 · 표 ${r.tables} · ${r.heb} / ${r.grk} · 목차 ${toc.length}항목`;
   });
@@ -277,6 +277,7 @@ const bodyTop = (page, sel) =>
   });
 
   await check('표지 없는 원고 — 더 깊은 연구 탭에서 전문 그대로 + 안내', async () => {
+    if (await page.locator('.ws-reader').count()) await page.click('.ws-icon[aria-label="연구 목록"]');
     await page.click('.ws-x[aria-label="범위 해제"]').catch(() => {});
     await page.click(`.ws-item[data-ws-study="${roles.N}"]`);
     await page.waitForSelector(`[data-ws-open="${roles.N}"]`);
@@ -314,7 +315,7 @@ const bodyTop = (page, sel) =>
   });
 
   await check('관련 연구 — 제목 · 본문 범위 · 연결 이유, 이동 후 이전 위치 복귀', async () => {
-    const rel = await page.locator('[data-ws-sec="related"] .ws-rel li').evaluateAll((els) => els.map((li) => ({ id: li.querySelector('[data-ws-related]').dataset.wsRelated, ref: li.querySelector('.ws-meta').textContent, why: li.querySelector('.ws-why').textContent })));
+    const rel = await page.locator('[data-ws-sec="related"] .ws-rel li').evaluateAll((els) => els.map((li) => ({ id: li.querySelector('[data-ws-related]').dataset.wsRelated, ref: li.querySelector('.ws-meta-ref').textContent, why: li.querySelector('.ws-why').textContent })));
     assert(rel.length >= 1 && rel.every((r) => r.ref && r.why), JSON.stringify(rel));
     const target = rel[0].id;
     await page.click(`[data-ws-related="${target}"]`);
@@ -334,7 +335,7 @@ const bodyTop = (page, sel) =>
     if (await page.locator('.ws-item').count()) await page.click(`.ws-item[data-ws-study="${roles.C}"]`);
     await page.waitForSelector(`[data-ws-open="${roles.C}"]`);
     await page.waitForSelector(`[data-ws-backlink="${roles.B}"]`, { timeout: 5000 });
-    const why = await page.locator(`[data-ws-backlink="${roles.B}"] ~ .ws-why`).innerText();
+    const why = await page.locator(`li:has([data-ws-backlink="${roles.B}"]) .ws-why`).innerText();
     await page.click(`[data-ws-backlink="${roles.B}"]`);
     await page.waitForSelector(`[data-ws-open="${roles.B}"]`);
     const r = await page.evaluate(() => ({ tables: document.querySelectorAll('.ws-rt table').length, figs: document.querySelectorAll('.ws-rt figure').length, links: document.querySelectorAll('.ws-rt a[href]').length }));
@@ -359,6 +360,29 @@ const bodyTop = (page, sel) =>
     await page.waitForFunction((want) => [...document.querySelectorAll('.verse.selected')].map((v) => v.dataset.verse).join() === want, versesOf(roles.A).join());
     const vs = await page.locator('[data-ws-sec="verses"] .ws-vl li').count();
     return `개인 관주 ${items.length} · 롬 1:23 이동 · 창 1장 · 연구 · 강조 복귀 · 관련 구절 ${vs}`;
+  });
+
+  await check('원고 속 관주 — 상자 표시 · 성경 인용은 누르면 본문으로 (원고 글자 그대로) → 이전 위치 복귀', async () => {
+    if (!(await page.locator(`[data-ws-open="${roles.A}"]`).count())) {
+      await iconClick(page, 26);
+      if (await page.locator('.ws-item').count()) await page.click(`.ws-item[data-ws-study="${roles.A}"]`);
+      await page.waitForSelector(`[data-ws-open="${roles.A}"]`);
+    }
+    const r = await page.evaluate(() => {
+      const box = document.querySelector('.ws-rt .ws-xref-p');
+      return { box: !!box, refs: box ? [...box.querySelectorAll('a.ws-vref')].map((a) => a.textContent) : [], all: document.querySelectorAll('.ws-rt a.ws-vref').length, bg: box ? getComputedStyle(box).backgroundColor : '' };
+    });
+    assert(r.box && r.refs.includes('골 1:15') && r.refs.includes('3:10'), JSON.stringify(r));
+    // 원고 저장본은 그대로 (화면에서만 연결)
+    const stored = (await db(page, 'studyNotes')).find((x) => x.id === roles.A).rich;
+    assert(!stored.includes('ws-vref') && !stored.includes('ws-xref-p') && !stored.includes('ws-table'), '저장된 원고가 바뀜');
+    await page.click('.ws-rt .ws-xref-p a.ws-vref:text-is("3:10")');
+    await page.waitForFunction(() => document.querySelector('.ch-book')?.textContent === '골로새서');
+    await page.waitForFunction(() => [...document.querySelectorAll('.verse.selected')].map((v) => v.dataset.verse).join() === '10');
+    await page.click('.ws-icon[aria-label="이전 연구"]');
+    await page.waitForFunction(() => document.querySelector('.ch-book')?.textContent === '창세기');
+    await page.waitForSelector(`[data-ws-open="${roles.A}"]`);
+    return `관주 상자 · 연결 ${r.refs.length}개(원고 전체 ${r.all}) · ‘3:10’ → 골 3:10 이동 · 복귀 · 저장 원고 그대로`;
   });
 
   await check('개인 주석 — 필기 새로 쓰기 · 수정 · 저장 (본문 필기와 같은 기록 · 한글 입력)', async () => {

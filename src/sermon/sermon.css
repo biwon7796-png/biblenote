@@ -5,6 +5,10 @@
 
 /* ── 3단 배치 (연구 모드 격자 재사용) ── */
 .layout.sermon.sm-two { grid-template-columns: 40px minmax(0, 1fr) var(--rx-editor); }
+/* 자료 + 작성: 가운데 성경을 감추고 작성 칸이 남은 너비를 쓴다 (읽던 자리는 다시 펼 때 돌아온다) */
+.layout.sermon.sm-refs { grid-template-columns: var(--rx-list) minmax(0, 1fr); }
+.layout.sermon.sm-refs > .page { display: none; }
+.layout.sermon.sm-refs .sm-work { --sm-pad: max(22px, calc((100% - 860px) / 2)); }
 .layout.sermon .page { min-width: 0; }
 .sm-work-wrap { display: flex; flex-direction: column; }
 .sm-work-wrap.focus { position: fixed; z-index: 55; inset: var(--top) 0 0 0; border-left: 0; box-shadow: 0 0 0 100vmax rgba(40, 32, 24, 0.12); }
@@ -174,10 +178,13 @@
 /* 원고 */
 .sm-manuscript { display: flex; flex-direction: column; padding-top: 10px; padding-bottom: 0; overflow: hidden; }
 .sm-ms-top { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 6px; }
-.sm-views { display: inline-flex; border: 1px solid var(--rule-strong); border-radius: 8px; overflow: hidden; }
-.sm-view { border: 0; background: var(--surface); padding: 4px 12px; font: inherit; font-size: 13px; color: var(--ink-2); cursor: pointer; }
-.sm-view + .sm-view { border-left: 1px solid var(--rule); }
-.sm-view.on { background: var(--ink); color: var(--paper); }
+.sm-views { display: inline-flex; align-items: center; gap: 1px; align-self: center; flex: none; }
+.sm-view { display: inline-grid; place-items: center; width: 30px; height: 26px; border: 0; border-radius: 6px; background: none; padding: 0; color: var(--muted); cursor: pointer; }
+.sm-view:hover { color: var(--ink); background: rgba(var(--tint), 0.05); }
+.sm-view.on { color: var(--brand); background: color-mix(in srgb, var(--brand) 9%, transparent); }
+.sm-view-cap { margin-right: 6px; font-size: 12px; color: var(--muted); white-space: nowrap; }
+@container (max-width: 540px) { .sm-view-cap { display: none; } }
+.sm-view:focus-visible { outline: 2px solid color-mix(in srgb, var(--brand) 45%, transparent); outline-offset: 1px; }
 .sm-check { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink-2); cursor: pointer; }
 .sm-check input { accent-color: var(--brand); }
 .sm-manuscript .rt-toolbar { margin: 0 calc(-1 * var(--sm-pad)); padding-left: var(--sm-pad); padding-right: var(--sm-pad); }
@@ -205,6 +212,14 @@ aside.ref-card::before { content: none; }
 .ref-card-text { display: block; margin-top: 2px; max-height: 6.6em; overflow: hidden; white-space: pre-wrap; }
 .ProseMirror aside.ref-card.ProseMirror-selectednode { outline: 2px solid color-mix(in srgb, var(--brand) 50%, transparent); }
 .hide-refs aside[data-ref-card] { display: none !important; }
+.ProseMirror aside.ref-card { position: relative; padding-right: 34px; }
+.ref-card-x {
+  position: absolute; top: 4px; right: 4px; width: 24px; height: 24px; border: 0; border-radius: 6px; padding: 0;
+  background: none; color: var(--muted); font-size: 12px; line-height: 1; cursor: pointer; opacity: 0.55;
+}
+.ProseMirror aside.ref-card:hover .ref-card-x, .ref-card-x:focus-visible { opacity: 1; }
+.ref-card-x:hover, .ref-card-x:focus-visible { color: var(--brand); background: color-mix(in srgb, var(--brand) 10%, transparent); outline: none; }
+@media (hover: none) { .ref-card-x { opacity: 0.9; } }
 
 /* ── 연구 노트 열람 ── */
 .sm-peek {
@@ -402,3 +417,29 @@ body.pulpit-open { overflow: hidden; }
 .pulpit.dark .pl-text figure[data-bn-image] figcaption { color: var(--pl-muted); }
 .pulpit.dark .pl-text figure[data-bn-image] .bn-fig-title { color: var(--pl-ink); }
 
+
+/* ── 왼쪽 자료 패널 (설교 목록 · 자료함 · 개요) ── */
+.sm-refpanel { height: 100%; display: flex; flex-direction: column; min-height: 0; }
+.sm-refpanel > .sm-side { flex: 1; min-height: 0; height: auto; }
+.sm-ref-tabs { flex: none; display: flex; align-items: center; gap: 2px; padding: 8px 10px 0 12px; border-bottom: 1px solid var(--rule); }
+.sm-ref-tab { border: 0; background: none; padding: 7px 8px 8px; margin-bottom: -1px; border-bottom: 2px solid transparent; font: inherit; font-size: 13px; color: var(--muted); cursor: pointer; white-space: nowrap; }
+.sm-ref-tab:hover { color: var(--ink); }
+.sm-ref-tab.on { color: var(--brand); font-weight: 600; border-bottom-color: var(--brand); }
+.sm-ref-tabs .rx-fold { width: 26px; height: 26px; font-size: 16px; }
+.sm-ref-scroll { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; margin: 0; padding: 14px 16px 48px; list-style: none; }
+.sm-ref-empty { margin: 0; padding: 22px 18px; font-size: 13px; line-height: 1.8; color: var(--muted); word-break: keep-all; }
+.sm-ref-mat { padding: 12px 0 13px; border-bottom: 1px solid var(--rule); }
+.sm-ref-mat:first-child { padding-top: 2px; }
+.sm-ref-mat-head { display: flex; align-items: baseline; gap: 7px; font-size: 13.5px; line-height: 1.45; }
+.sm-ref-mat-head b { font-weight: 600; min-width: 0; }
+.sm-ref-mat-refs { display: block; margin-top: 2px; font-size: 12px; color: var(--muted); }
+.sm-ref-mat-text { margin: 7px 0 0; font-family: var(--serif); font-size: 13.5px; line-height: 1.85; color: var(--ink); white-space: pre-wrap; word-break: keep-all; user-select: text; }
+.sm-ref-mat-note { margin: 6px 0 0; font-size: 12.5px; line-height: 1.7; color: var(--ink-2); white-space: pre-wrap; }
+.sm-ref-mat-foot { display: flex; align-items: center; gap: 8px; margin-top: 6px; font-size: 11.5px; color: var(--faint); }
+.sm-ref-mat-foot .link-btn { margin-left: auto; font-size: 12px; }
+.sm-ref-msg { margin: 0 0 14px; padding: 0 0 12px; border-bottom: 1px solid var(--rule); font-family: var(--serif); font-size: 14.5px; line-height: 1.7; font-weight: 600; }
+.sm-ref-msg span { display: block; font-family: var(--ui); font-size: 11.5px; font-weight: 600; letter-spacing: 0.04em; color: var(--brand); margin-bottom: 3px; }
+.sm-ref-outline ol { list-style: none; margin: 0; padding: 0; }
+.sm-ref-outline li { padding: 2px 0 12px 12px; border-left: 3px solid var(--rc, var(--rule-strong)); margin-bottom: 10px; }
+.sm-ref-outline h4 { margin: 0 0 4px; font-size: 13.5px; font-weight: 600; }
+.sm-ref-outline li p { margin: 0; font-family: var(--serif); font-size: 13.5px; line-height: 1.85; white-space: pre-wrap; word-break: keep-all; user-select: text; }

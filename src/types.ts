@@ -142,7 +142,19 @@ export interface Settings {
   panels: { list: number; editor: number; listOpen: boolean; editorOpen: boolean };
   /** 설교 준비 모드: 열려 있던 설교와 패널(목록·작업실) 너비·접힘 */
   activeSermonId: string | null;
-  sermonPanels: { list: number; work: number; listOpen: boolean };
+  /** 성경 읽기 배치 (데스크톱 읽기 모드) — scroll(1단 · 기본) · c2 · c3 · fit(한 장 맞춤) */
+  readLayout?: 'scroll' | 'c2' | 'c3' | 'fit';
+  sermonPanels: {
+    list: number;
+    work: number;
+    listOpen: boolean;
+    /** 작성 화면 구성 — three(자료·성경·작성) · two(성경·작성) · refs(자료·작성) · focus(작성만). 없으면 three */
+    view?: 'three' | 'two' | 'refs' | 'focus';
+    /** 집중 보기 전 구성 (집중을 끝내면 돌아갈 곳) */
+    prev?: 'three' | 'two' | 'refs';
+    /** 왼쪽 자료 패널에 펼친 것 — 설교 목록 · 자료함 · 개요 */
+    ref?: 'list' | 'materials' | 'outline';
+  };
   /** 주석 모드 표시: all · personal(개인 연구만) · library(서재 자료만) · none · type:<유형> · res:<자료 id> */
   annotFilter: string;
   /** 연구 모드 오른쪽 패널 탭 */

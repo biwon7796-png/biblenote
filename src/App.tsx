@@ -29,7 +29,8 @@ import { useIdeas } from './ideas/useIdeas';
 import type { IdeaRecord } from './ideas/model';
 import { useSermons } from './sermon/useSermons';
 import { findDuplicate, pastSermons, relatedStudies, type Material, type MaterialSource, type Sermon } from './sermon/model';
-import type { WorkView } from './sermon/SermonUI';
+import type { RefTab, WorkView } from './sermon/SermonUI';
+import { ReadLayoutSwitch, ReadPagerBar, useReadPager, type ReadLayout } from './components/ReadPager';
 import type { SermonPrintOpts } from './sermon/Pulpit';
 import { sermonPageCss, type SermonPrintPrefs } from './sermon/print';
 import { now as nowIso, uid as newId } from './lib/util';
@@ -41,6 +42,7 @@ import type { StudyNote, StudySource, ViewMode } from './types';
 import { useLibrary } from './library/useLibrary';
 import { applyRange, rangeOpFor, toggleOne, type RangeOp } from './lib/verseSelect';
 import { citation, formatRange, rangeHitsChapter, rangeHitsVerse, rangeVersesIn, statusBadge, typeOf, type Excerpt, type Resource, type ScriptureRange } from './library/model';
+import type { MentionSpan } from './library/parse';
 import type { ExcerptTarget } from './library/LibraryParts';
 import type { ExploreCtx } from './explore/ExplorePanel';
 import { tourForMode, type TourId } from './guide/tours';
@@ -57,6 +59,7 @@ const sermonUI = () => import('./sermon/SermonUI');
 const SermonSidebar = lazy(() => sermonUI().then((m) => ({ default: m.SermonSidebar })));
 const SermonWorkspace = lazy(() => sermonUI().then((m) => ({ default: m.SermonWorkspace })));
 const StudyPeek = lazy(() => sermonUI().then((m) => ({ default: m.StudyPeek })));
+const SermonRefPanel = lazy(() => sermonUI().then((m) => ({ default: m.SermonRefPanel })));
 const pulpitMod = () => import('./sermon/Pulpit');
 const PulpitView = lazy(() => pulpitMod().then((m) => ({ default: m.PulpitView })));
 const SermonPrintDialog = lazy(() => pulpitMod().then((m) => ({ default: m.SermonPrintDialog })));
@@ -231,14 +234,25 @@ export default function App() {
     [update],
   );
 
-  // 키보드 ← → 로 장 이동 (입력 중이 아닐 때)
+  // 키보드 ← → 로 장 이동 (입력 중이 아닐 때) — 여러 단 읽기에서는 먼저 페이지를 넘기고, 끝 페이지에서 장을 넘긴다
+  const pagerRef = useRef<ReturnType<typeof useReadPager> | null>(null);
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
       if (t.closest('input, textarea, select, [contenteditable]') || e.metaKey || e.ctrlKey || e.altKey) return;
       if (document.body.classList.contains('modal-open')) return;
-      if (e.key === 'ArrowLeft' && pos > 0) go(chapters[pos - 1]);
-      if (e.key === 'ArrowRight' && pos >= 0 && pos < chapters.length - 1) go(chapters[pos + 1]);
+      const pg = pagerRef.current?.on ? pagerRef.current : null;
+      const back = e.key === 'ArrowLeft' || (pg && e.key === 'PageUp');
+      const fwd = e.key === 'ArrowRight' || (pg && e.key === 'PageDown');
+      if (pg && (back || fwd)) e.preventDefault();
+      if (back) {
+        if (pg?.prev()) return;
+        if (pos > 0) (pg?.enterAtEnd(), go(chapters[pos - 1]));
+      }
+      if (fwd) {
+        if (pg?.next()) return;
+        if (pos >= 0 && pos < chapters.length - 1) go(chapters[pos + 1]);
+      }
     };
     document.addEventListener('keydown', k);
     return () => document.removeEventListener('keydown', k);
@@ -350,8 +364,13 @@ export default function App() {
   const clearFocus = useCallback(() => setFocusNoteId(null), []);
   const clearStudyFocus = useCallback(() => setFocusStudyId(null), []);
 
-  const studyVisible = wide ? s.showStudyPanel : studyOverlay;
-  const toggleStudy = () => (wide ? update({ showStudyPanel: !s.showStudyPanel }) : setStudyOverlay((v) => !v));
+  // 읽기 모드는 본문에 집중하는 공간 — 연구 노트 패널은 기본으로 닫아 두고, 위쪽 ‘연구 노트’ 단추를 누를 때만 연다.
+  // (예전 설정값 showStudyPanel 은 지우지 않고 두되, 열 때마다 새로 정한다. 연구 노트 자료는 그대로)
+  // 이 창(탭)에서 연 상태는 새로고침해도 유지하고, 새로 열면 닫힌 상태로 시작한다
+  const [studyWide, setStudyWide] = useState(() => { try { return sessionStorage.getItem('bn-study-panel') === '1'; } catch { return false; } });
+  useEffect(() => { try { sessionStorage.setItem('bn-study-panel', studyWide ? '1' : '0'); } catch { /* 저장 못 해도 화면은 그대로 */ } }, [studyWide]);
+  const studyVisible = wide ? studyWide : studyOverlay;
+  const toggleStudy = () => (wide ? setStudyWide((v) => !v) : setStudyOverlay((v) => !v));
   useEffect(() => {
     document.body.classList.toggle('sheet-open', !wide && studyOverlay);
   }, [wide, studyOverlay]);
@@ -360,6 +379,10 @@ export default function App() {
   // ══ 연구 노트 연결 · 세 보기 모드 ═══════════════════════════════════
   const mode: ViewMode = s.viewMode ?? 'read';
   const pure = mode === 'read' && s.pureReading;
+  /** 성경 읽기 배치 — 1단(기본·스크롤) · 2단 · 3단 · 한 장 맞춤. 데스크톱 읽기 모드에서만 (휴대폰·다른 모드는 기존 그대로) */
+  const readLayout: ReadLayout = s.readLayout ?? 'scroll';
+  const pager = useReadPager({ rootRef, layout: readLayout, active: mode === 'read' && wide && ready, fontSize: s.fontSize, lineHeight: s.lineHeight, chapterKey: key });
+  pagerRef.current = pager;
   const disp = pure ? { underline: false, highlight: false, notes: false, studyNumbers: false, brackets: false, xrefs: false } : s.display;
   const litMode = headingMode(s.literaryHeadings);
   useEffect(() => {
@@ -858,7 +881,19 @@ export default function App() {
 
   // ══ 설교 준비 모드 ════════════════════════════════════════════════
   const activeSermon = s.activeSermonId ? sermons.byId.get(s.activeSermonId) ?? null : null;
-  const [sermonView, setSermonView] = useState<WorkView>('three');
+  /** 작성 화면 구성은 설정에 기억한다 (예전 설정: 목록 접힘 = 2단) */
+  const sermonView: WorkView = s.sermonPanels.view ?? (s.sermonPanels.listOpen ? 'three' : 'two');
+  const smBase = sermonView === 'focus' ? s.sermonPanels.prev ?? (s.sermonPanels.listOpen ? 'three' : 'two') : sermonView;
+  const smListOpen = smBase === 'three' || smBase === 'refs';
+  const smRefTab: RefTab = s.sermonPanels.ref ?? 'list';
+  const pageScroll = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    // 성경을 다시 펴면 감추기 전 읽던 자리로
+    if (sermonView === 'refs' || pageScroll.current == null) return;
+    const y = pageScroll.current;
+    pageScroll.current = null;
+    window.scrollTo(0, y);
+  }, [sermonView]);
   const [sermonDrawer, setSermonDrawer] = useState(false);
   const [sermonSheet, setSermonSheet] = useState(false);
   const [peek, setPeek] = useState<string | null>(null);
@@ -880,6 +915,8 @@ export default function App() {
   // 자동 연결 (비파괴 · 로컬 계산): 노트 본문은 읽기만 한다. 입력이 멈춘 뒤(0.6초)에만 다시 계산하고, 고친 노트만 다시 분석한다
   const [dismissed, setDismissed] = useState<Set<string>>(() => new Set());
   const [verseFinder, setVerseFinder] = useState<((t: string) => VerseRange[]) | null>(null);
+  // 주석 작업실: 원고 속 성경 인용 위치 (화면에서만 연결로 보여 줌 — 원고는 그대로)
+  const [refSpans, setRefSpans] = useState<((t: string) => MentionSpan[]) | null>(null);
   useEffect(() => {
     void loadDismissed().then(setDismissed);
   }, []);
@@ -887,7 +924,11 @@ export default function App() {
     const books = index?.books;
     if (!books?.length) return;
     let alive = true;
-    void import('./library/parse').then((m) => alive && setVerseFinder(() => (t: string) => m.findMentions(t, books, 20)));
+    void import('./library/parse').then((m) => {
+      if (!alive) return;
+      setVerseFinder(() => (t: string) => m.findMentions(t, books, 20));
+      setRefSpans(() => (t: string) => m.findMentionSpans(t, books));
+    });
     return () => {
       alive = false;
     };
@@ -1025,7 +1066,7 @@ export default function App() {
       out.related = [...rel.values()].sort(order);
       out.backlinks = [...back.values()].sort(order);
       out.sources = extractSources(n.rich);
-      for (const v of r.auto?.verses ?? []) out.verses.push({ key: `m:${v.key}`, label: v.label, range: v.range, reason: '원고에서 언급' });
+      for (const v of r.auto?.verses ?? []) out.verses.push({ key: `m:${v.key}`, label: v.label, range: v.range, reason: '원고에서 언급', group: 'text' });
     }
     const vf = n ? wsVersesOf(n) : wsFocus;
     const seen = new Set(out.verses.map((v) => v.label));
@@ -1035,11 +1076,11 @@ export default function App() {
         const label = formatRange(it.range, books);
         if (it.kinds.includes('personal') || it.kinds.includes('reverse')) {
           const kind = it.kinds.includes('personal') ? '개인 관주' : '역관주';
-          out.personal.push({ key: `p:${v}:${label}`, label, range: it.range, reason: `${here}의 ${kind}${it.reason ? ` — ${it.reason}` : ''}` });
+          out.personal.push({ key: `p:${v}:${label}`, label, range: it.range, reason: `${here}의 ${kind}${it.reason ? ` — ${it.reason}` : ''}`, group: 'personal' });
         }
         if ((it.kinds.includes('base') || it.kinds.includes('research')) && !seen.has(label) && out.verses.length < 80) {
           seen.add(label);
-          out.verses.push({ key: `x:${v}:${label}`, label, range: it.range, reason: `${here}의 ${it.kinds.includes('research') ? '연구 관주' : '공개 관주'}` });
+          out.verses.push({ key: `x:${v}:${label}`, label, range: it.range, reason: `${here}의 ${it.kinds.includes('research') ? '연구 관주' : '공개 관주'}`, group: 'xref' });
         }
       }
     }
@@ -1447,6 +1488,17 @@ export default function App() {
     };
   }, [sermonPrinting]);
   const commitSermonPanels = (p: Partial<Settings['sermonPanels']>) => update({ sermonPanels: { ...s.sermonPanels, ...p } }, true);
+  /** 화면 구성 바꾸기 — 편집기는 그대로 두고(같은 자리에서 칸만 바뀐다) 가운데 성경을 감출 때는 읽던 자리를 기억해 둔다 */
+  const setSermonView = (v: WorkView) => {
+    if (v === sermonView) return;
+    const hidesPage = v === 'refs';
+    const hadPage = sermonView !== 'refs';
+    if (hidesPage && hadPage) pageScroll.current = window.scrollY;
+    if (v === 'focus') commitSermonPanels({ view: 'focus', prev: smBase });
+    else commitSermonPanels({ view: v, listOpen: v === 'three' || v === 'refs' });
+  };
+  /** 자료 패널 접기·펼치기 (3단 ↔ 2단, 자료+작성 → 성경+작성) */
+  const foldSermonList = () => setSermonView('two');
   const workspace = (overlay: boolean) =>
     activeSermon ? (
       <SermonWorkspace
@@ -1459,11 +1511,7 @@ export default function App() {
         selectionCount={selected.size}
         selectionLabel={formatRefs(selRefs(selected), index)}
         view={overlay ? 'three' : sermonView}
-        setView={(v) => {
-          setSermonView(v);
-          if (v === 'two' && s.sermonPanels.listOpen) commitSermonPanels({ listOpen: false });
-          if (v === 'three' && !s.sermonPanels.listOpen) commitSermonPanels({ listOpen: true });
-        }}
+        setView={setSermonView}
         overlay={overlay}
         onGoMain={() => goRefs(activeSermon.mainRefs)}
         onGoRefs={goRefs}
@@ -1643,22 +1691,32 @@ export default function App() {
               } as React.CSSProperties)
             : sermonMode && wide
               ? ({
-                  ['--rx-list' as string]: s.sermonPanels.listOpen ? `${smListW}px` : '40px',
+                  ['--rx-list' as string]: smListOpen ? `${smListW}px` : '40px',
                   ['--rx-editor' as string]: `${smWorkW}px`,
                 } as React.CSSProperties)
               : undefined
         }
       >
         {sermonMode && wide && (
-          <aside className={`rx-list sm-side-wrap ${s.sermonPanels.listOpen ? '' : 'folded'}`} aria-label="설교 목록">
-            {s.sermonPanels.listOpen ? (
+          <aside className={`rx-list sm-side-wrap ${smListOpen ? '' : 'folded'}`} aria-label="설교 목록 · 자료">
+            {smListOpen ? (
               <Suspense fallback={null}>
-                {sidebar(() => commitSermonPanels({ listOpen: false }))}
+                <SermonRefPanel
+                  sermon={activeSermon}
+                  tab={smRefTab}
+                  setTab={(t) => commitSermonPanels({ ref: t })}
+                  list={sidebar(foldSermonList)}
+                  refLabel={refsLabel}
+                  onPeekStudy={setPeek}
+                  onOpenResource={openLibrary}
+                  onOpenIdea={openIdea}
+                  onFold={foldSermonList}
+                />
                 <Resizer side="left" width={smListW} min={220} max={460} onChange={(w) => setSermonW((x) => ({ ...x, list: w }))} onCommit={(w) => commitSermonPanels({ list: w })} />
               </Suspense>
             ) : (
-              <button type="button" className="rx-rail" aria-label="설교 목록 펼치기" title="설교 목록 펼치기" onClick={() => (commitSermonPanels({ listOpen: true }), sermonView === 'two' && setSermonView('three'))}>
-                <span>설교 목록 ›</span>
+              <button type="button" className="rx-rail" aria-label="설교 목록 펼치기" title="설교 목록·자료 펼치기" onClick={() => setSermonView('three')}>
+                <span>설교 목록 · 자료 ›</span>
               </button>
             )}
           </aside>
@@ -1727,6 +1785,7 @@ export default function App() {
                   <button type="button" className="ch-listen" onClick={listenChapter} title="이 장을 음성으로 듣기 (기기·브라우저 음성)">
                     ▶ 말씀 듣기
                   </button>
+                  {mode === 'read' && wide && <ReadLayoutSwitch layout={readLayout} onChange={(l) => update({ readLayout: l }, true)} />}
                   {!pure && (
                     <button type="button" className="ch-other" onClick={openBsk} title="대한성서공회 성경 플랫폼에서 다른 번역본 보기 (새 창 · 성경 주소 복사)">
                       다른 번역본 ↗
@@ -1787,6 +1846,21 @@ export default function App() {
           ) : (
             <div className="loading" aria-busy="true" />
           )}
+          {pager.on && (
+            <ReadPagerBar
+              pager={pager}
+              layout={readLayout}
+              onLayout={(l) => update({ readLayout: l }, true)}
+              prevLabel={pos > 0 ? chapterLabel(index, chapters[pos - 1]) : null}
+              nextLabel={pos >= 0 && pos < chapters.length - 1 ? chapterLabel(index, chapters[pos + 1]) : null}
+              onPrevChapter={() => go(chapters[pos - 1])}
+              onNextChapter={() => go(chapters[pos + 1])}
+              fontSize={s.fontSize}
+              lineHeight={s.lineHeight}
+              onFont={(fontSize) => update({ fontSize })}
+              onLine={(lineHeight) => update({ lineHeight })}
+            />
+          )}
         </main>
         {wsOn && ref && (
           <aside className="ws-center-wrap" aria-label="개인 주석 · 연구">
@@ -1838,6 +1912,8 @@ export default function App() {
               onZen={setZen}
               jump={wsJump}
               onWikiLink={wsOpenStudy}
+              findRefs={refSpans}
+              onVerseRef={wsGoRange}
               onShowLinks={wsTier === 'tablet' ? () => setWsLinksSheet((x) => !x) : wsTier === 'desk' && !wsRightOpen ? () => setAw({ rightOpen: true }) : undefined}
               linksOpen={wsTier === 'tablet' ? wsLinksSheet : wsRightOpen}
               filterNote={wsShowStudies ? undefined : af === 'none' ? '‘주석 표시’ 가 ‘모두 숨기기’ 입니다. 위 표시 고르기에서 바꿀 수 있습니다.' : '‘주석 표시’ 에서 개인 연구를 숨겼습니다. 서재 · 전문 자료만 보입니다.'}
@@ -1948,7 +2024,7 @@ export default function App() {
         {sermonMode && wide && (
           <div className={`rx-editor-wrap sm-work-wrap ${sermonView === 'focus' ? 'focus' : ''}`}>
             <Suspense fallback={<div className="sm-work sm-empty" aria-busy="true" />}>
-              {sermonView !== 'focus' && (
+              {(sermonView === 'three' || sermonView === 'two') && (
                 <Resizer side="right" width={smWorkW} min={360} max={Math.max(480, Math.round(window.innerWidth * 0.6))} onChange={(w) => setSermonW((x) => ({ ...x, work: w }))} onCommit={(w) => commitSermonPanels({ work: w })} />
               )}
               {workspace(false)}

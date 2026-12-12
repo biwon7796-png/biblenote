@@ -154,6 +154,8 @@ export function Chapter(props: Props) {
             </Fragment>
           );
         })}
+        {/* 여러 단 읽기의 끝 여백 (글자 없음 · 평소에는 숨김) — 마지막 페이지까지 넘길 수 있게 */}
+        <div className="pg-tail" aria-hidden="true" />
       </div>
       {props.footer}
     </article>

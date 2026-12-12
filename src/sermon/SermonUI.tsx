@@ -262,7 +262,51 @@ export function SermonSidebar(p: {
 // ════════════════════════════════════════════════════════════════
 // 오른쪽: 설교 작업실 (기본 정보 · 자료함 · 개요 · 원고)
 // ════════════════════════════════════════════════════════════════
-export type WorkView = 'three' | 'two' | 'focus';
+export type WorkView = 'three' | 'two' | 'refs' | 'focus';
+export type RefTab = 'list' | 'materials' | 'outline';
+/** 작성 화면 구성 — 자료(왼쪽) · 성경(가운데) · 작성(오른쪽) 조합 */
+export const VIEWS: { v: WorkView; label: string; cols: ('r' | 'b' | 'w')[] }[] = [
+  { v: 'focus', label: '작성만', cols: ['w'] },
+  { v: 'two', label: '성경 + 작성', cols: ['b', 'w'] },
+  { v: 'refs', label: '자료 + 작성', cols: ['r', 'w'] },
+  { v: 'three', label: '자료 + 성경 + 작성', cols: ['r', 'b', 'w'] },
+];
+function LayoutGlyph({ cols }: { cols: ('r' | 'b' | 'w')[] }) {
+  const n = cols.length;
+  const w = 20 / n;
+  return (
+    <svg width="22" height="16" viewBox="0 0 22 16" fill="none" aria-hidden="true">
+      <rect x="1" y="1" width="20" height="14" rx="2" stroke="currentColor" strokeWidth="1.3" />
+      {cols.map((c, i) => {
+        const x = 1 + i * w;
+        return (
+          <g key={i}>
+            {i > 0 && <path d={`M${x} 1v14`} stroke="currentColor" strokeWidth="1.1" />}
+            {c === 'w' && <rect x={x + 1.6} y="3.2" width={w - 3.2} height="9.6" rx="1" fill="currentColor" opacity="0.85" />}
+            {c === 'b' && <path d={`M${x + 1.8} 5h${w - 3.6}M${x + 1.8} 8h${w - 3.6}M${x + 1.8} 11h${w - 3.6}`} stroke="currentColor" strokeWidth="1.1" />}
+            {c === 'r' && <path d={`M${x + 1.8} 5h${w - 3.6}M${x + 1.8} 8h${(w - 3.6) * 0.6}`} stroke="currentColor" strokeWidth="1.1" opacity="0.7" />}
+          </g>
+        );
+      })}
+    </svg>
+  );
+}
+/** 개요·원고 공통 화면 구성 단추 (작업실이 겹쳐 열린 좁은 화면에서는 쓰지 않는다) */
+export function LayoutSwitch({ view, setView }: { view: WorkView; setView: (v: WorkView) => void }) {
+  return (
+    <div className="sm-views" role="group" aria-label="작성 화면 구성">
+      <span className="sm-view-cap" aria-hidden="true">
+        {VIEWS.find((x) => x.v === view)?.label}
+      </span>
+      {VIEWS.map(({ v, label, cols }) => (
+        <button key={v} type="button" className={`sm-view ${view === v ? 'on' : ''}`} data-view={v} aria-pressed={view === v} aria-label={label} title={label} onClick={() => setView(v)}>
+          <LayoutGlyph cols={cols} />
+        </button>
+      ))}
+    </div>
+  );
+}
+
 /** 절 목록을 권·장 묶음으로 (관련 본문 칩마다 한 장) */
 const byChapter = (refs: VerseRef[]) => {
   const m = new Map<string, VerseRef[]>();
@@ -466,6 +510,8 @@ export function SermonWorkspace(p: WorkspaceProps) {
               {l}
             </button>
           ))}
+          <span className="rx-spacer" />
+          {!p.overlay && <LayoutSwitch view={p.view} setView={p.setView} />}
         </div>
       </div>
       {pick && (
@@ -870,21 +916,9 @@ function ManuscriptTab(p: WorkspaceProps & { studyCount: number }) {
     onActivate: setEditor,
     onRelease: release,
   };
-  const views: [WorkView, string, string][] = [
-    ['three', '3단', '목록 · 본문 · 원고'],
-    ['two', '2단', '본문 · 원고'],
-    ['focus', '집중', '원고만 전체 화면'],
-  ];
   return (
     <div className="sm-body sm-manuscript">
       <div className="sm-ms-top">
-        <div className="sm-views" role="group" aria-label="원고 작성 화면">
-          {views.map(([v, l, t]) => (
-            <button key={v} type="button" className={`sm-view ${p.view === v ? 'on' : ''}`} aria-pressed={p.view === v} title={t} onClick={() => p.setView(v)}>
-              {l}
-            </button>
-          ))}
-        </div>
         <label className="sm-check">
           <input type="checkbox" checked={hideRefs} onChange={(e) => setHideRefs(e.target.checked)} /> 연구 카드 숨기기
         </label>
@@ -990,6 +1024,119 @@ export function StudyPeek(p: {
           <p className="sm-source broken">⚠ 원본 연구 노트가 삭제되어 연결이 끊겼습니다 (id {p.missingId}). 설교 원고의 발췌는 그대로 보존됩니다.</p>
         )}
       </div>
+    </div>
+  );
+}
+
+// ════════════════════════════════════════════════════════════════
+// 왼쪽 자료 패널: 설교 목록 · 자료함 · 개요 — 작성하면서 옆에 펴 두고 보는 읽기 전용 참조
+// (자료함 발췌는 설교 안의 사본이다. 원본 연구·서재 자료는 ‘원본 열람’ 으로만 연다)
+// ════════════════════════════════════════════════════════════════
+export function SermonRefPanel(p: {
+  sermon: Sermon | null;
+  tab: RefTab;
+  setTab: (t: RefTab) => void;
+  list: ReactNode;
+  refLabel: (refs: VerseRef[]) => string;
+  onPeekStudy: (id: string) => void;
+  onOpenResource?: (id: string) => void;
+  onOpenIdea?: (id: string) => void;
+  onFold: () => void;
+}) {
+  const s = p.sermon;
+  const tab = s ? p.tab : 'list';
+  return (
+    <div className="sm-refpanel" data-ref-tab={tab}>
+      {s && (
+        <div className="sm-ref-tabs" role="tablist" aria-label="왼쪽 자료 패널">
+          {(
+            [
+              ['list', '설교 목록'],
+              ['materials', `자료함 ${s.materials.length}`],
+              ['outline', `개요 ${s.outline.length}`],
+            ] as const
+          ).map(([k, l]) => (
+            <button key={k} type="button" role="tab" aria-selected={tab === k} className={`sm-ref-tab ${tab === k ? 'on' : ''}`} data-ref-tab={k} onClick={() => p.setTab(k)}>
+              {l}
+            </button>
+          ))}
+          <span className="rx-spacer" />
+          {tab !== 'list' && (
+            <button type="button" className="icon-btn rx-fold" aria-label="자료 패널 접기" title="자료 패널 접기" onClick={p.onFold}>
+              ‹
+            </button>
+          )}
+        </div>
+      )}
+      {tab === 'list' ? (
+        p.list
+      ) : tab === 'materials' && s ? (
+        <RefMaterials refLabel={p.refLabel} onPeekStudy={p.onPeekStudy} onOpenResource={p.onOpenResource} onOpenIdea={p.onOpenIdea} sermon={s} />
+      ) : s ? (
+        <RefOutline sermon={s} />
+      ) : null}
+    </div>
+  );
+}
+
+function RefMaterials(p: { sermon: Sermon; refLabel: (refs: VerseRef[]) => string; onPeekStudy: (id: string) => void; onOpenResource?: (id: string) => void; onOpenIdea?: (id: string) => void }) {
+  const ms = p.sermon.materials;
+  if (!ms.length) return <p className="sm-ref-empty">자료함이 비어 있습니다. 작업실의 ‘자료함’ 탭에서 연구·성구·메모를 담으면 여기서 함께 보며 쓸 수 있습니다.</p>;
+  return (
+    <ol className="sm-ref-scroll sm-ref-mats" aria-label="설교 자료함 (읽기 전용)">
+      {ms.map((m) => {
+        const src = m.source;
+        const open =
+          src?.kind === 'study'
+            ? () => p.onPeekStudy(src.studyId)
+            : src?.kind === 'library' && p.onOpenResource
+              ? () => p.onOpenResource!(src.resourceId)
+              : src?.kind === 'idea' && p.onOpenIdea
+                ? () => p.onOpenIdea!(src.ideaId)
+                : null;
+        const refs = src && 'refs' in src && src.refs.length ? p.refLabel(src.refs) : '';
+        return (
+          <li key={m.id} className="sm-ref-mat" data-ref-material={m.id}>
+            <div className="sm-ref-mat-head">
+              <span className={`sm-type t-${m.type}`}>{typeLabel(m.type)}</span>
+              <b>{m.title || '제목 없음'}</b>
+            </div>
+            {refs && <span className="sm-ref-mat-refs">{refs}</span>}
+            {m.excerpt && <p className="sm-ref-mat-text">{m.excerpt}</p>}
+            {m.note && <p className="sm-ref-mat-note">메모 · {m.note}</p>}
+            <div className="sm-ref-mat-foot">
+              <span>{src?.kind === 'study' || src?.kind === 'library' || src?.kind === 'idea' ? '설교용 발췌 · 원본과 따로 저장' : '설교 자료'}</span>
+              {open && (
+                <button type="button" className="link-btn" onClick={open}>
+                  원본 열람 ↗
+                </button>
+              )}
+            </div>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+function RefOutline({ sermon: s }: { sermon: Sermon }) {
+  if (!s.message.trim() && !s.outline.length) return <p className="sm-ref-empty">아직 개요가 없습니다. 작업실의 ‘개요’ 탭에서 핵심 메시지와 구성을 쓰면 원고를 쓰며 여기서 볼 수 있습니다.</p>;
+  return (
+    <div className="sm-ref-scroll sm-ref-outline" aria-label="설교 개요 (읽기 전용)">
+      {s.message.trim() && (
+        <p className="sm-ref-msg">
+          <span>핵심 메시지</span>
+          {s.message}
+        </p>
+      )}
+      <ol>
+        {s.outline.map((b) => (
+          <li key={b.id} style={{ ['--rc' as string]: b.color }} data-ref-block={b.id}>
+            <h4>{[b.label, b.title].filter(Boolean).join('. ') || '구성'}</h4>
+            {b.body && <p>{b.body}</p>}
+          </li>
+        ))}
+      </ol>
     </div>
   );
 }
