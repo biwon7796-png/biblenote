@@ -12,6 +12,8 @@
     "typecheck": "tsc -b",
     "test:e2e": "node tests/e2e.cjs",
     "test:zip": "node --experimental-strip-types tests/zip.mjs",
+    "test:jbc": "node --experimental-strip-types tests/jbc.mjs",
+    "test:jbc-export": "node tests/jbc-export.cjs",
     "test:editor": "node tests/editor.cjs",
     "test:marks": "node tests/marks.cjs",
     "test:research": "node tests/research.cjs",

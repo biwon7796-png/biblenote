@@ -536,3 +536,19 @@ button { font: inherit; color: inherit; }
   .save-status.s-saved::before, .save-status.s-saving::before { text-indent: 0; position: absolute; left: 0; content: '✓'; }
   .save-status.s-saving::before { content: '…'; }
 }
+
+/* 성경 주석 내보내기 (JBC) */
+.jbc-dialog {
+  width: min(560px, calc(100vw - 24px)); max-height: calc(100dvh - 32px); overflow: auto;
+  background: var(--paper); border-radius: 14px; padding: 16px 22px 20px; box-shadow: 0 20px 60px rgba(30, 20, 10, 0.25);
+  font-family: var(--ui); font-size: 14px;
+}
+.jbc-dialog fieldset { border: 0; border-top: 1px solid var(--rule); margin: 12px 0 0; padding: 10px 0 0; }
+.jbc-dialog legend { font-weight: 600; color: var(--brand); padding: 0 6px 0 0; }
+.jbc-scopes, .jbc-includes { display: flex; flex-wrap: wrap; gap: 6px 16px; }
+.jbc-range { display: flex; align-items: center; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+.jbc-range input { width: 64px; }
+.jbc-notes { max-height: 180px; overflow: auto; display: grid; gap: 4px; margin-top: 8px; }
+.jbc-more { margin-top: 12px; }
+.jbc-more label { display: grid; gap: 2px; margin-top: 6px; }
+.jbc-dialog .btn-row { margin-top: 16px; justify-content: flex-end; }

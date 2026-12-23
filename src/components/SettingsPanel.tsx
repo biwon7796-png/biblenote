@@ -22,9 +22,11 @@ interface Props {
   sync?: SyncApi;
   /** 통합 내보내기 · 출력 (Markdown · Word · 인쇄/PDF) */
   onExportAll?: () => void;
+  /** 성경 주석 내보내기 (JBC → Paper Atelier) */
+  onExportJbc?: () => void;
 }
 
-export function SettingsPanel({ settings, update, index, persisted, onClose, onRestored, toast, onHelp, sync, onExportAll }: Props) {
+export function SettingsPanel({ settings, update, index, persisted, onClose, onRestored, toast, onHelp, sync, onExportAll, onExportJbc }: Props) {
   const [withFiles, setWithFiles] = useState(false);
   const [withImages, setWithImages] = useState(true);
   const file = useRef<HTMLInputElement>(null);
@@ -189,6 +191,11 @@ export function SettingsPanel({ settings, update, index, persisted, onClose, onR
               <button type="button" className="btn" onClick={onExportAll}>
                 통합 내보내기 · 출력
               </button>
+              {onExportJbc && (
+                <button type="button" className="btn" onClick={onExportJbc} data-testid="jbc-open">
+                  성경 주석 내보내기 (Paper Atelier)
+                </button>
+              )}
             </div>
           </section>
         )}

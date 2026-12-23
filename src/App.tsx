@@ -21,6 +21,7 @@ import { kindOf, mergeChanges, type Changes, type MarkKind } from './lib/marks';
 import { StudyPanel } from './components/StudyPanel';
 import { PenDots, Popover } from './components/Popover';
 import { PrintDialog } from './components/PrintDialog';
+const JbcExportDialog = lazy(() => import('./components/JbcExportDialog').then((m) => ({ default: m.JbcExportDialog })));
 import { PrintDocument, pageCss, type PrintOptions } from './components/PrintDocument';
 import { SettingsPanel } from './components/SettingsPanel';
 import { loadEditor } from './editor/load';
@@ -143,6 +144,7 @@ export default function App() {
   const [tour, setTour] = useState<TourId | null>(null);
   const [printOpen, setPrintOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [jbcOpen, setJbcOpen] = useState(false);
   const [printOpts, setPrintOpts] = useState<PrintOptions>({ paper: 'A4', from: 1, to: 999, includeNotes: true, includeStudy: true });
   const [toastMsg, setToastMsg] = useState<{ text: string; undo?: () => void } | null>(null);
   const rootRef = useRef<HTMLElement>(null);
@@ -2632,9 +2634,23 @@ export default function App() {
         </Popover>
       )}
 
+      {jbcOpen && index && ref && (
+        <Suspense fallback={null}>
+          <JbcExportDialog
+            index={index}
+            current={{ book: ref.book, chapter: ref.chapter, verse: selected.size ? Math.min(...selected) : undefined }}
+            studies={study.all ?? []}
+            types={lib.types}
+            refLabel={refsLabel}
+            onClose={() => setJbcOpen(false)}
+            toast={toast}
+          />
+        </Suspense>
+      )}
       {settingsOpen && settings && (
         <SettingsPanel
           onExportAll={() => (flushSaves(), setSettingsOpen(false), md.openCenter())}
+          onExportJbc={() => (flushSaves(), setSettingsOpen(false), setJbcOpen(true))}
           settings={settings}
           update={update}
           index={index}
