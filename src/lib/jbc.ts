@@ -84,6 +84,8 @@ export interface JbcCrossRef {
   id: string;
   kind: 'personal';
   from: string;
+  /** 시작 절 (조판 시 그 절 아래에 놓기 위함). 장 단위 관주면 verse 없음 */
+  fromRef?: JbcRef;
   to: string[];
   relation?: string;
   note?: string;
@@ -151,7 +153,7 @@ export interface JbcInput {
     id: string; title: string; author?: string; anchor: JbcRef; refs: (JbcRef & { verse: number })[]; chapters: { book: string; chapter: number }[];
     rangeLabel: string; markdown: string; sha256: string; tags: string[]; authority: string | null; rights: string; version?: string; updatedAt: string; importedAt: string;
   }[];
-  links: { id: string; from: string; to: string[]; relation?: string; note?: string; research?: string }[];
+  links: { id: string; from: string; fromRef?: JbcRef; to: string[]; relation?: string; note?: string; research?: string }[];
   refLabel: (refs: VerseRef[]) => string;
   now: string;
   sourceVersion: string;
@@ -241,7 +243,7 @@ export function buildJbc(x: JbcInput): JbcDoc {
     }
   research.sort((a, b) => cmpRef(a.anchor, b.anchor) || (a.refs.length ? 1 : 0) - (b.refs.length ? 1 : 0) || a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
 
-  const crossReferences: JbcCrossRef[] = x.include.crossReferences && !pick ? x.links.map((l) => ({ id: `xref/${l.id}`, kind: 'personal' as const, from: l.from, to: l.to, relation: l.relation, note: l.note, research: l.research ? `study/${l.research}` : undefined })) : [];
+  const crossReferences: JbcCrossRef[] = x.include.crossReferences && !pick ? x.links.map((l) => ({ id: `xref/${l.id}`, kind: 'personal' as const, from: l.from, ...(l.fromRef ? { fromRef: l.fromRef } : {}), to: l.to, relation: l.relation, note: l.note, research: l.research ? `study/${l.research}` : undefined })) : [];
 
   holds.push({ code: 'ORIGINAL_TEXT', text: 'BibleNote 에 원어(히브리어 · 헬라어) 본문 데이터가 없어 원어 본문은 내보내지 않습니다. 연구 원고 안의 원어는 그대로 보존됩니다.' });
   if (x.include.annotations) holds.push({ code: 'MEDITATION', text: '묵상 기록은 BibleNote 에 별도 유형이 없어 비워 둡니다 (개인 필기는 annotations 에 personal 로 들어갑니다).' });

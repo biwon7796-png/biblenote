@@ -40,7 +40,7 @@ const base = (over = {}) => ({
   worbs: [
     { id: 'w-hold', title: '형상과 우상 (WORBS)', anchor: { book: 'GEN', chapter: 1, verse: 26 }, refs: [{ book: 'GEN', chapter: 1, verse: 26 }, { book: 'GEN', chapter: 1, verse: 28 }], chapters: [], rangeLabel: '창 1:26–28', markdown: '## 핵심 명제\n\n본문', sha256: SHA, tags: [], authority: 'HOLD_PENDING_SOURCE', rights: 'private', updatedAt: '2026-01-01T00:00:00.000Z', importedAt: '2026-01-01T00:00:00.000Z' },
   ],
-  links: [{ id: 'l1', from: '창 1:27', to: ['골 1:15'], relation: '성취', note: '형상' }],
+  links: [{ id: 'l1', from: '창 1:27', fromRef: { book: 'GEN', chapter: 1, verse: 27 }, to: ['골 1:15'], relation: '성취', note: '형상' }],
   refLabel: (rs) => rs.map((r) => `창 ${r.chapter}:${r.verse}`).join(', '),
   now: '2026-12-23T00:00:00Z', sourceVersion: '0.1.0', documentId: 'jbc-test', ...over,
 });

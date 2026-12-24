@@ -134,7 +134,7 @@ export async function buildJbcExport(req: JbcRequest, env: { index: TranslationI
   const links = req.include.crossReferences
     ? (await getAllLinks())
         .filter((l) => chs.some((c) => c.book === l.from.book && (l.from.c1 == null || (c.chapter >= l.from.c1 && c.chapter <= (l.from.c2 ?? l.from.c1)))))
-        .map((l) => ({ id: l.id, from: formatRange(l.from, books), to: l.to.map((t) => formatRange(t, books)), relation: l.relation ? relationLabel(l.relation) : undefined, note: l.reason, research: l.noteId }))
+        .map((l) => ({ id: l.id, from: formatRange(l.from, books), ...(l.from.c1 != null ? { fromRef: { book: l.from.book, chapter: l.from.c1, ...(l.from.v1 != null ? { verse: l.from.v1 } : {}) } } : {}), to: l.to.map((t) => formatRange(t, books)), relation: l.relation ? relationLabel(l.relation) : undefined, note: l.reason, research: l.noteId }))
     : [];
   const notes = data.notes.filter((n) => n.translationId === tid).map((n) => ({ id: n.id, book: n.book, chapter: n.chapter, verse: n.verse, text: n.text, color: n.color, createdAt: n.createdAt, updatedAt: n.updatedAt }));
   const label = scopeLabel(req, index);
