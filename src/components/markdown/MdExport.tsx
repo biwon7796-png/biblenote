@@ -8,8 +8,8 @@
  * 원본 자료는 읽기만 한다. 모두 이 기기 안에서만 만든다 (네트워크 없음).
  */
 import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { bundle, combinedText, docText, scriptureMd, type Bundle, type ImageMode, type MdDocOut } from '../../lib/mdExport';
-import { downloadBlob, stamp } from '../../lib/markdown';
+import { bundle, combinedText, KIND_TYPE, docText, scriptureMd, type Bundle, type ImageMode, type MdDocOut } from '../../lib/mdExport';
+import { downloadBlob, exportFileName } from '../../lib/markdown';
 import { DEFAULT_INCLUDE, INCLUDE_LABEL, toRenderDoc, verseHtml, type DocInclude, type RenderDoc, type VerseBlock } from '../../lib/docModel';
 import { DEFAULT_PREFS, PAPERS, pageSize, type SermonPaper, type SermonPrintPrefs } from '../../sermon/print';
 import './markdown.css';
@@ -128,7 +128,7 @@ export function MdExportDialog(p: { spec: MdExportSpec; onClose: () => void; toa
   const cur = Math.min(part, parts - 1);
   const range = parts > 1 ? { from: cur * size, to: Math.min(spec.count, (cur + 1) * size) } : {};
   const n = parts > 1 ? range.to! - range.from! : spec.count;
-  const partTag = parts > 1 ? `-part${cur + 1}of${parts}` : '';
+  const partTag = parts > 1 ? `${cur + 1}of${parts}` : '';
   const prefs = useMemo(() => prefsOf(layout), [layout]);
   const canVerse = !!spec.verses && !spec.verseBlocked;
   const useVerse = inc.verseText && canVerse;
@@ -156,7 +156,7 @@ export function MdExportDialog(p: { spec: MdExportSpec; onClose: () => void; toa
         const ds = await spec.build({ images, headingShift: combine && n > 1 ? 1 : 0, verseText: useVerse, ...range });
         if (useVerse) for (const d of ds) if (d.kind !== 'notes') { const vb = await versesFor(scriptureOf(d)); if (vb.length) d.body = `${scriptureMd(vb, spec.verseNotice ?? '')}\n\n${d.body}`; }
         if (stale) return;
-        setOut(bundle(ds, { combine, kind: spec.kind + partTag, title: spec.title }));
+        setOut(bundle(ds, { combine, kind: spec.kind, title: spec.title, part: partTag || undefined }));
       } else {
         const ds = await spec.build({ images: inc.images ? 'inline' : 'none', target: 'html', materials: inc.materials, verseText: useVerse, ...range });
         const rd: RenderDoc[] = [];
@@ -187,7 +187,7 @@ export function MdExportDialog(p: { spec: MdExportSpec; onClose: () => void; toa
             },
           });
           if (stale) return;
-          setDocx({ blob: r.blob, lost: r.lost, name: `biblenote-${spec.kind}${partTag}-${stamp()}.docx` });
+          setDocx({ blob: r.blob, lost: r.lost, name: exportFileName(spec.title, KIND_TYPE[spec.kind] ?? '내보내기', 'docx', partTag || undefined) });
         }
       }
       document.documentElement.dataset.mdExportMs = String(Math.round(performance.now() - t0));
@@ -398,7 +398,7 @@ export function MdExportDialog(p: { spec: MdExportSpec; onClose: () => void; toa
       </div>
       {printing && docs && (
         <Suspense fallback={null}>
-          <DocPrinter docs={docs} title={spec.title} prefs={prefs} pageBreak={inc.pageBreak} onDone={() => setPrinting(false)} />
+          <DocPrinter docs={docs} title={spec.title} fileType={KIND_TYPE[spec.kind] ?? '문서'} prefs={prefs} pageBreak={inc.pageBreak} onDone={() => setPrinting(false)} />
         </Suspense>
       )}
     </div>

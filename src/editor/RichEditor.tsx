@@ -33,6 +33,7 @@ import { BnImage } from './image-node';
 import { IMAGE_ACCEPT, ImageBar, MermaidDialog, imageFilesOf, insertImageFiles, notify, openMermaid } from './ImageTools';
 import { cleanDiagramText, hasDiagramCss, htmlToPlain, needsMedia, prepareMedia } from './media';
 import { mdToHtml } from './paste';
+import { backupFileName } from '../lib/markdown';
 
 export interface RichEditorHandle {
   focus: () => void;
@@ -486,7 +487,7 @@ function downloadRaw(m: { raw: string; rawHtml?: string; rawText?: string; types
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([body], { type: 'application/json' }));
   const d = new Date();
-  a.download = `biblenote-paste-original-${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}-${String(d.getHours()).padStart(2, '0')}${String(d.getMinutes()).padStart(2, '0')}.json`;
+  a.download = backupFileName('붙여넣기원본', 'json', d);
   document.body.append(a);
   a.click();
   setTimeout(() => (a.remove(), URL.revokeObjectURL(a.href)), 1500);

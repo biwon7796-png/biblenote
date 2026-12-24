@@ -12,7 +12,7 @@ import { originLabel } from '../ideas/model';
 import { citation, displayGroupLabel, displayGroupOf, displayTypeLabel, formatRange, ORIGIN_LABEL, RIGHTS_LABEL, type BookName, type Resource, type ResourceType, type ScriptureRange, type Section } from '../library/model';
 import { relationLabel, type PassageLink } from './passageLinks';
 import { STATUS_LABEL, typeLabel, type Sermon } from '../sermon/model';
-import { escapeMd, frontMatter, htmlToMarkdown, plainToMarkdown, safeFileName, stamp, type FmValue, type ImageOut } from './markdown';
+import { escapeMd, exportBase, frontMatter, htmlToMarkdown, plainToMarkdown, type FmValue, type ImageOut } from './markdown';
 import { makeZip } from './zip';
 
 export type ImageMode = 'inline' | 'files' | 'none';
@@ -127,7 +127,7 @@ const day = (iso?: string) => (iso ? iso.slice(0, 10) : undefined);
 export async function ideaDoc(r: IdeaRecord, env: ExportEnv): Promise<MdDocOut> {
   const b = await richBody(r.rich, r.body, env, 2);
   return {
-    name: safeFileName(r.title, 'idea'),
+    name: exportBase(r.title, '아이디어노트'),
     title: r.title || '제목 없는 아이디어 노트',
     meta: {
       title: r.title || '제목 없는 아이디어 노트',
@@ -155,7 +155,7 @@ export async function studyDoc(n: StudyNote, env: ExportEnv, chapterLabel: strin
   const b = await richBody(n.rich, n.body, env, 2);
   const sources = (n.sources ?? []).map((s) => [s.author, `『${s.title}』`, s.publisher, s.year, s.page ? `${s.page}쪽` : ''].filter(Boolean).join(', '));
   return {
-    name: safeFileName(n.title, 'study'),
+    name: exportBase(n.title, '연구노트'),
     title: n.title.trim() || '제목 없는 연구 노트',
     meta: {
       title: n.title.trim() || '제목 없는 연구 노트',
@@ -190,7 +190,7 @@ export function libraryDoc(r: Resource, sections: Section[], types: ResourceType
   const lost = new Set<string>();
   if (r.pdf || r.source.kind === 'file') lost.add('원본 파일의 쪽 모양 · 그림 (추출한 글자만)');
   return {
-    name: safeFileName(r.title, 'library'),
+    name: exportBase(r.title, '서재자료'),
     title: r.title,
     meta: {
       title: r.title,
@@ -249,7 +249,7 @@ export function outlineDoc(r: Resource, sections: Section[], types: ResourceType
   const base = libraryDoc(r, [], types, env);
   return {
     ...base,
-    name: safeFileName(r.title, 'outline'),
+    name: exportBase(r.title, '설교개요'),
     meta: { ...base.meta, type: '장 개요 · 문학 단위', category: undefined, original_type: r.origin ? undefined : r.type, note: undefined, biblenote: `outline/${r.id}` },
     body: parts.join('\n\n'),
     lost: new Set(),
@@ -272,7 +272,7 @@ export function linksDoc(links: PassageLink[], title: string, env: ExportEnv, no
     .join('\n');
   const ends = [...new Set(links.flatMap((l) => [l.from, ...l.to]).map((r) => formatRange(r, env.books)))];
   return {
-    name: safeFileName(title, 'passage-links'),
+    name: exportBase(title, '본문연결'),
     title,
     meta: { title, type: '관련 본문 연결', scripture: ends, count: links.length, note: '연결 관계는 사용자의 연구 판단 표시입니다 (앱이 검증한 결과가 아님).', biblenote: links.length === 1 ? `xref/${links[0].id}` : undefined },
     body,
@@ -313,7 +313,7 @@ export async function sermonDoc(s: Sermon, env: ExportEnv): Promise<MdDocOut> {
     }
   }
   return {
-    name: safeFileName(s.title, 'sermon'),
+    name: exportBase(s.title, '설교원고'),
     title: s.title || '제목 없는 설교',
     meta: {
       title: s.title || '제목 없는 설교',
@@ -358,7 +358,7 @@ export function notesDoc(o: { label: string; key: string; translation: string; v
     .join('\n\n');
   const withNotice = o.notice && o.verses.some((x) => x.text) ? `${body}\n\n*성경 본문: ${escapeMd(o.notice)}*` : body;
   return {
-    name: safeFileName(title, 'notes'),
+    name: exportBase(title, '개인필기'),
     title,
     meta: {
       title,
@@ -441,9 +441,12 @@ export const KEY_LABEL: Record<string, string> = {
   translation: '번역본',
 };
 
+/** 내보내기 종류 → 파일 이름의 자료유형 (공통 파일명 규격 1.0) */
+export const KIND_TYPE: Record<string, string> = { idea: '아이디어노트', ideas: '아이디어노트', binder: '바인더', study: '연구노트', library: '서재자료', outline: '설교개요', links: '본문연결', sermon: '설교원고', notes: '개인필기' };
+
 export interface Bundle {
   blob: Blob;
-  /** 내려받기 이름 (ASCII) */
+  /** 내려받기 이름 (공통 파일명 규격 1.0) */
   filename: string;
   /** 미리보기 · 복사용 글 (그림은 대체 글자) */
   preview: string;
@@ -456,15 +459,15 @@ export interface Bundle {
  *  - 한 파일로 합치기 → .md (그림 파일이 있으면 .zip 에 함께)
  *  - 그 밖 → .zip (문서마다 .md + images/)
  */
-export function bundle(docs: MdDocOut[], opts: { combine: boolean; kind: string; title: string }): Bundle {
+export function bundle(docs: MdDocOut[], opts: { combine: boolean; kind: string; title: string; part?: string }): Bundle {
   const files = new Map<string, Uint8Array>();
   for (const d of docs) for (const f of d.files) files.set(f.name, f.data);
   const lost = [...new Set(docs.flatMap((d) => [...d.lost]))];
-  const base = `biblenote-${opts.kind}-${stamp()}`;
+  const base = docs.length === 1 && !opts.part ? docs[0].name : exportBase(opts.title, KIND_TYPE[opts.kind] ?? '내보내기', opts.part);
   if (docs.length === 1 || opts.combine) {
     const text = docs.length === 1 ? docText(docs[0]) : combinedText(docs, opts.title);
     if (!files.size) return { blob: new Blob([text], { type: 'text/markdown;charset=utf-8' }), filename: `${base}.md`, preview: text, lost };
-    const name = docs.length === 1 ? `${docs[0].name}.md` : `${safeFileName(opts.title, opts.kind)}.md`;
+    const name = docs.length === 1 ? `${docs[0].name}.md` : `${exportBase(opts.title, KIND_TYPE[opts.kind] ?? '내보내기')}.md`;
     return { blob: makeZip([{ name, data: text }, ...[...files].map(([n, data]) => ({ name: n, data }))]), filename: `${base}.zip`, preview: text, lost };
   }
   const entries = docs.map((d) => ({ name: `${d.name}.md`, data: docText(d) }));

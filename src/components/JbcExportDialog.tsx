@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type { StudyNote, TranslationIndex, VerseRef } from '../types';
 import type { ResourceType } from '../library/model';
 import { DEFAULT_INCLUDE, manuscriptMd, type JbcInclude, type JbcScopeKind } from '../lib/jbc';
-import { downloadBlob } from '../lib/markdown';
+import { downloadBlob, exportFileName } from '../lib/markdown';
 import { IconClose } from './Icons';
 
 interface Props {
@@ -77,9 +77,9 @@ export function JbcExportDialog(p: Props) {
         p.toast(`검증 오류 ${b.errors.length}건 — 내보내지 않았습니다: ${b.errors[0]}`);
         return;
       }
-      if (format === 'json') downloadBlob(new Blob([JSON.stringify(b.doc, null, 1)], { type: 'application/json' }), `${b.baseName}.jbc.json`);
-      else if (format === 'md') downloadBlob(new Blob([manuscriptMd(b.doc)], { type: 'text/markdown' }), `${b.baseName}.md`);
-      else downloadBlob(await jbcZip(b), `${b.baseName}.zip`);
+      if (format === 'json') downloadBlob(new Blob([JSON.stringify(b.doc, null, 1)], { type: 'application/json' }), exportFileName(b.doc.title, 'JBC', 'jbc.json'));
+      else if (format === 'md') downloadBlob(new Blob([manuscriptMd(b.doc)], { type: 'text/markdown' }), exportFileName(b.doc.title, '주석원고', 'md'));
+      else downloadBlob(await jbcZip(b), exportFileName(b.doc.title, 'JBC', 'zip'));
       p.toast(`내보냄 — 본문 ${b.doc.scripture.length}절 · 주석 ${b.doc.annotations.length} · 연구 ${b.doc.research.length}편`);
       p.onClose();
     } catch (e) {
