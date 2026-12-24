@@ -30,9 +30,20 @@ BibleNote · DeepReading · Paper Atelier 가 함께 쓰는 저장 규격이다.
 
 기존 문서의 이름 · 위치 · 위키링크는 바꾸지 않는다. 사용자가 옮기거나 이름을 바꾼 문서는 `source_id` 로 찾는다.
 
+### 다른 파일명 규격과의 경계
+
+| 대상 | 따르는 규격 |
+|---|---|
+| 보관함 안의 노트 | 보관함의 기존 노트 이름 규칙 (이 문서) |
+| 일반 내려받기 · 출판용 내보내기 | 각 앱의 공통 내보내기 파일명 규격 |
+
+휴대폰에서 내려받는 `제목_Obsidian.md` 는 일반 내려받기에 속한다. 이 문서는 공통 내보내기 규격을 새로 정하지 않는다.
+
 ## 4. 머리 정보
 
 `# 제목` 다음의 yaml 블록이다. 기존 열쇠를 먼저 쓴다: `source_id title author_or_org source_type locator edition_or_version retrieved_at license_or_rights scope certainty canonical_key_candidates passage related_passages related_entities unresolved status derivation registry_pointer_change external_release`.
+
+보관함의 기존 노트와 같은 자리(제목 아래의 yaml 코드 블록)를 쓴다. 파일 첫 줄의 `---` 머리말이 아니므로 Obsidian 의 속성(Properties) 창에는 나타나지 않는다. 바꾸려면 보관함 쪽 결정이 먼저다.
 
 기존 규격에 없는 값은 `bridge_candidate_fields` 아래에만 둔다. **확정된 필드가 아니라 후보**이며, 승인되면 자리를 옮길 수 있다: `source_app bridge_role source_sha256 passage_keys created_at updated_at source_references source_approval_status ai_generated topics original_words evidence_levels design_rights final_pdf note_sha256` 등.
 
@@ -60,3 +71,12 @@ BibleNote · DeepReading · Paper Atelier 가 함께 쓰는 저장 규격이다.
 ## 7. 아직 확인하지 못한 것
 
 Windows 의 실제 Chrome · Obsidian 열기, 운영 보관함과 동기화 사본의 관계, 실제 앱 안의 연구 자료로 한 저장.
+
+## 8. 공통 파일 확인
+
+세 앱의 파일이 아래 값과 같아야 한다. 고치면 이 표도 바꾼다.
+
+| 파일 | SHA-256 |
+|---|---|
+| `obsidian-bridge.js` (규격 1.0) | `c55450f381fd7d29e54c0301a7b1b6dd40bc29458e45035f59490d7a97b7ad80` |
+| `obsidian-bridge-ui.js` | `41f10cb087619eace9dc40e3998d8ef50a56275216858dcfc934abb50180e656` |
