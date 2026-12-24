@@ -1175,6 +1175,34 @@ export default function App() {
     if (!historyOpen) historyScroll.current = window.scrollY;
     setHistoryFor(historyOpen ? null : key);
   };
+  /**
+   * 브랜드 영역 → 기본 홈 = 마지막으로 읽던 장의 성경 읽기 (BRAND-HOME-NAVIGATION-01).
+   * 페이지를 새로 열지 않고 화면 상태만 되돌린다. 대기 중인 입력은 먼저 저장하고, 저장에 실패한 입력은 메모리에 남아 자동으로 다시 시도한다.
+   * 본문을 가려 둔 화면에서 올 때는 가리기 전 읽던 자리로 돌아간다.
+   */
+  const goHome = () => {
+    flushSaves();
+    let y: number | null = null;
+    if (wsOn && (wsZen || (wsTier === 'phone' && wsScreen !== 'bible'))) y = wsBibleY.current;
+    else if (sermonMode && sermonView === 'refs') y = pageScroll.current;
+    else if (historyOpen) y = historyScroll.current;
+    if (sermonMode) pageScroll.current = null;
+    if (wsOn) {
+      setWsScreenState('bible');
+      setWsZen(false);
+      setWsLinksSheet(false);
+    }
+    setHistoryFor(null);
+    setLibOpen(false);
+    setLibSheet(false);
+    setIdeasOpen(false);
+    setSearchQ(null);
+    setExplore(null);
+    setStudyWide(false);
+    setStudyOverlay(false);
+    setMode('read');
+    if (y != null) requestAnimationFrame(() => window.scrollTo(0, y));
+  };
   const goHistoryVerse = (target: VerseRef) => {
     if (!ref) return;
     setHistoryReturn({ chapter: ref, scrollY: historyScroll.current });
@@ -1720,6 +1748,7 @@ export default function App() {
         onSettings={() => setSettingsOpen(true)}
         mode={mode}
         onMode={setMode}
+        onHome={goHome}
         modeExtras={modeExtras}
         pure={pure}
         onLibrary={() => (libOpen ? setLibOpen(false) : (setIdeasOpen(false), openLibrary()))}
