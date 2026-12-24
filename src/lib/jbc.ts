@@ -16,6 +16,8 @@ export const JBC_PACKAGE_FORMAT = 'jbc-package/1';
 export const JBC_SCHEMA_VERSION = '1.0.0';
 /** 원어 본문을 넣은 패키지 — 1.0 에 선택 항목(originalText · editions)만 더한 하위 호환 버전 */
 export const JBC_SCHEMA_VERSION_ORIGINAL = '1.1.0';
+/** 원어 읽기 도움(발음 · 음역 · 형태 해설 · 기본 의미)까지 넣은 패키지 — 1.1 에 선택 필드만 더함 */
+export const JBC_SCHEMA_VERSION_READING = '1.2.0';
 
 /** 정경순 66권 (BibleNote 권 ID = USFM 약어) */
 export const BOOKS66 = [
@@ -41,6 +43,8 @@ export interface JbcInclude {
   originalText?: boolean;
   /** JBC 1.1 — 원어 낱말별 원형 · 형태 분석 · Strong 번호 (originalText 와 함께) */
   morphology?: boolean;
+  /** JBC 1.2 — 원어 읽기 도움: 한글 발음 · 학술 음역 · 한글 형태 해설 · 기본 의미 (originalText 와 함께) */
+  readingAid?: boolean;
 }
 export const DEFAULT_INCLUDE: JbcInclude = { scripture: true, annotations: true, research: true, worbs: true, crossReferences: true, references: true, footnotes: true };
 
@@ -139,16 +143,17 @@ export interface JbcDoc {
   extensions: Record<string, unknown>;
   /** JBC 1.1 (선택) — 개역한글 절마다 원어 본문. 사역은 넣지 않는다 (연구자가 쓴 사역 자료가 있을 때만 — 현재 없음) */
   originalText?: JbcOriginalVerse[];
+  readingSystems?: JbcReadingSystem[];
   /** JBC 1.1 (선택) — 원어 본문의 판본 · 출처 · 라이선스 · 저작자 표시 */
   editions?: JbcEdition[];
 }
 
-import type { JbcEdition, JbcOriginalVerse } from './originalText';
+import type { JbcEdition, JbcOriginalVerse, JbcReadingSystem } from './originalText';
 
 // ── 입력 (앱이 미리 읽어 온 자료) ───────────────────────────────────
 export interface JbcInput {
   /** 원어 본문 (include.originalText 일 때 앱이 public/original/ 에서 읽어 넘김) */
-  original?: { verses: JbcOriginalVerse[]; editions: JbcEdition[] };
+  original?: { verses: JbcOriginalVerse[]; editions: JbcEdition[]; readingSystems?: JbcReadingSystem[] };
   title: string;
   author: string;
   scope: { kind: JbcScopeKind; label: string; from: JbcRef; to: JbcRef; noteIds?: string[] };
@@ -261,19 +266,22 @@ export function buildJbc(x: JbcInput): JbcDoc {
 
   const withOrig = !!(x.include.originalText && x.original && scripture.length);
   const inScripture = new Set(scripture.map((v) => `${v.book} ${v.chapter}:${v.verse}`));
+  const withReading = withOrig && !!x.include.readingAid && !!x.original?.readingSystems;
   const originalText = withOrig ? x.original!.verses.filter((v) => inScripture.has(`${v.book} ${v.chapter}:${v.verse}`)).sort(cmpRef) : [];
   if (!withOrig) holds.push({ code: 'ORIGINAL_TEXT', text: '원어(히브리어 · 헬라어) 본문은 이번 내보내기에 넣지 않았습니다 (내보내기에서 원어 본문을 고르면 OSHB · TAGNT 본문이 들어갑니다). 연구 원고 안의 원어는 그대로 보존됩니다.' });
   else {
     holds.push({ code: 'TRANSLATION', text: '사역: 연구자가 작성한 사역 자료가 BibleNote 에 없어 비워 둡니다 (자동으로 만들지 않음).' });
     holds.push({ code: 'ORIGINAL_SCHOLARLY_BASIS', text: '원어 본문은 앱 원어 자료(구약 OSHB · 신약 STEPBible TAGNT)입니다. WORBS 전문 연구의 학술 기준 판본(BHS · NA28)과 다르며 그 기준을 바꾸지 않습니다.' });
     const nh = originalText.filter((v) => v.status === 'hold');
+    const nv = originalText.reduce((a, v) => a + (v.reading?.verify ?? 0), 0);
+    if (withReading && nv) holds.push({ code: 'READING_VERIFY', text: `발음 확인 대상 낱말 ${nv}개: 규칙으로 정할 수 없는 곳(카메츠 하툽 추정 · 쉐와 판정 · 모음 겹침)이라 rs=verify 로 표시했습니다. 한글 발음은 근사 표기입니다.` });
     if (nh.length) holds.push({ code: 'ORIGINAL_VERSE_HOLD', text: `원어 연결 보류 ${nh.length}절: ${nh.map((v) => `${v.chapter}:${v.verse}`).join(', ')} — 장절 대응이 확인되지 않아 잇지 않았습니다.` });
   }
   if (x.include.annotations) holds.push({ code: 'MEDITATION', text: '묵상 기록은 BibleNote 에 별도 유형이 없어 비워 둡니다 (개인 필기는 annotations 에 personal 로 들어갑니다).' });
   if (!x.studies.length && !x.worbs.length) holds.push({ code: 'NO_RESEARCH', text: '이 범위에 연결된 연구가 없습니다.' });
 
   return {
-    format: JBC_FORMAT, schemaVersion: withOrig ? JBC_SCHEMA_VERSION_ORIGINAL : JBC_SCHEMA_VERSION, documentId: x.documentId, title: x.title, author: x.author,
+    format: JBC_FORMAT, schemaVersion: withReading ? JBC_SCHEMA_VERSION_READING : withOrig ? JBC_SCHEMA_VERSION_ORIGINAL : JBC_SCHEMA_VERSION, documentId: x.documentId, title: x.title, author: x.author,
     bibleBookId: from.book, bibleBookName: book?.name ?? from.book,
     books: x.books.filter((b) => canonIndex(b.id) >= canonIndex(from.book) && canonIndex(b.id) <= canonIndex(to.book)).sort((a, b) => canonIndex(a.id) - canonIndex(b.id)),
     bibleTranslation: x.translation, chapterRange: { from, to }, scope: { kind: x.scope.kind, label: x.scope.label }, include: x.include,
@@ -282,6 +290,7 @@ export function buildJbc(x: JbcInput): JbcDoc {
     license: '개인 연구 · 검토용 (외부 공개 · 배포 전 권리 확인 필요)',
     scripture, annotations, research, crossReferences, references, holds, extensions: {},
     ...(withOrig ? { originalText, editions: x.original!.editions.filter((e) => originalText.some((v) => v.corpus === e.id)) } : {}),
+    ...(withReading ? { readingSystems: x.original!.readingSystems } : {}),
   };
 }
 
@@ -355,6 +364,12 @@ export function validateJbc(d: unknown): string[] {
       }
       for (const x of o.editions ?? []) if (!x.license || !x.attribution || !x.source) e.push(`원어 판본 권리 표기 누락: ${x.id}`);
       if (!/^1\.([1-9]\d*)\.\d+$/.test(String(o.schemaVersion))) e.push('원어 본문이 있으면 schemaVersion 1.1 이상');
+      const hasReading = o.originalText.some((v) => v.reading || v.words?.some((w) => w.ko !== undefined || w.translit !== undefined));
+      if (hasReading) {
+        if (!/^1\.([2-9]|\d{2,})\.\d+$/.test(String(o.schemaVersion))) e.push('원어 읽기 도움이 있으면 schemaVersion 1.2 이상');
+        if (!o.readingSystems?.some((r) => r.language === 'hbo' || r.language === 'grc')) e.push('원어 읽기 도움의 규칙 판(readingSystems) 누락');
+        for (const v of o.originalText) for (const w of v.words ?? []) if (w.rs && !['ok', 'verify', 'ketiv', 'divine-name'].includes(w.rs)) e.push(`발음 판정 값 오류: ${v.book} ${v.chapter}:${v.verse}`);
+      }
     }
   }
   for (const x of o.crossReferences) uniq(x.id, '관주');

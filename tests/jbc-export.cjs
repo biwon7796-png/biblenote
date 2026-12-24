@@ -95,10 +95,10 @@ function unzip(file) {
   const before = await snap(page);
   let zipDir = null;
 
-  await check('설정 → 성경 주석 내보내기: 성경 · 범위 5종 · 포함 항목 9종(원어 2종 포함) · 형식 3종', async () => {
+  await check('설정 → 성경 주석 내보내기: 성경 · 범위 5종 · 포함 항목 10종(원어 3종 포함) · 형식 3종', async () => {
     await openDialog(page);
     const r = await page.evaluate(() => ({ scopes: document.querySelectorAll('input[name="jbc-scope"]').length, inc: document.querySelectorAll('.jbc-includes input').length, fmt: document.querySelectorAll('input[name="jbc-fmt"]').length, book: document.querySelector('select[aria-label="성경 권"]').value }));
-    assert(r.scopes === 5 && r.inc === 9 && r.fmt === 3 && r.book === 'GEN', JSON.stringify(r));
+    assert(r.scopes === 5 && r.inc === 10 && r.fmt === 3 && r.book === 'GEN', JSON.stringify(r));
     await page.screenshot({ path: path.join(OUT, 'dialog.png') });
     return JSON.stringify(r);
   });
@@ -167,6 +167,27 @@ function unzip(file) {
     assert(d.originalText[0].text.normalize().startsWith('בְּרֵאשִׁ֖ית'.normalize()) && d.originalText[0].words[0].lemma === 'b/7225', d.originalText[0].text);
     assert(['TRANSLATION', 'ORIGINAL_SCHOLARLY_BASIS'].every((c) => d.holds.some((h) => h.code === c)) && !d.holds.some((h) => h.code === 'ORIGINAL_TEXT'), d.holds.map((h) => h.code).join());
     return `1.1.0 · 원어 ${d.originalText.length}절 · 낱말 ${d.originalText.reduce((n, o) => n + o.words.length, 0)}`;
+  });
+
+  await check('원어 읽기 도움 (JSON, 1:1) — JBC 1.2 · 한글 발음 · 학술 음역 · 형태 해설 · 기본 의미 · YHWH 원문 보존', async () => {
+    await openDialog(page);
+    const inc = (t) => page.locator('.jbc-includes label', { hasText: t }).locator('input');
+    assert(await inc('원어 읽기 도움').isDisabled(), '원어 본문을 고르기 전에는 읽기 도움이 꺼져 있어야 함');
+    await inc('원어 본문').check(); await inc('원어 읽기 도움').check();
+    await page.waitForFunction(() => /근사 표기/.test(document.querySelector('[data-testid="jbc-orig-note"]')?.textContent || ''));
+    await page.check('input[name="jbc-scope"][value="range"]');
+    await page.fill('input[aria-label="시작 절"]', '1');
+    await page.fill('input[aria-label="끝 절"]', '4');
+    await page.locator('input[name="jbc-fmt"]').nth(1).check();
+    const d = JSON.parse(fs.readFileSync(await download(page), 'utf8'));
+    assert(validate(d), JSON.stringify(validate.errors).slice(0, 200));
+    assert(d.schemaVersion === '1.2.0' && d.readingSystems.map((r) => r.id).join() === 'bn-read-he/1,bn-morph-ko/1,judebible-gloss-hbo', JSON.stringify(d.readingSystems?.map((r) => r.id)));
+    const v1 = d.originalText[0];
+    assert(v1.reading.ko === '베레쉬트 바라 엘로힘 에트 하샤마임 베에트 하아레츠' && v1.reading.translit === 'bərēʾšît bārāʾ ʾĕlōhîm ʾēt haššāmayim wəʾēt hāʾāreṣ', JSON.stringify(v1.reading));
+    assert(v1.words[1].gloss === '창조하다' && v1.words[1].morphKo === '칼 완료 3인칭 남성 단수' && v1.words[1].morph === 'HVqp3ms', JSON.stringify(v1.words[1]));
+    const yhwh = d.originalText.flatMap((o) => o.words).find((w) => w.rs === 'divine-name');
+    assert(!yhwh || (yhwh.translit.endsWith('YHWH') && /아도나이|엘로힘/.test(yhwh.ko) && /יהו/.test(yhwh.w.replace(/[\u0591-\u05C7]/g, ''))), JSON.stringify(yhwh));
+    return `1.2.0 · ${d.originalText.length}절 · 확인 대상 ${d.originalText.reduce((n, o) => n + (o.reading?.verify || 0), 0)}`;
   });
 
   await check('고른 연구 노트 (Markdown 형식) · 포함 항목 끄기', async () => {

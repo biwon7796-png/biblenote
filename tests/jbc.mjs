@@ -1,10 +1,10 @@
-// JBC v1.0 단위 시험 (브라우저 없음, Node 22):  node --experimental-strip-types tests/jbc.mjs
+// JBC v1.0 단위 시험 (브라우저 없음, Node 22):  npm run test:jbc
 // buildJbc · validateJbc · manuscriptMd · JSON Schema(ajv) · 정경 66권 순서 · 손상 자료 차단
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import Ajv from 'ajv';
 import { BOOKS66, DEFAULT_INCLUDE, buildJbc, canonIndex, manuscriptMd, validateJbc } from '../src/lib/jbc.ts';
-import { editionsOf, originalPlain, originalVerses } from '../src/lib/originalText.ts';
+import { editionsOf, originalPlain, originalVerses, readingSystemsOf } from '../src/lib/originalText.ts';
 
 let n = 0;
 const t = (name, fn) => { fn(); n++; console.log('ok', name); };
@@ -184,6 +184,26 @@ t('원어 — 보류 절에 본문을 넣거나 판본 정보가 없으면 차�
   assert.ok(bad((c) => { c.schemaVersion = '1.0.0'; }).some((e) => /1\.1/.test(e)));
   assert.ok(bad((c) => { c.originalText.push({ ...c.originalText[0] }); }).some((e) => /중복/.test(e)));
   assert.ok(bad((c) => { c.originalText[0].verse = 99; }).some((e) => /없는 절/.test(e)));
+});
+t('JBC 1.2 원어 읽기 도움 — 발음 · 음역 · 형태 해설 · 기본 의미, 규칙 판 · 확인 대상 HOLD, 1.1 과 하위 호환', () => {
+  const gloss = { he: orig('gloss/he.json') };
+  const gen = orig('oshb/GEN.json');
+  const verses = originalVerses(gen, Array.from({ length: 31 }, (_, i) => ({ chapter: 1, verse: i + 1 })), false, gloss);
+  const x = buildJbc(base({ include: { ...DEFAULT_INCLUDE, originalText: true, readingAid: true }, original: { verses, editions: editionsOf(oIndex, ['oshb']), readingSystems: readingSystemsOf(['oshb'], gloss) } }));
+  assert.equal(x.schemaVersion, '1.2.0');
+  assert.deepEqual(validateJbc(x), []); assert.ok(schemaOk(x), JSON.stringify(schemaOk.errors));
+  assert.equal(x.readingSystems[0].id, 'bn-read-he/1');
+  assert.equal(x.originalText[0].text, gen.v['1:1'].w.map((w) => w[0].replace(/\//g, '')).join(' ')); // 원문 그대로
+  assert.ok(x.originalText.every((v) => v.words.every((w) => typeof w.morphKo === 'string' && w.morph)));
+  const vf = x.originalText.reduce((a, v) => a + v.reading.verify, 0);
+  if (vf) assert.ok(x.holds.some((h) => h.code === 'READING_VERIFY'));
+  const bad = (f) => { const c = JSON.parse(JSON.stringify(x)); f(c); return validateJbc(c); };
+  assert.ok(bad((c) => { c.schemaVersion = '1.1.0'; }).some((e) => /1\.2/.test(e)));
+  assert.ok(bad((c) => { delete c.readingSystems; }).some((e) => /readingSystems/.test(e)));
+  assert.ok(bad((c) => { c.originalText[0].words[0].rs = 'guess'; }).some((e) => /발음 판정/.test(e)));
+  // 읽기 도움을 고르지 않으면 1.1 그대로
+  const y = buildJbc(base({ include: { ...DEFAULT_INCLUDE, originalText: true }, original: { verses: originalVerses(gen, [{ chapter: 1, verse: 1 }], false), editions: editionsOf(oIndex, ['oshb']) } }));
+  assert.equal(y.schemaVersion, '1.1.0'); assert.equal(y.readingSystems, undefined); assert.equal(y.originalText[0].reading, undefined);
 });
 t('원어 빌드 — 66권 모든 개역한글 절이 연결 · 보류 · 부재 중 하나 (누락 0 · 중복 0)', () => {
   let total = 0;

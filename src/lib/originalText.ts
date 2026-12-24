@@ -4,6 +4,9 @@
  * 앱의 원어 본문은 WORBS 전문 연구의 학술 기준 판본(BHS · NA28)과 다르며, 사역 · 개인 원어 연구와도 분리된다.
  */
 
+import { READING_RULES, verseReading, type ReadingStatus } from './originalReading';
+import { MORPH_RULES, morphKo } from './originalMorph';
+
 export type OriginalCorpus = 'oshb' | 'tagnt';
 export interface JbcOriginalWord {
   w: string;
@@ -14,6 +17,12 @@ export interface JbcOriginalWord {
   morph: string;
   /** k=크티브 · q=케레 · o=THGNT 에서 낱말 순서가 다름 */
   flag?: 'k' | 'q' | 'o';
+  /** JBC 1.2 읽기 도움 (선택): 한글 근사 발음 · SBL 학술 음역 · 규칙 판단 · 한글 형태 해설 · 기본 의미 */
+  ko?: string;
+  translit?: string;
+  rs?: ReadingStatus;
+  morphKo?: string;
+  gloss?: string;
 }
 export interface JbcOriginalVerse {
   book: string;
@@ -30,6 +39,41 @@ export interface JbcOriginalVerse {
   src?: string[];
   mapping?: 'identity' | 'offset' | 'merge' | 'krv-merge' | 'reviewed-nrsv';
   note?: string;
+  /** JBC 1.2 — 절 전체 한글 발음 · 학술 음역 (케티브는 빼고 케레로 읽음) */
+  reading?: { ko: string; translit: string; verify: number };
+}
+/** JBC 1.2 — 발음 · 음역 · 형태 해설 · 기본 의미의 규칙 판과 출처 */
+export interface JbcReadingSystem {
+  id: string;
+  language: 'hbo' | 'grc' | 'morph' | 'gloss-hbo' | 'gloss-grc';
+  name: string;
+  basis: string;
+  note?: string;
+  source?: string;
+  license?: string;
+}
+export interface GlossTables { he?: { entries: Record<string, [string, string]>; lexicalSourceCommit?: string; reviewSha256?: string }; grc?: { entries: Record<string, string>; lexicalSourceCommit?: string; reviewSha256?: string } }
+
+export function readingSystemsOf(used: OriginalCorpus[], gloss: GlossTables): JbcReadingSystem[] {
+  const out: JbcReadingSystem[] = [];
+  if (used.includes('oshb')) out.push({ id: READING_RULES.he, language: 'hbo', name: '성서 히브리어 교육용 발음 · SBL 학술 음역', basis: 'SBL Handbook of Style 2판 §5.1 (학술 음역) · 티베리아 모음 부호의 교육용(세파르디 계열) 발음', note: '한글 발음은 근사 표기. 다게쉬 강점은 음역에서 겹쳐 적고 한글은 겹쳐 적지 않음. 유성 쉐와 ㅔ · 무성 쉐와 생략, 끝 파타흐는 자음 앞에서 읽음, 케티브는 읽지 않고 케레로 읽음. 하나님의 이름은 원문 자음 표기 YHWH 와 전통 독법(아도나이)을 따로 표시. 규칙으로 정할 수 없는 곳(카메츠 하툽 추정 · 쉐와 판정 · 모음 겹침)은 rs=verify' });
+  if (used.includes('tagnt')) out.push({ id: READING_RULES.grc, language: 'grc', name: '헬라어 에라스무스식 발음 · SBL 학술 음역', basis: 'SBL Handbook of Style 2판 §5.3 · 에라스무스식 학습 발음', note: '한글 발음은 근사 표기. 재구성 코이네식 · 현대 헬라어식과 섞지 않음. 기식(῾)은 h/ㅎ, γγ γκ γξ γχ 의 γ 는 ŋ/ㅇ 받침' });
+  out.push({ id: MORPH_RULES, language: 'morph', name: '한글 형태론 해설', basis: 'OSHB 형태 코드표 · STEPBible TAGNT 형태 코드(Robinson 계열)', note: '원본 형태 코드를 바꾸지 않고 해설만 붙임' });
+  if (used.includes('oshb') && gloss.he) out.push({ id: 'judebible-gloss-hbo', language: 'gloss-hbo', name: '기본 어휘 의미 (JudeBible 검증 목록)', basis: `JudeBible VERIFIED 한국어 기본 의미, OSHB 표제어로 연결`, source: `lexical source ${gloss.he.lexicalSourceCommit ?? ''} · review ${gloss.he.reviewSha256 ?? ''}`, license: 'CC BY 4.0 (OSHB lexical index) · 한국어 기본 의미는 JudeBible 검토 결과' });
+  if (used.includes('tagnt') && gloss.grc) out.push({ id: 'judebible-gloss-grc', language: 'gloss-grc', name: '기본 어휘 의미 (JudeBible 검증 목록)', basis: 'JudeBible VERIFIED 한국어 기본 의미, Strong 번호로 연결하되 표제어가 TAGNT 와 같은 낱말만', source: `lexical source ${gloss.grc.lexicalSourceCommit ?? ''} · review ${gloss.grc.reviewSha256 ?? ''}`, license: 'Dodson 사전 CC0 연결 · 한국어 기본 의미는 JudeBible 검토 결과' });
+  return out;
+}
+
+/** 낱말 배열에 읽기 도움을 붙인다 (원문 낱말 · 형태 코드는 그대로) */
+export function withReading(corpus: OriginalCorpus, words: JbcOriginalWord[], gloss: GlossTables) {
+  const r = verseReading(corpus, words.map((x) => ({ w: x.w, lemma: x.lemma, flag: x.flag, morph: x.morph })));
+  const ws = words.map((x, i) => {
+    const wr = r.words[i];
+    const key = corpus === 'oshb' ? x.lemma.split('/').pop()!.trim() : String(parseInt((x.strong ?? '').replace(/^G/, ''), 10));
+    const g = corpus === 'oshb' ? gloss.he?.entries[key]?.[1] : gloss.grc?.entries[key];
+    return { ...x, ko: wr.ko, translit: wr.translit, rs: wr.status, morphKo: morphKo(corpus, x.morph), ...(g ? { gloss: g } : {}) };
+  });
+  return { words: ws, reading: { ko: r.ko, translit: r.translit, verify: r.words.filter((w) => w.status === 'verify').length } };
 }
 export interface JbcEdition {
   id: OriginalCorpus;
@@ -91,7 +135,7 @@ const toWords = (corpus: OriginalCorpus, w: string[][]): JbcOriginalWord[] =>
   );
 
 /** 책 파일 하나를 JBC originalText 로 (지정한 절만) */
-export function originalVerses(file: BookFile, want: { chapter: number; verse: number }[], morphology: boolean): JbcOriginalVerse[] {
+export function originalVerses(file: BookFile, want: { chapter: number; verse: number }[], morphology: boolean, gloss?: GlossTables): JbcOriginalVerse[] {
   const holds = new Map(file.holds.map((h) => [h.ref, h]));
   const absent = new Map((file.absent ?? []).map((a) => [a.ref, a]));
   const out: JbcOriginalVerse[] = [];
@@ -100,12 +144,14 @@ export function originalVerses(file: BookFile, want: { chapter: number; verse: n
     const base = { book: file.book, chapter, verse, corpus: file.corpus };
     const x = file.v[k];
     if (x) {
-      const words = toWords(file.corpus, x.w);
+      let words = toWords(file.corpus, x.w);
+      let reading: JbcOriginalVerse['reading'];
+      if (gloss) ({ words, reading } = withReading(file.corpus, words, gloss));
       const arc = file.corpus === 'oshb' ? words.filter((y) => y.morph.startsWith('A')).length : 0;
       out.push({
         ...base,
         language: file.corpus === 'tagnt' ? 'grc' : arc === 0 ? 'hbo' : arc === words.length ? 'arc' : 'hbo+arc',
-        status: 'ok', text: originalPlain(words, file.corpus), ...(morphology ? { words } : {}),
+        status: 'ok', text: originalPlain(words, file.corpus), ...(reading ? { reading } : {}), ...(morphology || gloss ? { words } : {}),
         ...(x.src ? { src: x.src } : {}), mapping: (x.map ?? 'identity') as JbcOriginalVerse['mapping'],
       });
       continue;
@@ -131,7 +177,7 @@ export function editionsOf(index: { corpora: Record<string, Record<string, unkno
 }
 
 /** 앱에서: public/original/ 를 읽어 범위의 원어 본문을 만든다 */
-export async function loadOriginal(verses: { book: string; chapter: number; verse: number }[], morphology: boolean, base = import.meta.env.BASE_URL) {
+export async function loadOriginal(verses: { book: string; chapter: number; verse: number }[], morphology: boolean, base = import.meta.env.BASE_URL, readingAid = false) {
   const get = async <T,>(p: string): Promise<T> => {
     const r = await fetch(`${base}original/${p}`);
     if (!r.ok) throw new Error(`원어 본문을 읽지 못했습니다 (${p}: ${r.status})`);
@@ -142,10 +188,14 @@ export async function loadOriginal(verses: { book: string; chapter: number; vers
   for (const v of verses) (byBook.get(v.book) ?? byBook.set(v.book, []).get(v.book)!).push({ chapter: v.chapter, verse: v.verse });
   const out: JbcOriginalVerse[] = [];
   const used = new Set<OriginalCorpus>();
+  for (const b of byBook.keys()) used.add(corpusOf(b));
+  const gloss: GlossTables | undefined = readingAid
+    ? { ...(used.has('oshb') ? { he: await get<NonNullable<GlossTables['he']>>('gloss/he.json') } : {}), ...(used.has('tagnt') ? { grc: await get<NonNullable<GlossTables['grc']>>('gloss/grc.json') } : {}) }
+    : undefined;
   for (const [book, want] of byBook) {
     const corpus = corpusOf(book);
-    used.add(corpus);
-    out.push(...originalVerses(await get<BookFile>(`${corpus}/${book}.json`), want, morphology));
+    out.push(...originalVerses(await get<BookFile>(`${corpus}/${book}.json`), want, morphology, gloss));
   }
-  return { verses: out, editions: editionsOf(index, (['oshb', 'tagnt'] as const).filter((c) => used.has(c))) };
+  const usedL = (['oshb', 'tagnt'] as const).filter((c) => used.has(c));
+  return { verses: out, editions: editionsOf(index, usedL), ...(gloss ? { readingSystems: readingSystemsOf(usedL, gloss) } : {}) };
 }

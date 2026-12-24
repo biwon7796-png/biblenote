@@ -1,0 +1,432 @@
+{
+ "he": 15938,
+ "grc": 2005,
+ "grcMismatchExcluded": 42,
+ "grcNotInTagnt": 31,
+ "files": {
+  "gloss/he.json": "b0ec6501fea57caa4d1eec7ea5194a97c783cecd362fcf80d80c36d35b739257",
+  "gloss/grc.json": "801d20739bcede4572cfe05c93d5ae05f70d87888a43a8b25fc7501502bc6127"
+ },
+ "mismatch": [
+  {
+   "strong": "G1094",
+   "judebible": [
+    "γῆρας"
+   ],
+   "tagnt": [
+    "γῆρος"
+   ],
+   "glossKo": "노년"
+  },
+  {
+   "strong": "G1138",
+   "judebible": [
+    "Δαυίδ"
+   ],
+   "tagnt": [
+    "Δαυείδ"
+   ],
+   "glossKo": "다윗"
+  },
+  {
+   "strong": "G1144",
+   "judebible": [
+    "δάκρυον"
+   ],
+   "tagnt": [
+    "δάκρυ"
+   ],
+   "glossKo": "눈물"
+  },
+  {
+   "strong": "G1226",
+   "judebible": [
+    "διαβεβαιόομαι"
+   ],
+   "tagnt": [
+    "διαβεβαιόω"
+   ],
+   "glossKo": "강력히 주장하다"
+  },
+  {
+   "strong": "G1279",
+   "judebible": [
+    "διαπορεύομαι"
+   ],
+   "tagnt": [
+    "διαπορεύω"
+   ],
+   "glossKo": "두루 다니다"
+  },
+  {
+   "strong": "G1452",
+   "judebible": [
+    "ἐγγύτερον"
+   ],
+   "tagnt": [
+    "ἐγγύτερος"
+   ],
+   "glossKo": "더 가까운"
+  },
+  {
+   "strong": "G1543",
+   "judebible": [
+    "ἑκατοντάρχης"
+   ],
+   "tagnt": [
+    "ἑκατόνταρχος"
+   ],
+   "glossKo": "백부장"
+  },
+  {
+   "strong": "G1766",
+   "judebible": [
+    "ἔνατος"
+   ],
+   "tagnt": [
+    "ἔννατος"
+   ],
+   "glossKo": "아홉째"
+  },
+  {
+   "strong": "G1797",
+   "judebible": [
+    "ἐνυπνιάζομαι"
+   ],
+   "tagnt": [
+    "ἐνυπνιάζω"
+   ],
+   "glossKo": "꿈꾸다"
+  },
+  {
+   "strong": "G1986",
+   "judebible": [
+    "ἐπισπάομαι"
+   ],
+   "tagnt": [
+    "ἐπισπάω"
+   ],
+   "glossKo": "무할례가 되다"
+  },
+  {
+   "strong": "G2082",
+   "judebible": [
+    "ἐσώτερος"
+   ],
+   "tagnt": [
+    "ἐσωτέρω"
+   ],
+   "glossKo": "안쪽의"
+  },
+  {
+   "strong": "G2484",
+   "judebible": [
+    "Ἰτουραῖος"
+   ],
+   "tagnt": [
+    "Ἰτουραΐα"
+   ],
+   "glossKo": "이두래의"
+  },
+  {
+   "strong": "G3112",
+   "judebible": [
+    "μακράν"
+   ],
+   "tagnt": [
+    "μακρός"
+   ],
+   "glossKo": "멀리"
+  },
+  {
+   "strong": "G3317",
+   "judebible": [
+    "μεσονύκτιον"
+   ],
+   "tagnt": [
+    "μεσονύκτιος"
+   ],
+   "glossKo": "한밤중"
+  },
+  {
+   "strong": "G3349",
+   "judebible": [
+    "μετεωρίζομαι"
+   ],
+   "tagnt": [
+    "μετεωρίζω"
+   ],
+   "glossKo": "염려하다"
+  },
+  {
+   "strong": "G3385",
+   "judebible": [
+    "μήτι"
+   ],
+   "tagnt": [
+    "μή"
+   ],
+   "glossKo": "설마 ~이냐, ~이 아니라면"
+  },
+  {
+   "strong": "G3429",
+   "judebible": [
+    "μοιχάομαι"
+   ],
+   "tagnt": [
+    "μοιχάω"
+   ],
+   "glossKo": "간음하다"
+  },
+  {
+   "strong": "G3921",
+   "judebible": [
+    "παρεισδύω"
+   ],
+   "tagnt": [
+    "παρεισδύνω"
+   ],
+   "glossKo": "몰래 들어가다"
+  },
+  {
+   "strong": "G3932",
+   "judebible": [
+    "παρθενία"
+   ],
+   "tagnt": [
+    "παρθένεια"
+   ],
+   "glossKo": "처녀성"
+  },
+  {
+   "strong": "G4071",
+   "judebible": [
+    "πετεινόν"
+   ],
+   "tagnt": [
+    "πετεινός"
+   ],
+   "glossKo": "새"
+  },
+  {
+   "strong": "G4210",
+   "judebible": [
+    "πορφυροῦς"
+   ],
+   "tagnt": [
+    "πορφύρεος"
+   ],
+   "glossKo": "자주색"
+  },
+  {
+   "strong": "G4279",
+   "judebible": [
+    "προεπαγγέλλομαι"
+   ],
+   "tagnt": [
+    "προεπαγγέλλω"
+   ],
+   "glossKo": "미리 약속하다"
+  },
+  {
+   "strong": "G4300",
+   "judebible": [
+    "προκυρόω"
+   ],
+   "tagnt": [
+    "προκυρόομαι"
+   ],
+   "glossKo": "먼저 세우다"
+  },
+  {
+   "strong": "G4326",
+   "judebible": [
+    "προσδέομαι"
+   ],
+   "tagnt": [
+    "προσδέω"
+   ],
+   "glossKo": "더 필요로 하다"
+  },
+  {
+   "strong": "G4593",
+   "judebible": [
+    "σημειόομαι"
+   ],
+   "tagnt": [
+    "σημειόω"
+   ],
+   "glossKo": "주목하다"
+  },
+  {
+   "strong": "G4818",
+   "judebible": [
+    "συλλυπέομαι"
+   ],
+   "tagnt": [
+    "συλλυπέω"
+   ],
+   "glossKo": "함께 슬퍼하다"
+  },
+  {
+   "strong": "G4829",
+   "judebible": [
+    "συμμερίζομαι"
+   ],
+   "tagnt": [
+    "συμμερίζω"
+   ],
+   "glossKo": "함께 참여하다"
+  },
+  {
+   "strong": "G4885",
+   "judebible": [
+    "συναυξάνομαι"
+   ],
+   "tagnt": [
+    "συναυξάνω"
+   ],
+   "glossKo": "함께 자라다"
+  },
+  {
+   "strong": "G5073",
+   "judebible": [
+    "τετραπλοῦς"
+   ],
+   "tagnt": [
+    "τετραπλόος"
+   ],
+   "glossKo": "네 배의"
+  },
+  {
+   "strong": "G5291",
+   "judebible": [
+    "ὑποστρωννύω"
+   ],
+   "tagnt": [
+    "ὑποστρώννυμι"
+   ],
+   "glossKo": "아래에 펴다"
+  },
+  {
+   "strong": "G5478",
+   "judebible": [
+    "Χαναναῖος"
+   ],
+   "tagnt": [
+    "Χανααναῖος"
+   ],
+   "glossKo": "가나안 사람"
+  },
+  {
+   "strong": "G5492",
+   "judebible": [
+    "χειμάζομαι"
+   ],
+   "tagnt": [
+    "χειμάζω"
+   ],
+   "glossKo": "폭풍에 시달리다"
+  },
+  {
+   "strong": "G5522",
+   "judebible": [
+    "χοῦς"
+   ],
+   "tagnt": [
+    "χόος"
+   ],
+   "glossKo": "티끌"
+  },
+  {
+   "strong": "G5552",
+   "judebible": [
+    "χρυσοῦς"
+   ],
+   "tagnt": [
+    "χρύσεος"
+   ],
+   "glossKo": "금으로 된"
+  },
+  {
+   "strong": "G5575",
+   "judebible": [
+    "ψευδόμαρτυς"
+   ],
+   "tagnt": [
+    "ψευδομάρτυρ"
+   ],
+   "glossKo": "거짓 증인"
+  },
+  {
+   "strong": "G297",
+   "judebible": [
+    "ἀμφότεροι"
+   ],
+   "tagnt": [
+    "ἀμφότερος"
+   ],
+   "glossKo": "둘 다"
+  },
+  {
+   "strong": "G730",
+   "judebible": [
+    "ἄρσην"
+   ],
+   "tagnt": [
+    "ἄρρην"
+   ],
+   "glossKo": "남성"
+  },
+  {
+   "strong": "G693",
+   "judebible": [
+    "ἀργυροῦς"
+   ],
+   "tagnt": [
+    "ἀργύρεος"
+   ],
+   "glossKo": "은으로 만든"
+  },
+  {
+   "strong": "G30",
+   "judebible": [
+    "ἄγγος"
+   ],
+   "tagnt": [
+    "ἀγγεῖον"
+   ],
+   "glossKo": "그릇"
+  },
+  {
+   "strong": "G292",
+   "judebible": [
+    "ἀμύνομαι"
+   ],
+   "tagnt": [
+    "ἀμύνω"
+   ],
+   "glossKo": "방어하다"
+  },
+  {
+   "strong": "G365",
+   "judebible": [
+    "ἀνανεόω"
+   ],
+   "tagnt": [
+    "ἀνανεόομαι"
+   ],
+   "glossKo": "새롭게 하다"
+  },
+  {
+   "strong": "G475",
+   "judebible": [
+    "ἀντιδιατίθεμαι"
+   ],
+   "tagnt": [
+    "ἀντιδιατίθημι"
+   ],
+   "glossKo": "반대하다"
+  }
+ ]
+}

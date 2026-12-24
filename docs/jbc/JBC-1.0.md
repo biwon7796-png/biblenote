@@ -129,3 +129,19 @@ v1.0은 `extensions`를 비워 둡니다. 향후 DeepReading 연동은 아래 �
 - 앱 원어 자료: `public/original/{oshb,tagnt}/BOOK.json`(약 19 MB). 서비스워커 선캐시에서 빼고 처음 쓸 때 받아 둡니다(`biblenote-original` 캐시). 성경 읽기에는 영향이 없습니다.
 - Paper Atelier: 01 · 02 · 03은 절 아래(03은 본문 칸 안)에 원어를, 04는 장마다 "원어 본문" 절과 선택 시 "원어 형태 분석" 표를 싣습니다. 판권 쪽과 기록 표에 판본 · 라이선스가 실립니다.
 
+
+## 10. v1.2 — 원어 읽기 도움 (선택)
+
+내보내기에서 "원어 읽기 도움"을 고르면 schemaVersion 1.2.0 으로 다음 선택 필드가 더해집니다. 1.1 의 필드는 그대로이며, 고르지 않으면 1.1.0 과 같습니다.
+
+| 위치 | 필드 | 뜻 |
+|---|---|---|
+| originalText[].words[] | ko · translit | 한글 근사 발음 · SBL 학술 음역 (독립 표시) |
+| | rs | ok · verify(규칙으로 정할 수 없어 확인 대상) · ketiv(읽지 않음) · divine-name(YHWH, 전통 독법 별도) |
+| | morphKo | 형태 코드(morph)의 한글 해설. morph 는 원본 그대로 |
+| | gloss | JudeBible VERIFIED 한국어 기본 의미 (없으면 생략) |
+| originalText[] | reading {ko, translit, verify} | 절 전체 발음 · 음역 (케티브 제외), 확인 대상 낱말 수 |
+| 최상위 | readingSystems[] | 규칙 판(bn-read-he/1 · bn-read-grc/1 · bn-morph-ko/1)과 기본 의미 출처 · 검토 지문 |
+| holds | READING_VERIFY | 확인 대상 낱말 개수 |
+
+규칙과 근거: `docs/jbc/ORIGINAL-READING-RULES.md`.

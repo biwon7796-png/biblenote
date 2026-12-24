@@ -141,7 +141,7 @@ export async function buildJbcExport(req: JbcRequest, env: { index: TranslationI
   const label = scopeLabel(req, index);
   // 원어 본문 (선택) — 범위의 개역한글 절에 맞춘 OSHB · TAGNT 빌드를 읽는다
   const original = req.include.originalText && req.include.scripture && chapters.length
-    ? await loadOriginal(chapters.flatMap((c) => c.verses.map((v) => ({ book: c.book, chapter: c.chapter, verse: v.v }))), !!req.include.morphology)
+    ? await loadOriginal(chapters.flatMap((c) => c.verses.map((v) => ({ book: c.book, chapter: c.chapter, verse: v.v }))), !!req.include.morphology, undefined, !!req.include.readingAid)
     : undefined;
   const doc = buildJbc({
     title: req.title?.trim() || `${label} 연구`,

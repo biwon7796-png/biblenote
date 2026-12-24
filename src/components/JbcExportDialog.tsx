@@ -25,7 +25,9 @@ const INCLUDE_LABEL: [keyof JbcInclude, string][] = [
   ['footnotes', '각주'],
   ['originalText', '원어 본문 (구약 OSHB · 신약 TAGNT, 판본 · 라이선스 포함)'],
   ['morphology', '원어 형태 분석 (원형 · 형태 · Strong 번호)'],
+  ['readingAid', '원어 읽기 도움 (한글 발음 · 학술 음역 · 한글 형태 해설 · 기본 의미)'],
 ];
+const NEEDS_ORIG = new Set(['morphology', 'readingAid']);
 const SCOPES: [JbcScopeKind, string][] = [
   ['verse', '현재 구절'],
   ['chapter', '현재 장'],
@@ -142,8 +144,8 @@ export function JbcExportDialog(p: Props) {
               <label key={k} className="check">
                 <input
                   type="checkbox"
-                  checked={!!inc[k] && (k !== 'morphology' || !!inc.originalText)}
-                  disabled={(k === 'morphology' && !inc.originalText) || ((k === 'originalText' || k === 'morphology') && !inc.scripture)}
+                  checked={!!inc[k] && (!NEEDS_ORIG.has(k) || !!inc.originalText)}
+                  disabled={(NEEDS_ORIG.has(k) && !inc.originalText) || ((k === 'originalText' || NEEDS_ORIG.has(k)) && !inc.scripture)}
                   onChange={(e) => setInc({ ...inc, [k]: e.target.checked })}
                 />{' '}
                 {l}
@@ -153,6 +155,7 @@ export function JbcExportDialog(p: Props) {
           {inc.originalText && inc.scripture && (
             <p className="sheet-note" data-testid="jbc-orig-note">
               원어 본문은 앱 원어 자료(구약 OSHB · 신약 STEPBible TAGNT, CC BY 4.0)입니다. WORBS 전문 연구의 학술 기준 판본(BHS · NA28)과 다릅니다. 장절 대응이 확인되지 않은 절은 잇지 않고 보류로 표시하며, 사역은 넣지 않습니다. ZIP · JSON 에만 들어갑니다.
+              {inc.readingAid && ' 한글 발음은 근사 표기(히브리어 교육용 · 헬라어 에라스무스식)이고, 규칙으로 정할 수 없는 낱말은 확인 대상으로 표시합니다. 하나님의 이름은 원문 YHWH 와 전통 독법을 따로 적습니다.'}
             </p>
           )}
         </fieldset>
