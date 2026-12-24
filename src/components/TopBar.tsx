@@ -6,6 +6,8 @@ import { STATUS_LABEL, type SyncStatus } from '../sync/useSync';
 import { SaveStatus } from './SaveStatus';
 
 interface Props {
+  /** 로고 · 앱 이름: 마지막으로 읽던 장의 성경 읽기로 */
+  onHome: () => void;
   index: TranslationIndex | null;
   current: ChapterRef | null;
   label: string;
@@ -95,7 +97,15 @@ export function TopBar(p: Props) {
   return (
     <header className="topbar">
       <div className="tb-inner">
-        <div className="tb-brand" role="img" aria-label="BibleNote 바이블노트">
+        <div
+          className="tb-brand"
+          role="button"
+          tabIndex={0}
+          aria-label="BibleNote 바이블노트 홈"
+          title="홈 · 마지막으로 읽던 성경"
+          onClick={p.onHome}
+          onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && !e.repeat && (e.preventDefault(), p.onHome())}
+        >
           <img className="tb-logo" src={`${import.meta.env.BASE_URL}icons/logo.png`} alt="" width={42} height={32} />
           <span className="tb-wordmark" aria-hidden="true">
             <span className="tb-name">BibleNote</span>

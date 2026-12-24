@@ -11,7 +11,7 @@ import { loadSettings, requestPersistence, saveSettings } from './data/db';
 import { applyTheme, deviceTheme } from './theme';
 import { runDataMigrations } from './data/migrations';
 import { useChapterNotes } from './data/useChapterNotes';
-import { cancelSave, flushSaves, saveLater } from './lib/util';
+import { cancelSave, flushSaves, getSaveSnapshot, saveLater, unsavedCount } from './lib/util';
 import type { VerseSpan } from './lib/selection';
 import { Chapter } from './components/Chapter';
 import { TopBar } from './components/TopBar';
@@ -85,6 +85,9 @@ import { useChapterXrefs, XrefPopover } from './components/CrossRefs';
 import { CommentaryCenter, CommentaryLinks, useFolded, VerseStudyIcon, type WsJump, type WsRelated, type WsResource, type WsVerseLink, type WsVerseNotes } from './components/commentary/Workspace';
 import { extractSources, type SourceItem } from './editor/sourceLink';
 import './styles/commentary.css';
+import { createShortcuts, type Shortcuts } from './keys/engine';
+import { buildCommands, EDITOR_KEYS, type KeyActions } from './keys/commands';
+import './keys/keys.css';
 
 function useMedia(q: string) {
   const [m, setM] = useState(() => window.matchMedia(q).matches);
@@ -241,7 +244,7 @@ export default function App() {
     const k = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
       if (t.closest('input, textarea, select, [contenteditable]') || e.metaKey || e.ctrlKey || e.altKey) return;
-      if (document.body.classList.contains('modal-open')) return;
+      if (document.body.classList.contains('modal-open') || document.querySelector('[aria-modal="true"]')) return; // 덮인 본문은 움직이지 않는다
       const pg = pagerRef.current?.on ? pagerRef.current : null;
       const back = e.key === 'ArrowLeft' || (pg && e.key === 'PageUp');
       const fwd = e.key === 'ArrowRight' || (pg && e.key === 'PageDown');
@@ -1381,7 +1384,7 @@ export default function App() {
   // Ctrl/⌘ + K: 성구 검색
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'k') {
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && !e.isComposing && (e.key.toLowerCase() === 'k' || (e.code === 'KeyK' && !/^[a-z]$/i.test(e.key)))) {
         e.preventDefault();
         setExplore(null);
         setSearchQ((q) => q ?? '');
@@ -1390,6 +1393,73 @@ export default function App() {
     document.addEventListener('keydown', k);
     return () => document.removeEventListener('keydown', k);
   }, []);
+  // ── 홈 · 단축키 · 명령 팔레트 (공통 UX 표준) ──
+  /** 홈 = 마지막으로 읽던 장의 성경 읽기. 대기 중인 저장을 먼저 끝내고 덮은 화면을 닫는다 */
+  const goHome = () => {
+    flushSaves();
+    setIdeasOpen(false);
+    setLibOpen(false);
+    setLibSheet(false);
+    setSearchQ(null);
+    setExplore(null);
+    setStudyOverlay(false);
+    setMode('read');
+  };
+  const saveAll = () => {
+    flushSaves();
+    const until = Date.now() + 5000;
+    const wait = () => {
+      if (getSaveSnapshot().state === 'error') return toast('저장하지 못했습니다. 입력한 내용은 화면에 남아 있습니다.');
+      if (!unsavedCount()) return toast('이 기기에 저장했습니다');
+      if (Date.now() < until) window.setTimeout(wait, 60);
+    };
+    window.setTimeout(wait, 0);
+  };
+  const keysRef = useRef<Shortcuts | null>(null);
+  const keyActions = useRef<KeyActions | null>(null);
+  keyActions.current = {
+    ready: !!(settings && text),
+    mode,
+    covered: libOpen || ideasOpen,
+    hasPrev: pos > 0,
+    hasNext: pos >= 0 && pos < chapters.length - 1,
+    canLink: xrefOn && selected.size === 1,
+    home: goHome,
+    search: () => (setExplore(null), setSearchQ((x) => x ?? '')),
+    save: saveAll,
+    print: sermonMode && activeSermon ? () => (flushSaves(), setSermonPrintOpen(true)) : openPrint,
+    newStudy: () => (selected.size ? createStudy([...selected]) : ref && activate(study.add(ref, { chapterNotes: chapterStudies }).id, { title: true })),
+    prev: () => pos > 0 && go(chapters[pos - 1]),
+    next: () => pos >= 0 && pos < chapters.length - 1 && go(chapters[pos + 1]),
+    setMode: (m) => (setIdeasOpen(false), setLibOpen(false), setMode(m)),
+    library: () => (libOpen ? setLibOpen(false) : (setIdeasOpen(false), openLibrary())),
+    ideas: () => (ideasOpen ? setIdeasOpen(false) : openIdea()),
+    link: () => {
+      const v = [...selected][0];
+      const el = (document.querySelector(`[data-xref-verse="${v}"]`) as HTMLElement | null) ?? document.getElementById(`v${v}`);
+      if (el) setXrefPop({ verse: v, el });
+    },
+    settings: () => setSettingsOpen(true),
+    help: () => keysRef.current?.openHelp(),
+    palette: () => keysRef.current?.openPalette(),
+  };
+  const settingsReady = !!settings;
+  useEffect(() => {
+    if (!settingsReady) return;
+    const k = createShortcuts({
+      appName: 'BibleNote',
+      commands: buildCommands(() => keyActions.current!),
+      load: () => settingsRef.current?.shortcuts,
+      save: (v) => update({ shortcuts: v }, true),
+      isModal: () => !!document.querySelector('.modal-backdrop, .pulpit, .bn-lightbox, .bn-mmd-back, .xs, .gd-bubble'),
+      reserved: EDITOR_KEYS,
+    });
+    keysRef.current = k;
+    return () => {
+      k.destroy();
+      keysRef.current = null;
+    };
+  }, [settingsReady, update]);
   /**
    * 대한성서공회 공식 성경 플랫폼 — 다른 번역본은 공식 사이트에서 읽는다 (본문을 가져오거나 저장하지 않음).
    * 장 단위 직접 연결 주소 규칙은 이 개발 환경에서 사이트에 접속할 수 없어 확인하지 못했다 → 공식 첫 화면을 열고 성경 주소를 복사한다.
@@ -1706,6 +1776,7 @@ export default function App() {
   return (
     <div className="app" style={{ ['--fs' as string]: `${s.fontSize}px`, ['--lh' as string]: s.lineHeight }}>
       <TopBar
+        onHome={goHome}
         index={index}
         current={ref}
         label={label}
@@ -2659,6 +2730,7 @@ export default function App() {
           }}
           toast={toast}
           sync={sync}
+          shortcuts={keysRef.current}
         />
       )}
 

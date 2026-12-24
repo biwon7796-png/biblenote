@@ -46,6 +46,23 @@ export function IdeasPanel(p: IdeasPanelProps) {
   const { store } = p;
   const loadRef = useRef(store.load);
   useEffect(() => void loadRef.current(), []);
+  // Esc 로 닫기 (연구 서재와 같은 규칙: 위에 뜬 창이 있으면 그 창이 먼저). 쓰던 글은 자동 저장된다
+  const close = useRef(p.onClose);
+  close.current = p.onClose;
+  useEffect(() => {
+    // 위에 뜬 창은 같은 Esc 로 먼저 사라질 수 있으므로 키가 눌린 순간의 화면으로 판단한다 (Esc 한 번에 창 하나)
+    let covered = false;
+    const look = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') covered = !!document.querySelector('.popover, .md-backdrop, .modal-backdrop, .bn-lightbox, .bn-mmd-back, .gd-bubble, .xs, .jk-layer');
+    };
+    const k = (e: KeyboardEvent) => e.key === 'Escape' && !covered && !e.defaultPrevented && !e.isComposing && close.current();
+    window.addEventListener('keydown', look, true);
+    document.addEventListener('keydown', k);
+    return () => {
+      window.removeEventListener('keydown', look, true);
+      document.removeEventListener('keydown', k);
+    };
+  }, []);
   const heads = store.heads;
   // 본문 주소 표시 함수는 App 이 그릴 때마다 새로 만들므로, 색인은 노트 목록이 바뀔 때만 다시 만든다
   const refLabel = useRef(p.refLabel);
