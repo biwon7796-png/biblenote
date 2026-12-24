@@ -56,6 +56,7 @@ export function WikiSuggest({ editor, wiki }: { editor: Editor; wiki: WikiProps 
   };
 
   useEffect(() => {
+    if (editor.isDestroyed) return; // 모드를 빠르게 바꾸면 이미 닫힌 편집기로 불릴 수 있다 (view 를 읽으면 화면 전체가 멈춤)
     const dom = editor.view.dom;
     const key = (e: KeyboardEvent) => {
       if (!q || !list.length) return;
