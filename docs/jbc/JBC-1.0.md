@@ -1,0 +1,114 @@
+# JBC — Jude Bible Commentary Exchange Format v1.0
+
+BibleNote(연구·기록)와 Paper Atelier(편집·조판·PDF)가 성경 본문과 주석을 주고받는 교환 규격입니다.
+작업 ID: BN-PA-BIBLE-COMMENTARY-EXPORT-01. 상태: 개발 브랜치 후보 (운영 미배포, 캡틴 승인 대기).
+
+- 기계 규격: [`jbc-1.0.schema.json`](./jbc-1.0.schema.json) (JSON Schema draft-07)
+- 생성·검증 코드: `src/lib/jbc.ts` (`buildJbc`, `validateJbc`, `manuscriptMd`), `src/lib/jbcExport.ts` (앱 자료 읽기, ZIP)
+- 불러오기: NoteBinder-Studio(Paper Atelier) `dist/jbc-import.js`
+- 시험: `tests/jbc.mjs` (단위), `tests/jbc-export.cjs` (실제 브라우저)
+
+## 1. 원칙
+
+1. 원본을 바꾸지 않습니다. 내보내기는 IndexedDB를 읽기만 하고, 연구마다 원본 HTML의 SHA-256(`source.sha256`)을 남깁니다.
+2. 요약·재작성·자동 분류를 하지 않습니다. 연구 본문은 서식만 Markdown으로 옮기고, 옮기지 못한 서식은 `lost`에 적습니다.
+3. 승인 상태를 새로 매기지 않습니다. `approval.value`는 원본 표기 그대로(없으면 `null`)이고, 개인 연구는 항상 `personal-unverified`입니다. 검증기는 개인 연구에 승인 표기가 붙은 자료와 HOLD 원본을 승인으로 바꾼 자료를 거부합니다.
+4. 한 연구는 한 곳에만 둡니다. 여러 절에 걸친 연구는 첫 절(`anchor`)에 한 번만 배치하고, 연결된 절 전체는 `refs`에 원본 순서대로 남깁니다. 장 단위 연구(연결 절 없음)는 `chapters`에 둡니다.
+5. 없는 것을 만들지 않습니다. 원어 본문, 사역, 머리말, 권별 서론, 기기에 없는 그림은 `holds`나 `lost`로 남깁니다.
+
+## 2. 문서 구조 (`commentary.json`)
+
+| 영역 | 필드 |
+|---|---|
+| 메타데이터 | `format`(`jbc/1`), `schemaVersion`(`1.x.y`), `documentId`, `title`, `author`, `bibleBookId`, `bibleBookName`, `books[]`, `bibleTranslation{id,name,copyright,rights,source}`, `chapterRange{from,to}`, `scope{kind,label}`, `include`, `createdAt`, `exportedAt`, `sourceApplication`, `sourceVersion`, `copyright`, `license` |
+| 성경 본문 | `scripture[]` = `{book, chapter, verse, text}` — 정경순·장절순, 중복 금지 |
+| 개인 주석 | `annotations[]` = `{id, kind: personal / meditation, ref, text, color, createdAt, updatedAt}` — 같은 절의 여러 주석을 모두 보존(작성 순) |
+| 연구 | `research[]` = `{id, kind: study / worbs, title, refs, chapters, anchor, rangeLabel, markdown, lost, tags, categories, approval, rights, references, assets, source, createdAt, updatedAt}` |
+| 관주 | `crossReferences[]` = `{id, kind, from, fromRef, to[], relation, note, research}` |
+| 참고문헌 | `references[]` = `{id, author, title, publisher, year, edition, page, quote, source, rights}` |
+| 보류 | `holds[]` = `{code, text}` |
+| 확장 | `extensions{}` — v1.0에서는 비어 있음 (5장 참고) |
+
+권 ID는 OSIS식 66권 코드(`GEN`…`REV`)이고 순서가 곧 정경순입니다. 원어 연구·문법·배경·구조·신학·정경적 연결·구속사적 연결은 연구 원고 안의 제목과 표로 들어 있으며, 원본이 밝힌 경우에만 `categories`에 적습니다.
+
+### 필드 대응 (BibleNote → JBC)
+
+| BibleNote 저장소 | JBC |
+|---|---|
+| `notes` (절 필기) | `annotations` (`kind: personal`) |
+| `studyNotes` (`rich`, `refs`, `tags`, `sources`) | `research` (`kind: study`), `sources` → `references` |
+| 연구 서재 WORBS 자료 | `research` (`kind: worbs`, 원본 `authority` → `approval.value`) |
+| `xrefs` (개인 관주) | `crossReferences` |
+| 번역본 `index.json` | `bibleTranslation`, `scripture` |
+| 그림 (`images`) | `assets/` 파일, 없으면 `lost`에 "이 기기에 없는 그림" |
+
+BibleNote의 저장 구조와 DB 스키마는 바꾸지 않았습니다.
+
+## 3. ZIP 패키지 (`jbc-package/1`)
+
+```
+JBC-GEN-1/
+├── manifest.json      파일 목록 · 바이트 수 · SHA-256
+├── commentary.json    JBC 문서 (정본)
+├── manuscript.md      사람이 읽는 구조화 Markdown (front matter `jbc: 1.0.0`)
+├── metadata.json      제목 · 범위 · 번역본 · 권리 요약
+├── research/          연구별 Markdown 사본 (commentary.json과 같아야 함)
+├── assets/            연구에 든 그림 (있는 경우)
+├── SHA256SUMS.txt     sha256sum 형식
+└── README.md
+```
+
+`scripture/`, `annotations/`, `references/` 폴더는 두지 않습니다. 같은 내용이 `commentary.json`에 있으므로 중복 저장을 줄였고, 복원과 추적은 `commentary.json`과 지문으로 합니다. 파일 이름은 ASCII(`JBC-GEN-1`, `JBC-GEN-1_2-3`, `JBC-GEN-book`, `JBC-GEN-notes`)입니다.
+
+## 4. 내보내기 안내 (BibleNote)
+
+설정 → "성경 주석 내보내기 (Paper Atelier)"
+1. 성경: 권 선택
+2. 범위: 현재 구절 / 현재 장 / 장절 범위 / 한 권 전체 / 고른 연구 노트
+3. 포함 항목: 성경 본문, 개인 주석, 연구 노트, WORBS 자료, 관주, 참고문헌, 각주
+4. 형식: 통합 ZIP(권장) / JBC JSON / Markdown
+5. "책 정보"(제목·지은이)는 접혀 있으며 필요할 때만 엽니다.
+
+Paper Atelier에서: 원고로 책 만들기 → 원고 패키지 가져오기 → "BibleNote 성경 주석" → 템플릿 · 판형 → 자동 조판하고 미리보기 → PDF 출력. 오류가 있으면 조판하지 않고 목록으로 보여 줍니다.
+
+## 5. DeepReading 확장 (문서만, 미구현)
+
+v1.0은 `extensions`를 비워 둡니다. 향후 DeepReading 연동은 아래 모양을 `extensions.deepreading`에 추가하는 방식으로 하고, 실시간 동기화와 통합 DB는 별도 승인 전까지 만들지 않습니다.
+
+```json
+{
+  "extensions": {
+    "deepreading": {
+      "version": "0.1",
+      "books":   [{ "id": "dr-book-…", "author": "", "title": "", "publisher": "", "year": "", "edition": "", "isbn": "" }],
+      "quotes":  [{ "id": "dr-quote-…", "book": "dr-book-…", "page": "", "text": "", "kind": "commentary | theology",
+                    "refs": [{ "book": "GEN", "chapter": 1, "verse": 1 }], "tags": [], "rights": "unknown" }],
+      "notes":   [{ "id": "dr-note-…", "kind": "reading-note | reflection", "text": "", "quotes": [], "refs": [], "tags": [] }],
+      "source":  { "app": "DeepReading", "exportedAt": "", "sha256": "" }
+    }
+  }
+}
+```
+
+- 독서 원본의 책임은 DeepReading에, 성경 연구 원본의 책임은 BibleNote에 있습니다. JBC는 두 원본의 사본과 지문만 싣습니다.
+- 인용문은 `rights`가 확인되기 전까지 개인 검토용입니다.
+- 조판에서는 `references`와 같은 참고문헌 목록에 합치되, `id` 접두어로 출처 앱을 구분합니다.
+
+## 6. 성경 66권 확장 지침
+
+- 권 코드·정경순은 `BOOKS66`(jbc.ts)과 Paper Atelier `NBJbcImport.BOOKS66`이 같으며 두 쪽 시험에서 66개·중복 없음·순서를 확인합니다.
+- 한 권 전체 내보내기는 장마다 같은 구조를 반복합니다. 권별로 조판할 때는 장별 시작 페이지, 목차(장·연구 제목), 장절 색인이 자동으로 생깁니다.
+- 시편처럼 긴 권은 권 전체 하나보다 장 범위(예: 1–41편)로 나누어 내보내는 것을 권장합니다. 범위는 같은 규격이므로 나중에 합칠 수 있습니다.
+- 실제 연구가 있는 장만 연구가 실립니다. 연구가 없는 절과 장은 본문만 실리고, 66권 연구가 끝났다고 표시하지 않습니다.
+
+## 7. 권리
+
+- 개역한글(1961): 앱 번역본 색인에 "저작재산권 보호기간 만료"로 기록되어 있습니다. 그래도 시범 PDF는 캡틴 확인 전까지 개인 검토용입니다.
+- 원어 본문(BHS, NA28 등)은 이번에 싣지 않았습니다(HOLD). 권리가 확인된 본문(예: 공개 라이선스 본문)을 고른 뒤 별도로 추가합니다.
+- 연구 원고는 작성자 소유이며 `license`는 "개인 연구 · 검토용"입니다. 참고문헌 인용문은 `rights: unknown`으로 두고 외부 배포 전 확인합니다.
+- Paper Atelier는 출력물에 `RIGHTS_VERIFY` 경고를 띄우고, 권리·승인이 확인되기 전에는 "출간 가능"으로 표시하지 않습니다.
+
+## 8. 롤백
+
+- 운영(main)에는 아무것도 병합되지 않았습니다. 개발 브랜치 `claude/jbc-export`를 지우면 원래대로입니다.
+- 병합 뒤 되돌릴 때: 해당 병합 커밋을 `git revert -m 1 <병합커밋>`으로 되돌리고 배포 워크플로가 다시 돌게 합니다. 사용자 자료(IndexedDB, Supabase)는 이 기능이 쓰지 않으므로 되돌릴 자료가 없습니다.
