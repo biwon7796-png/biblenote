@@ -12,7 +12,8 @@ import { getAllLinks, relationLabel } from './passageLinks';
 import { studyDoc } from './mdExport';
 import { makeZip } from './zip';
 import { safeFileName } from './markdown';
-import { buildJbc, canonIndex, manuscriptMd, validateJbc, JBC_PACKAGE_FORMAT, JBC_SCHEMA_VERSION, type JbcDoc, type JbcInclude, type JbcInput, type JbcRef, type JbcScopeKind } from './jbc';
+import { loadOriginal } from './originalText';
+import { buildJbc, canonIndex, manuscriptMd, validateJbc, JBC_PACKAGE_FORMAT, type JbcDoc, type JbcInclude, type JbcInput, type JbcRef, type JbcScopeKind } from './jbc';
 
 const enc = new TextEncoder();
 export async function sha256Hex(data: Uint8Array | string): Promise<string> {
@@ -138,6 +139,10 @@ export async function buildJbcExport(req: JbcRequest, env: { index: TranslationI
     : [];
   const notes = data.notes.filter((n) => n.translationId === tid).map((n) => ({ id: n.id, book: n.book, chapter: n.chapter, verse: n.verse, text: n.text, color: n.color, createdAt: n.createdAt, updatedAt: n.updatedAt }));
   const label = scopeLabel(req, index);
+  // 원어 본문 (선택) — 범위의 개역한글 절에 맞춘 OSHB · TAGNT 빌드를 읽는다
+  const original = req.include.originalText && req.include.scripture && chapters.length
+    ? await loadOriginal(chapters.flatMap((c) => c.verses.map((v) => ({ book: c.book, chapter: c.chapter, verse: v.v }))), !!req.include.morphology)
+    : undefined;
   const doc = buildJbc({
     title: req.title?.trim() || `${label} 연구`,
     author: req.author?.trim() || '',
@@ -145,7 +150,7 @@ export async function buildJbcExport(req: JbcRequest, env: { index: TranslationI
     include: req.include,
     translation: { id: index.id, name: index.name, copyright: index.copyright ?? '', rights: (index as unknown as { rights?: string }).rights ?? '', source: (index as unknown as { source?: { origin?: string } }).source?.origin ?? '' },
     books: index.books.map((b) => ({ id: b.id, name: b.name })),
-    chapters, notes, studies, worbs, links, refLabel: env.refLabel, now, sourceVersion: env.appVersion,
+    chapters, notes, studies, worbs, links, refLabel: env.refLabel, now, sourceVersion: env.appVersion, original,
     documentId: `jbc-${req.from.book}-${now.replace(/\D/g, '').slice(0, 14)}-${Math.random().toString(36).slice(2, 8)}`,
   });
   // 내보내지 않은 연구의 그림은 패키지에 넣지 않는다
@@ -165,17 +170,18 @@ export async function jbcZip(b: JbcBuilt): Promise<Blob> {
   for (const r of doc.research) put(`research/${r.id.replace('/', '-')}.md`, `<!-- ${r.id} · sha256 ${r.source.sha256} · ${r.approval.label} -->\n# ${r.title}\n\n${r.markdown}\n`);
   for (const f of b.files) put(f.name, f.data);
   put('README.md', [
-    `# ${doc.title}`, '', `JBC (Jude Bible Commentary Exchange Format) ${JBC_SCHEMA_VERSION} 패키지 — BibleNote ${doc.sourceVersion} 에서 ${doc.exportedAt} 에 내보냄.`, '',
+    `# ${doc.title}`, '', `JBC (Jude Bible Commentary Exchange Format) ${doc.schemaVersion} 패키지 — BibleNote ${doc.sourceVersion} 에서 ${doc.exportedAt} 에 내보냄.`, '',
     '- `commentary.json` : 전체 자료 (권위 있는 사본 — 성경 본문 · 개인 주석 · 연구 · 관주 · 참고문헌이 모두 이 한 파일에 있다)',
     '- `manuscript.md` : 같은 내용을 정경순 · 장절순으로 펼친 구조화 Markdown (Paper Atelier 원고로 책 만들기용)',
     '- `research/` : 연구 원고를 하나씩 (읽기 · 대조용 사본, 내용은 commentary.json 과 같다)',
     '- `assets/` : 연구 원고 속 그림', '- `SHA256SUMS.txt` · `manifest.json` : 파일 지문 (손상 · 변조 확인)', '',
     '중복 저장을 줄이려고 scripture/ · annotations/ · references/ 폴더는 따로 두지 않고 commentary.json 에 담았다.', '',
+    ...(doc.editions?.length ? ['원어 본문 (commentary.json 의 originalText · editions — manuscript.md 에는 넣지 않음):', ...doc.editions.map((e) => `- ${e.name}${e.version ? ` ${e.version}` : ''} — ${e.license}. ${e.attribution}. 변경: ${e.changes}`), '- 앱 원어 본문은 WORBS 학술 기준 판본(BHS · NA28)과 다르다. 사역은 넣지 않았다.', ''] : []),
     `권리: ${doc.copyright}. ${doc.license}.`, '',
   ].join('\n'));
   const files = [];
   for (const e of entries) files.push({ path: e.name, bytes: e.data.length, sha256: await sha256Hex(e.data) });
   put('SHA256SUMS.txt', files.map((f) => `${f.sha256}  ${f.path}`).join('\n') + '\n');
-  put('manifest.json', JSON.stringify({ format: JBC_PACKAGE_FORMAT, schemaVersion: JBC_SCHEMA_VERSION, documentId: doc.documentId, title: doc.title, main: 'commentary.json', manuscript: 'manuscript.md', createdBy: { app: 'BibleNote', version: doc.sourceVersion }, exportedAt: doc.exportedAt, files }, null, 1));
+  put('manifest.json', JSON.stringify({ format: JBC_PACKAGE_FORMAT, schemaVersion: doc.schemaVersion, documentId: doc.documentId, title: doc.title, main: 'commentary.json', manuscript: 'manuscript.md', createdBy: { app: 'BibleNote', version: doc.sourceVersion }, exportedAt: doc.exportedAt, files }, null, 1));
   return makeZip(entries.map((e) => ({ name: `${top}/${e.name}`, data: e.data })));
 }

@@ -104,7 +104,7 @@ v1.0은 `extensions`를 비워 둡니다. 향후 DeepReading 연동은 아래 �
 ## 7. 권리
 
 - 개역한글(1961): 앱 번역본 색인에 "저작재산권 보호기간 만료"로 기록되어 있습니다. 그래도 시범 PDF는 캡틴 확인 전까지 개인 검토용입니다.
-- 원어 본문(BHS, NA28 등)은 이번에 싣지 않았습니다(HOLD). 권리가 확인된 본문(예: 공개 라이선스 본문)을 고른 뒤 별도로 추가합니다.
+- 원어 본문: 1.1에서 구약 OSHB(WLC 퍼블릭 도메인, 분석 CC BY 4.0) · 신약 TAGNT(CC BY 4.0)를 선택 항목으로 추가했습니다. 검증표는 [`ORIGINAL-TEXT-LICENSES.md`](./ORIGINAL-TEXT-LICENSES.md). BHS · NA28은 싣지 않습니다.
 - 연구 원고는 작성자 소유이며 `license`는 "개인 연구 · 검토용"입니다. 참고문헌 인용문은 `rights: unknown`으로 두고 외부 배포 전 확인합니다.
 - Paper Atelier는 출력물에 `RIGHTS_VERIFY` 경고를 띄우고, 권리·승인이 확인되기 전에는 "출간 가능"으로 표시하지 않습니다.
 
@@ -112,3 +112,20 @@ v1.0은 `extensions`를 비워 둡니다. 향후 DeepReading 연동은 아래 �
 
 - 운영(main)에는 아무것도 병합되지 않았습니다. 개발 브랜치 `claude/jbc-export`를 지우면 원래대로입니다.
 - 병합 뒤 되돌릴 때: 해당 병합 커밋을 `git revert -m 1 <병합커밋>`으로 되돌리고 배포 워크플로가 다시 돌게 합니다. 사용자 자료(IndexedDB, Supabase)는 이 기능이 쓰지 않으므로 되돌릴 자료가 없습니다.
+
+## 9. v1.1 — 원어 본문 (선택)
+
+작업 ID: BN-PA-JBC-ORIGINAL-LANGUAGE-INTEGRATION-01. v1.0과 하위 호환입니다.
+
+- 내보내기 창에서 "원어 본문"을 고를 때만 `schemaVersion`이 `1.1.0`이 되고 `originalText[]` · `editions[]`가 붙습니다. 고르지 않으면 결과는 v1.0.0과 같습니다.
+- `originalText[]` = `{book, chapter, verse, corpus, language, status, text, mapping?, src?, note?, words?}`
+  - `corpus`: `oshb`(구약) · `tagnt`(신약). `language`: `hbo` · `arc` · `hbo+arc` · `grc` (아람어는 형태 표기 A로 판별)
+  - `status`: `ok`(본문 있음) · `hold`(장절 대응이 불명확해 잇지 않음) · `absent`(THGNT에 없는 절). `ok`가 아니면 `text`는 비우고 `note`에 사유
+  - `mapping`: `identity` · `offset`(장절 번호만 다름, 예: 창 32:1 = 히브리 32:2) · `merge`(개역한글 한 절 = 원문 여러 절) · `krv-merge` · `reviewed-nrsv`(직접 대조, `tools/original/nt-versification-reviewed.json`)
+  - `words[]`(선택 "원어 형태 분석"): `{w, lemma, strong?, morph, flag?}`. `flag` k · q = 크티브 · 케레, o = THGNT와 낱말 순서가 다름
+- `editions[]`: 판본 이름 · 판 · 커밋 · 출처 · 기초 본문 · 라이선스 · 저작자 표시 · 바꾼 점. 검증기는 쓰인 판본의 권리 칸이 비면 내보내기를 막습니다.
+- 자동으로 붙는 `holds`: `TRANSLATION`(사역은 연구자가 쓴 자료가 없어 비움, 자동 생성 안 함), `ORIGINAL_SCHOLARLY_BASIS`(앱 원어 본문은 WORBS 학술 기준 BHS · NA28이 아님), 보류 절이 있으면 `ORIGINAL_VERSE_HOLD`.
+- 장절 대응: 구약은 JudeBible 검증 대응표, 신약은 NRSV 절 번호를 쓰되 KJV · NRSV 경계가 다른 절과 그 앞뒤 절, 개역한글 "(N절에 포함되어 있음)" 자리 절은 잇지 않습니다. 66권 31,103절이 모두 연결 · 보류 · 부재 가운데 하나이며 누락 · 중복은 0입니다(`tests/jbc.mjs`). 보류 목록: `original-holds.json`.
+- 앱 원어 자료: `public/original/{oshb,tagnt}/BOOK.json`(약 19 MB). 서비스워커 선캐시에서 빼고 처음 쓸 때 받아 둡니다(`biblenote-original` 캐시). 성경 읽기에는 영향이 없습니다.
+- Paper Atelier: 01 · 02 · 03은 절 아래(03은 본문 칸 안)에 원어를, 04는 장마다 "원어 본문" 절과 선택 시 "원어 형태 분석" 표를 싣습니다. 판권 쪽과 기록 표에 판본 · 라이선스가 실립니다.
+

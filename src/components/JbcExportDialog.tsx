@@ -23,6 +23,8 @@ const INCLUDE_LABEL: [keyof JbcInclude, string][] = [
   ['crossReferences', '개인 관주 (관련 본문 연결)'],
   ['references', '참고문헌 · 발췌 출처'],
   ['footnotes', '각주'],
+  ['originalText', '원어 본문 (구약 OSHB · 신약 TAGNT, 판본 · 라이선스 포함)'],
+  ['morphology', '원어 형태 분석 (원형 · 형태 · Strong 번호)'],
 ];
 const SCOPES: [JbcScopeKind, string][] = [
   ['verse', '현재 구절'],
@@ -137,9 +139,22 @@ export function JbcExportDialog(p: Props) {
           <legend>③ 포함 항목</legend>
           <div className="jbc-includes">
             {INCLUDE_LABEL.map(([k, l]) => (
-              <label key={k} className="check"><input type="checkbox" checked={inc[k]} onChange={(e) => setInc({ ...inc, [k]: e.target.checked })} /> {l}</label>
+              <label key={k} className="check">
+                <input
+                  type="checkbox"
+                  checked={!!inc[k] && (k !== 'morphology' || !!inc.originalText)}
+                  disabled={(k === 'morphology' && !inc.originalText) || ((k === 'originalText' || k === 'morphology') && !inc.scripture)}
+                  onChange={(e) => setInc({ ...inc, [k]: e.target.checked })}
+                />{' '}
+                {l}
+              </label>
             ))}
           </div>
+          {inc.originalText && inc.scripture && (
+            <p className="sheet-note" data-testid="jbc-orig-note">
+              원어 본문은 앱 원어 자료(구약 OSHB · 신약 STEPBible TAGNT, CC BY 4.0)입니다. WORBS 전문 연구의 학술 기준 판본(BHS · NA28)과 다릅니다. 장절 대응이 확인되지 않은 절은 잇지 않고 보류로 표시하며, 사역은 넣지 않습니다. ZIP · JSON 에만 들어갑니다.
+            </p>
+          )}
         </fieldset>
         <fieldset>
           <legend>④ 형식</legend>

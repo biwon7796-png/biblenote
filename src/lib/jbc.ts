@@ -14,6 +14,8 @@ import type { VerseRef } from '../types';
 export const JBC_FORMAT = 'jbc/1';
 export const JBC_PACKAGE_FORMAT = 'jbc-package/1';
 export const JBC_SCHEMA_VERSION = '1.0.0';
+/** 원어 본문을 넣은 패키지 — 1.0 에 선택 항목(originalText · editions)만 더한 하위 호환 버전 */
+export const JBC_SCHEMA_VERSION_ORIGINAL = '1.1.0';
 
 /** 정경순 66권 (BibleNote 권 ID = USFM 약어) */
 export const BOOKS66 = [
@@ -35,6 +37,10 @@ export interface JbcInclude {
   crossReferences: boolean;
   references: boolean;
   footnotes: boolean;
+  /** JBC 1.1 — 원어 본문(OSHB · TAGNT)과 판본 · 출처 · 라이선스. 고르지 않으면 1.0.0 과 똑같이 내보낸다 */
+  originalText?: boolean;
+  /** JBC 1.1 — 원어 낱말별 원형 · 형태 분석 · Strong 번호 (originalText 와 함께) */
+  morphology?: boolean;
 }
 export const DEFAULT_INCLUDE: JbcInclude = { scripture: true, annotations: true, research: true, worbs: true, crossReferences: true, references: true, footnotes: true };
 
@@ -131,10 +137,18 @@ export interface JbcDoc {
   holds: { code: string; text: string }[];
   /** 향후 확장 (DeepReading 등) — v1.0 에서는 비어 있다 */
   extensions: Record<string, unknown>;
+  /** JBC 1.1 (선택) — 개역한글 절마다 원어 본문. 사역은 넣지 않는다 (연구자가 쓴 사역 자료가 있을 때만 — 현재 없음) */
+  originalText?: JbcOriginalVerse[];
+  /** JBC 1.1 (선택) — 원어 본문의 판본 · 출처 · 라이선스 · 저작자 표시 */
+  editions?: JbcEdition[];
 }
+
+import type { JbcEdition, JbcOriginalVerse } from './originalText';
 
 // ── 입력 (앱이 미리 읽어 온 자료) ───────────────────────────────────
 export interface JbcInput {
+  /** 원어 본문 (include.originalText 일 때 앱이 public/original/ 에서 읽어 넘김) */
+  original?: { verses: JbcOriginalVerse[]; editions: JbcEdition[] };
   title: string;
   author: string;
   scope: { kind: JbcScopeKind; label: string; from: JbcRef; to: JbcRef; noteIds?: string[] };
@@ -245,12 +259,21 @@ export function buildJbc(x: JbcInput): JbcDoc {
 
   const crossReferences: JbcCrossRef[] = x.include.crossReferences && !pick ? x.links.map((l) => ({ id: `xref/${l.id}`, kind: 'personal' as const, from: l.from, ...(l.fromRef ? { fromRef: l.fromRef } : {}), to: l.to, relation: l.relation, note: l.note, research: l.research ? `study/${l.research}` : undefined })) : [];
 
-  holds.push({ code: 'ORIGINAL_TEXT', text: 'BibleNote 에 원어(히브리어 · 헬라어) 본문 데이터가 없어 원어 본문은 내보내지 않습니다. 연구 원고 안의 원어는 그대로 보존됩니다.' });
+  const withOrig = !!(x.include.originalText && x.original && scripture.length);
+  const inScripture = new Set(scripture.map((v) => `${v.book} ${v.chapter}:${v.verse}`));
+  const originalText = withOrig ? x.original!.verses.filter((v) => inScripture.has(`${v.book} ${v.chapter}:${v.verse}`)).sort(cmpRef) : [];
+  if (!withOrig) holds.push({ code: 'ORIGINAL_TEXT', text: '원어(히브리어 · 헬라어) 본문은 이번 내보내기에 넣지 않았습니다 (내보내기에서 원어 본문을 고르면 OSHB · TAGNT 본문이 들어갑니다). 연구 원고 안의 원어는 그대로 보존됩니다.' });
+  else {
+    holds.push({ code: 'TRANSLATION', text: '사역: 연구자가 작성한 사역 자료가 BibleNote 에 없어 비워 둡니다 (자동으로 만들지 않음).' });
+    holds.push({ code: 'ORIGINAL_SCHOLARLY_BASIS', text: '원어 본문은 앱 원어 자료(구약 OSHB · 신약 STEPBible TAGNT)입니다. WORBS 전문 연구의 학술 기준 판본(BHS · NA28)과 다르며 그 기준을 바꾸지 않습니다.' });
+    const nh = originalText.filter((v) => v.status === 'hold');
+    if (nh.length) holds.push({ code: 'ORIGINAL_VERSE_HOLD', text: `원어 연결 보류 ${nh.length}절: ${nh.map((v) => `${v.chapter}:${v.verse}`).join(', ')} — 장절 대응이 확인되지 않아 잇지 않았습니다.` });
+  }
   if (x.include.annotations) holds.push({ code: 'MEDITATION', text: '묵상 기록은 BibleNote 에 별도 유형이 없어 비워 둡니다 (개인 필기는 annotations 에 personal 로 들어갑니다).' });
   if (!x.studies.length && !x.worbs.length) holds.push({ code: 'NO_RESEARCH', text: '이 범위에 연결된 연구가 없습니다.' });
 
   return {
-    format: JBC_FORMAT, schemaVersion: JBC_SCHEMA_VERSION, documentId: x.documentId, title: x.title, author: x.author,
+    format: JBC_FORMAT, schemaVersion: withOrig ? JBC_SCHEMA_VERSION_ORIGINAL : JBC_SCHEMA_VERSION, documentId: x.documentId, title: x.title, author: x.author,
     bibleBookId: from.book, bibleBookName: book?.name ?? from.book,
     books: x.books.filter((b) => canonIndex(b.id) >= canonIndex(from.book) && canonIndex(b.id) <= canonIndex(to.book)).sort((a, b) => canonIndex(a.id) - canonIndex(b.id)),
     bibleTranslation: x.translation, chapterRange: { from, to }, scope: { kind: x.scope.kind, label: x.scope.label }, include: x.include,
@@ -258,6 +281,7 @@ export function buildJbc(x: JbcInput): JbcDoc {
     copyright: `성경 본문: ${x.translation.copyright} · 연구 · 주석: © ${x.author || '연구자'}`,
     license: '개인 연구 · 검토용 (외부 공개 · 배포 전 권리 확인 필요)',
     scripture, annotations, research, crossReferences, references, holds, extensions: {},
+    ...(withOrig ? { originalText, editions: x.original!.editions.filter((e) => originalText.some((v) => v.corpus === e.id)) } : {}),
   };
 }
 
@@ -312,6 +336,26 @@ export function validateJbc(d: unknown): string[] {
     if (r.approval?.level === 'hold' && !/HOLD/i.test(String(r.approval.value))) e.push(`HOLD 표기 불일치: ${r.id}`);
     if (!/^[0-9a-f]{64}$/.test(r.source?.sha256 ?? '')) e.push(`원본 지문 누락: ${r.id}`);
     for (const x of r.references ?? []) if (!refIds.has(x)) e.push(`없는 참고문헌을 가리킵니다: ${r.id} → ${x}`);
+  }
+  if (o.originalText !== undefined) {
+    if (!Array.isArray(o.originalText)) e.push('originalText 배열 아님');
+    else {
+      const eds = new Set((o.editions ?? []).map((x) => x.id));
+      const seenO = new Set<string>();
+      for (const v of o.originalText) {
+        const k = `${v.book} ${v.chapter}:${v.verse}`;
+        if (!isRef(v, true)) { e.push(`원어 본문 장절 오류: ${JSON.stringify(v).slice(0, 60)}`); continue; }
+        if (seenO.has(k)) e.push(`원어 본문 중복: ${k}`);
+        seenO.add(k);
+        if (!seenV.has(k)) e.push(`원어 본문이 내보낸 성경 본문에 없는 절을 가리킵니다: ${k}`);
+        if (!eds.has(v.corpus)) e.push(`원어 본문 판본 정보 없음: ${v.corpus}`);
+        if (!['ok', 'hold', 'absent'].includes(v.status)) e.push(`원어 본문 상태 오류: ${k}`);
+        if (v.status === 'ok' && !v.text) e.push(`원어 본문 비어 있음: ${k}`);
+        if (v.status !== 'ok' && v.text) e.push(`보류한 절에 원어 본문이 있음: ${k}`);
+      }
+      for (const x of o.editions ?? []) if (!x.license || !x.attribution || !x.source) e.push(`원어 판본 권리 표기 누락: ${x.id}`);
+      if (!/^1\.([1-9]\d*)\.\d+$/.test(String(o.schemaVersion))) e.push('원어 본문이 있으면 schemaVersion 1.1 이상');
+    }
   }
   for (const x of o.crossReferences) uniq(x.id, '관주');
   for (const x of o.references) { uniq(x.id, '참고문헌'); if (!x.title) e.push(`참고문헌 제목 누락: ${x.id}`); }
