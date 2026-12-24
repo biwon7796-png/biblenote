@@ -558,6 +558,8 @@ const CAFE = fx('library.json', JSON.stringify({ libraryName: '[합성] 북카�
     await page.click('.sm-sel-bar button:has-text("새 설교")');
     await page.waitForSelector('[data-sermon-work]');
     await page.fill('.sm-title', '[합성] 서재 연계 설교');
+    // 설교 목록(관련 연구 자산 포함)은 필요할 때만 펼친다 (왼쪽 ☰)
+    if (await page.locator('.sm-ref-listbtn:not(.on)').count()) await page.click('.sm-ref-listbtn');
     await page.waitForSelector('.sm-related li[data-libmat]');
     const libs = await page.locator('.sm-related li[data-libmat] .rx-item-title').allInnerTexts();
     assert(libs.includes('[합성] WORBS 형식 시험 연구'), JSON.stringify(libs));
