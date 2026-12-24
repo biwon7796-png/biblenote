@@ -66,6 +66,11 @@ button { font: inherit; color: inherit; }
 }
 .tb-inner { height: var(--bar); display: flex; align-items: center; gap: 4px; padding: 0 12px 0 16px; }
 .tb-brand { display: flex; align-items: center; gap: 9px; margin-right: 14px; padding-right: 14px; border-right: 1px solid var(--rule); flex: none; }
+/* 브랜드 영역 = 홈으로 이동 (단추 기본 모양을 지워 기존 배치 그대로, 누르는 자리만 막대 높이에 가깝게 넓힌다) */
+button.tb-brand { position: relative; border-width: 0 1px 0 0; background: none; padding-top: 0; padding-bottom: 0; padding-left: 0; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.tb-brand::after { content: ''; position: absolute; inset: -9px 0 -9px -6px; }
+.tb-logo, .tb-wordmark { transition: opacity 0.15s; }
+.tb-brand:active .tb-logo, .tb-brand:active .tb-wordmark { opacity: 0.6; }
 .tb-logo { display: block; width: auto; height: 32px; }
 .tb-wordmark { display: flex; flex-direction: column; line-height: 1; }
 .tb-name { font-size: 18px; font-weight: 700; letter-spacing: 0.005em; color: var(--brand); }
@@ -456,7 +461,7 @@ button { font: inherit; color: inherit; }
 @media (max-width: 380px) {
   .tb-title { font-size: 15px; }
   .icon-btn { width: 31px; }
-  .tb-brand { margin-right: 4px; padding-right: 0; border-right: 0; }
+  button.tb-brand { margin-right: 4px; padding-right: 0; border-right: 0; }
   .tb-logo { height: 22px; }
 }
 /* 휴대전화: 장 제목이 잘리지 않게 — ? 단추는 설정 안 ‘사용 안내’ 로, 로고는 설정 → 정보에서 */
@@ -480,6 +485,7 @@ button { font: inherit; color: inherit; }
 
 /* 마우스가 있는 기기에서만 hover 표시 */
 @media (hover: hover) {
+  .tb-brand:hover:not(:active) .tb-logo, .tb-brand:hover:not(:active) .tb-wordmark { opacity: 0.78; }
   .tb-title:hover { background: rgba(0, 0, 0, 0.035); }
   .icon-btn:hover:not(:disabled) { background: rgba(0, 0, 0, 0.04); color: var(--ink); }
   .verse:hover .vnum, .vnum:focus-visible { color: var(--brand); }

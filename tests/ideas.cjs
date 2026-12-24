@@ -163,7 +163,7 @@ const newNote = async (page, title) => {
     await page.fill('.sm-pick input[aria-label="성경 주소"]', '요 1:1');
     await page.press('.sm-pick input[aria-label="성경 주소"]', 'Enter');
     await page.waitForSelector('.toast:has-text("이미 연결한 본문")');
-    await page.keyboard.press('Escape');
+    await page.waitForSelector('.popover.sm-pick', { state: 'detached' }); // 이미 닫혔다. 여기서 Esc 를 더 누르면 아이디어 노트가 닫힌다
     const r = (await ideasOf(page)).find((y) => y.id === aiId);
     assert(r.refs.length === 4, JSON.stringify(r.refs));
     const chips = await page.locator('.idea-ref .sm-tag-name').allTextContents();

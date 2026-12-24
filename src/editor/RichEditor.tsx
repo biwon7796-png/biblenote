@@ -500,7 +500,7 @@ export function RichToolbar({ editor }: { editor: Editor | null }) {
   const paintRef = useRef(paint);
   paintRef.current = paint;
   useEffect(() => {
-    if (!paint || !editor) return;
+    if (!paint || !editor || editor.isDestroyed) return;
     const dom = editor.view.dom;
     dom.classList.add('rt-painting');
     // 대상 글자를 고른 뒤(마우스·터치를 뗀 때) 적용

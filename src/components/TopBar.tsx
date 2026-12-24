@@ -20,6 +20,8 @@ interface Props {
   onSettings: () => void;
   mode: ViewMode;
   onMode: (m: ViewMode) => void;
+  /** 브랜드 영역 → 기본 홈: 마지막으로 읽던 장의 성경 읽기 (BRAND-HOME-NAVIGATION-01) */
+  onHome: () => void;
   /** 모드별 보조 단추 (순수 읽기, 목록, 모두 펼치기 …) */
   modeExtras?: React.ReactNode;
   pure: boolean;
@@ -95,13 +97,23 @@ export function TopBar(p: Props) {
   return (
     <header className="topbar">
       <div className="tb-inner">
-        <div className="tb-brand" role="img" aria-label="BibleNote 바이블노트">
+        <button
+          type="button"
+          className="tb-brand"
+          aria-label="홈으로 이동"
+          title="홈으로 이동"
+          onClick={() => {
+            setPicker(null);
+            setPen(null);
+            p.onHome();
+          }}
+        >
           <img className="tb-logo" src={`${import.meta.env.BASE_URL}icons/logo.png`} alt="" width={42} height={32} />
           <span className="tb-wordmark" aria-hidden="true">
             <span className="tb-name">BibleNote</span>
             <span className="tb-name-ko">바이블노트</span>
           </span>
-        </div>
+        </button>
         <button
           type="button"
           className="tb-title"

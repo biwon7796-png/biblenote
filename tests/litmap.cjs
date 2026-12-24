@@ -262,7 +262,11 @@ const hex = (c) => '#' + c.map((x) => Math.round(x).toString(16).padStart(2, '0'
     await p.click('#v26 .vnum');
     await p.waitForSelector('.popover, [role="menu"], .vmenu', { timeout: 5000 });
     await p.keyboard.press('Escape');
-    assert(await p.locator('.study-panel, aside').count() > 0, '오른쪽 패널 없음');
+    // 읽기 모드의 연구 노트 패널은 기본으로 닫혀 있다 — 위쪽 ‘연구 노트’ 단추로 열고 확인한 뒤 다시 닫는다
+    await p.click('button[aria-label="연구 노트"]');
+    await p.waitForSelector('aside.study', { timeout: 5000 });
+    await p.click('button[aria-label="연구 노트"]');
+    await p.waitForSelector('aside.study', { state: 'detached', timeout: 5000 });
   });
   await check('사용자 자료 불변 (밑줄 · 필기 · 연구 노트)', async () => {
     const after = await idbAll(p);

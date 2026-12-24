@@ -6,6 +6,7 @@ import { imageStats } from '../editor/images';
 import { IconClose } from './Icons';
 import { SyncSection } from './SyncSection';
 import type { SyncApi } from '../sync/useSync';
+import type { Shortcuts } from '../keys/engine';
 import { THEMES, deviceTheme } from '../theme';
 import { HEADING_MODES, LITMAP_ATTRIBUTION, LITMAP_SUPPORT, headingMode } from '../litmap/headings';
 
@@ -24,9 +25,14 @@ interface Props {
   onExportAll?: () => void;
   /** 성경 주석 내보내기 (JBC → Paper Atelier) */
   onExportJbc?: () => void;
+  shortcuts?: Shortcuts | null;
 }
 
-export function SettingsPanel({ settings, update, index, persisted, onClose, onRestored, toast, onHelp, sync, onExportAll, onExportJbc }: Props) {
+export function SettingsPanel({ settings, update, index, persisted, onClose, onRestored, toast, onHelp, sync, onExportAll, onExportJbc, shortcuts }: Props) {
+  const keysHost = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (keysHost.current && shortcuts) shortcuts.renderSettings(keysHost.current);
+  }, [shortcuts]);
   const [withFiles, setWithFiles] = useState(false);
   const [withImages, setWithImages] = useState(true);
   const file = useRef<HTMLInputElement>(null);
@@ -220,6 +226,11 @@ export function SettingsPanel({ settings, update, index, persisted, onClose, onR
               {!!index.verification.proofreadingPending && ` (대조할 구절 ${index.verification.proofreadingPending}개)`}
             </p>
           )}
+        </section>
+
+        <section className="sheet-sec keys-panel" aria-label="키보드 단축키">
+          <h3>키보드 단축키</h3>
+          <div ref={keysHost} />
         </section>
 
         <section className="sheet-sec">
