@@ -61,3 +61,17 @@
 1. 두 브랜치를 받아 `node --experimental-strip-types tests/jbc.mjs`(17), NoteBinder `node --test tests/*.test.cjs`(358)로 기준을 확인합니다.
 2. 재현 절차와 기대값: NoteBinder-Studio `docs/CODEX_JBC_INDEPENDENT_VERIFY.md`.
 3. DR 작업은 DeepReading 저장소를 연결해 별도 브랜치에서 하고, JBC 브랜치는 건드리지 않습니다.
+
+## 8. BN-PA-DR-INTEGRATION-CONTINUATION-01 (2026-12-24 후속)
+
+| 단계 | 결과 | 위치 |
+|---|---|---|
+| 01 원어 안정화 | JBC 1.1 · OSHB/TAGNT 권리 유지. ltrCols 뒤 11조합 재검증 통과 (창 1 · 골 1). 신약 장절 근거 `NT-VERSIFICATION-EVIDENCE.md` (골 1:20–23 연결, 고후 13:11–13 HOLD). library 32/36 원인 `docs/TEST-KNOWN-FAILURES.md` | BibleNote claude/jbc-export |
+| 02 발음 | bn-read-he/1 · bn-read-grc/1 · bn-morph-ko/1. TAHOT 대조 97.24%, TAGNT 99.22%, 형태 코드 미상 0. 규칙 · 근거 `ORIGINAL-READING-RULES.md` | 8f032e5 |
+| 03 조판 | JBC 1.2 (선택 표시: 원어 · 한글 발음 · 음역 · 표제어 · Strong · 형태 코드 · 한글 해설 · 기본 의미). 실제 창 1 · 골 1 11조합 통과 | NoteBinder claude/jbc-import 5e6d7b0 |
+| 04 DeepReading 소스 | 운영 데이터의 aiPlans · aiGroup · aiPlanId 를 쓰는 코드가 어느 브랜치에도 없음 → 최신 소스 미확보 HOLD 유지, 재구성 안 함 | DeepReading `docs/drx/SOURCE-AUDIT-20261224.md` |
+| 05 DRX 변환 | 백업 JSON → DRX 1.0 (앱 무변경). 실제 1권: 원본 대조 · 되돌리기 동일 · 백업 불변. PA 시그니처 6종 16조합 + AI 제외 6종 통과 | DeepReading#1 (claude/drx-export ba611b3), NoteBinder-Studio#4 (claude/drx-import 4546a10) |
+| 06 앱 내보내기 | 보류 (최신 소스 확보 뒤 별도 승인) | — |
+
+병합 순서: NoteBinder-Studio#3 → #4. BibleNote#67 은 독립. DeepReading#1 은 v9-candidate 기준.
+비공개 보존본: `BN-PA-DR-CONT-20261224.tar.gz` sha256 12c92438e47c1473d55498b885ce292a017ad152afeed30e669592d0cf2d443a (60개 파일, 내부 SHA256SUMS.txt).
