@@ -2056,6 +2056,8 @@ export default function App() {
               onZen={setZen}
               jump={wsJump}
               onWikiLink={wsOpenStudy}
+              onObsidian={(n) => md.saveObsidian({ study: n })}
+              onObsidianNotes={ref && notes.data?.notes.length ? () => md.saveObsidian({ notes: { book: ref.book, chapter: ref.chapter } }) : undefined}
               findRefs={refSpans}
               onVerseRef={wsGoRange}
               onShowLinks={wsTier === 'tablet' ? () => setWsLinksSheet((x) => !x) : wsTier === 'desk' && !wsRightOpen ? () => setAw({ rightOpen: true }) : undefined}
@@ -2137,6 +2139,7 @@ export default function App() {
                     onEditRange={() => (rangeEdit === activeNote.id ? finishRangeEdit() : startRangeEdit(activeNote))}
                     onUnlink={() => unlinkStudy(activeNote)}
                     onDelete={() => deleteStudy(activeNote)}
+                    onObsidian={() => md.saveObsidian({ study: activeNote })}
                     onFullscreen={setFullscreen}
                     onCollapse={() => commitPanels({ editorOpen: false })}
                     usedIn={usedIn(activeNote.id)}
@@ -2243,6 +2246,7 @@ export default function App() {
           onEditRange={() => startRangeEdit(activeNote)}
           onUnlink={() => unlinkStudy(activeNote)}
           onDelete={() => deleteStudy(activeNote)}
+          onObsidian={() => md.saveObsidian({ study: activeNote })}
           onFullscreen={() => {}}
           key={`${activeNote.id}:${editorRev}`}
           sources={activeNote.sources}

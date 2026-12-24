@@ -2,6 +2,8 @@
 
 다음 작업자(사람 또는 AI)가 이 파일만 읽고 이어서 할 수 있도록 남긴다. 운영 배포는 Captain 승인 후에만 한다.
 
+> **진행 중 (2026-12-24): 「Obsidian 저장」 — JUDE-STUDIO-OBSIDIAN-BRIDGE-01, 미병합 · 미배포.** 주석 작업실의 연구 · 개인 주석과 연구 편집기 ⋯ 메뉴에 단추. 규격과 남은 확인: `docs/obsidian/BRIDGE-SPEC-1.0.md`. 시험: `npm run test:obsidian-unit`, `npm run test:obsidian`.
+
 > **현재 상태 (2026-12-06): Binder Stage 5 CLOSED · 정상 운영 및 유지보수.** PR #48 배포 커밋 `2424b1e`, 운영 번들 `index-BeE536px.js`. 운영 검증과 후속 항목은 6-11-1절 참조.
 
 > **이전 기준점 (2026-12-05): PR #33(연구 기록 · 일반 사용자 연구 환경) 병합 · 운영 배포 완료 — 정상 운영 단계.** 운영 main `263027b`(소스 트리 = 시험한 `856eca0`), 운영 번들 `index-DbjbH73O.js`. 아래 6-5절 참조. (이전 기준점 기록은 그대로 둔다.)

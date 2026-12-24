@@ -54,6 +54,8 @@
     "test:source-link": "node tests/source-link.cjs",
     "test:cross-refs-unit": "node --experimental-strip-types tests/cross-refs.mjs",
     "test:cross-refs": "node tests/cross-refs.cjs",
+    "test:obsidian-unit": "node --test tests/obsidian-bridge.cjs",
+    "test:obsidian": "node tests/obsidian.cjs",
     "test:commentary": "node tests/commentary-workspace.cjs",
     "test:sermon-workspace": "node tests/sermon-workspace.cjs",
     "test:read-pager": "node tests/read-pager.cjs",
