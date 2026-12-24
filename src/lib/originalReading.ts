@@ -133,7 +133,8 @@ function hebrewSubword(cl: HeCluster[], beforeMaqaf: boolean, notes: Set<string>
     // 동사 완료 · 분사의 카메츠는 긴 모음(נָתְנוּ nātənû), 그 밖의 카메츠+쉐와는 하툽 추정(חָכְמָה) — 확인 대상
     const n2 = cl[i + 2];
     const quiet2 = n2 && i + 2 === n - 1 && !n2.vowel && (n2.l === 'א' || (n2.l === 'ה' && !n2.dagesh)); // שָׁוְא šāwʾ
-    if (nx && nx.vowel === HE.SHEVA && i + 1 < n - 1 && !nx.dagesh && !mater[i + 1] && !mo.verbLong && !quiet2) { qatan[i] = true; notes.add('qamets-qatan'); continue; }
+    // 카메츠 + 요드 · 와우 쉐와(לָיְלָה lāylâ)는 하툽으로 보지 않음
+    if (nx && nx.vowel === HE.SHEVA && i + 1 < n - 1 && !nx.dagesh && !mater[i + 1] && !mo.verbLong && !quiet2 && nx.l !== 'י' && nx.l !== 'ו') { qatan[i] = true; notes.add('qamets-qatan'); continue; }
     // 와익톨 끝 닫힌 음절(강세 물러남): וַיָּמָת wayyāmot — 확인 대상
     if (mo.wayyiqtol && nx && i + 1 === n - 1 && !nx.vowel && !mater[i + 1] && nx.l !== 'א' && vowelOf(i - 1) === HE.QAMATS) { qatan[i] = true; notes.add('qamets-qatan'); continue; }
     if (nx && nx.vowel === HE.HATEF_QAMATS) { qatan[i] = true; notes.add('qamets-qatan'); continue; } // פָּעֳלוֹ
@@ -177,7 +178,8 @@ function hebrewSubword(cl: HeCluster[], beforeMaqaf: boolean, notes: Set<string>
       else if (double) sheva = 'vocal';
       else if (prevSilentSheva) sheva = 'vocal';
       else if (nextSame) sheva = 'vocal';
-      else if (prevFull && LONG.has(prevFull) && !(prevSeg && prevSeg.vs === 'o')) { sheva = 'vocal'; notes.add('sheva-after-long'); }
+      // 긴 모음 뒤 쉐와는 유성. 카메츠(ā)만 하툽일 수 있어 판정이 갈리므로 확인 대상, 모음 글자(û ô î ê) · 체레 · 홀렘 뒤는 확정
+      else if (prevFull && LONG.has(prevFull) && !(prevSeg && prevSeg.vs === 'o')) { sheva = 'vocal'; if (prevFull === 'ā') notes.add('sheva-after-long'); }
       else sheva = 'silent';
       v = sheva === 'vocal' ? 'ə' : null;
     } else if (raw) {
