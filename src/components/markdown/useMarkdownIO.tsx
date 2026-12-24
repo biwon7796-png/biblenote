@@ -158,6 +158,30 @@ export function useMarkdownIO(d: MarkdownIODeps) {
           },
         });
       },
+      /** 「Obsidian 저장」 — 한 번에 한 건만 (원본은 읽기만 한다) */
+      saveObsidian(target: { study: StudyNote } | { notes: { book: string; chapter: number } }) {
+        void (async () => {
+          const o = await import('../../obsidian/bibleNote');
+          const e = env({ images: 'files' });
+          o.bridgeUI().configure({ accent: '#a01c1c' });
+          await o.bridgeUI().save(async () => {
+            if ('study' in target) {
+              const n = d.study.byId.get(target.study.id) ?? target.study;
+              const links = await import('../../lib/passageLinks').then((m) => m.getAllLinks());
+              return o.studyPayload(n, e, chLabel(n.book, n.chapter), links, (id) => d.study.byId.get(id)?.title);
+            }
+            // 필기는 통합 내보내기와 같은 모으기를 쓴다
+            const { book, chapter } = target.notes;
+            const translationId = d.translationId ?? 'krv';
+            const [{ getAll }, { collect }] = await Promise.all([import('../../data/db'), import('../export/binder')]);
+            const rec = await getAll();
+            const it = collect({ books, translationId, underlines: rec.underlines, notes: rec.notes, study: [], ideas: [], resources: [], links: [], sermons: [], chLabel, isOutline: () => false }).items.find((x) => x.id === `notes:${book}:${chapter}`);
+            if (!it) throw new Error('이 장에는 저장할 개인 필기가 없습니다');
+            const x = it.data as { verses: import('../../lib/mdExport').NotesVerse[]; created?: string; updated?: string };
+            return o.notesPayload({ book, chapter, label: chLabel(book, chapter), translationId, translation: d.index?.name ?? '', ...x }, e);
+          });
+        })().catch((e) => d.toast(e instanceof Error ? e.message : 'Obsidian 저장을 열지 못했습니다'));
+      },
       openImport(initial: MdTarget) {
         setImp({ initial });
       },
