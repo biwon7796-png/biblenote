@@ -1,11 +1,14 @@
 /* JUDE-STUDIO-OBSIDIAN-BRIDGE-01 — shared window for 「Obsidian 저장」 (same file in the three apps).
    First use: pick the vault folder once. After that: 저장 → 분류 → 연결 → 완료, with no folder or tag to enter.
-   The folder handle stays in this browser (IndexedDB). Nothing is sent anywhere. */
+   The folder handle stays in this browser (IndexedDB). Nothing is sent anywhere.
+   1.1 (JUDE-STUDIO-OBSIDIAN-MOBILE-FALLBACK-01): a phone or tablet never asks for a vault folder; it shares or downloads one note. */
 (function(root){
 'use strict';
-const B=root.JudeObsidian,cfg={db:'jude-obsidian',store:'h',key:'vault',accent:'#5b4b8a',/* same rule as the apps' other downloads: 제목_유형.확장자 */fileName:p=>B.safeName(String(p.title).replace(/\s*[\\/:*?"<>|]+\s*/g,'_')).replace(/_{2,}/g,'_').replace(/^[_ .]+|[_ .]+$/g,'')+'_Obsidian.md'};
+const VERSION='1.1',B=root.JudeObsidian,cfg={db:'jude-obsidian',store:'h',key:'vault',accent:'#5b4b8a',/* same rule as the apps' other downloads: 제목_유형.확장자 */fileName:p=>B.safeName(String(p.title).replace(/\s*[\\/:*?"<>|]+\s*/g,'_')).replace(/_{2,}/g,'_').replace(/^[_ .]+|[_ .]+$/g,'')+'_Obsidian.md'};
 const configure=o=>Object.assign(cfg,o);
-const supported=()=>typeof root.showDirectoryPicker==='function';
+/* Chrome on Android can have the folder picker too, but the vault on the computer is not on the phone */
+const mobile=()=>{const n=root.navigator||{},u=n.userAgent||'';return !!(n.userAgentData&&n.userAgentData.mobile)||/Android|iPhone|iPad|iPod/i.test(u)||/Macintosh/.test(u)&&n.maxTouchPoints>1};
+const supported=()=>typeof root.showDirectoryPicker==='function'&&!mobile();
 /* ---------- what this browser remembers: the folder handle and a scan cache ---------- */
 const db=()=>new Promise((res,rej)=>{const r=root.indexedDB.open(cfg.db,1);r.onupgradeneeded=()=>r.result.createObjectStore(cfg.store);r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
 async function put(k,v){const d=await db();try{await new Promise((res,rej)=>{const t=d.transaction(cfg.store,'readwrite');v===undefined?t.objectStore(cfg.store).delete(k):t.objectStore(cfg.store).put(v,k);t.oncomplete=res;t.onerror=()=>rej(t.error)})}finally{d.close()}}
@@ -45,11 +48,28 @@ async function permit(h,next){const o={mode:'readwrite'};try{if(!h.queryPermissi
  show('보관함 사용 허용',[note('브라우저가 ‘'+h.name+'’ 폴더에 저장할 권한을 다시 묻습니다. 허용하면 이어서 저장합니다.','')],[button('허용하고 저장',async()=>{try{if(await h.requestPermission(o)==='granted')next();else show('저장하지 않았습니다',[note('폴더 사용을 허용하지 않아 저장하지 않았습니다. 원본은 그대로입니다.','jo-err')],[button('닫기',close)])}catch(e){failed(e,next)}},'pri'),link('다른 보관함 고르기',()=>choose(next))]);return false}
 function failed(e,next){busy=false;show('저장하지 못했습니다',[note(reason(e),'jo-err'),note('앱의 원본은 바뀌지 않았습니다.')],[button('다시 저장',next,'pri'),button('닫기',close),...(['GONE','PERMISSION','NOFOLDER'].includes(e&&e.code)?[link('보관함 다시 고르기',()=>choose(next))]:[])])}
 
-/* ---------- browsers without folder access (mobile, Firefox, Safari) ---------- */
-function fallback(build){const st=note('');st.setAttribute('role','status');const get=async()=>{try{const list=[await build()];let kept=0;for(const p of list){const why=B.sensitive(p);if(why.length&&!root.confirm('목회·상담 기록일 수 있습니다 ('+why.join(', ')+').\n‘'+p.title+'’ 파일을 만들까요?'))continue;
-    const a=el('a');a.href=URL.createObjectURL(new Blob([await B.standalone(p)],{type:'text/markdown'}));a.download=cfg.fileName(p);root.document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);kept++}
-   st.textContent=kept?'Markdown 파일을 내려받았습니다. Obsidian 보관함에 옮겨 넣어 주세요.':'만든 파일이 없습니다.'}catch(e){st.textContent=reason(e)}};
- show('이 브라우저에서는 바로 저장할 수 없습니다',[note('보관함 폴더에 바로 저장하려면 컴퓨터의 Chrome 또는 Edge에서 열어 주세요. 여기서는 같은 형식의 Markdown 파일을 내려받을 수 있습니다. 자동 분류와 위키 연결은 되지 않습니다.',''),st],[button('Markdown 내려받기',get,'pri'),button('닫기',close)])}
+/* ---------- browsers without folder access (phones, tablets, Firefox, Safari) ---------- */
+/* How this browser can share the note. Chromium refuses .md files in share() although canShare() says yes, so there the
+   same Markdown goes as text; a long text can be cut on the way, so then only the download is offered. */
+function shareData(name,text){const n=root.navigator||{};if(!mobile()||typeof n.share!=='function')return null;
+ const can=d=>{try{return !n.canShare||n.canShare(d)}catch{return false}};
+ if(!n.userAgentData&&!/Android/i.test(n.userAgent||'')){const d={files:[new File([text],name,{type:'text/markdown'})]};return n.canShare&&can(d)?d:null}
+ const d={title:name.replace(/\.md$/,''),text};return text.length<=100000&&can(d)?d:null}
+function fallback(build){const phone=mobile(),st=note('');st.setAttribute('role','status');let asked=false,ready=null;
+ const make=async()=>{const p=await build();return {p,name:cfg.fileName(p),text:await B.standalone(p)}};
+ const allow=p=>{const why=B.sensitive(p);if(!why.length||asked)return true;return asked=root.confirm('목회·상담 기록일 수 있습니다 ('+why.join(', ')+').\n‘'+p.title+'’ 파일을 만들까요?')};
+ const down=n=>{const a=el('a');a.href=URL.createObjectURL(new Blob([n.text],{type:'text/markdown'}));a.download=n.name;root.document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)};
+ const NONE='만든 파일이 없습니다.',DOWN='Markdown 파일을 내려받았습니다. Obsidian 보관함에 옮겨 넣어 주세요.';
+ const get=async()=>{try{const n=ready||await make();if(!allow(n.p)){st.textContent=NONE;return}down(n);st.textContent=DOWN}catch(e){st.textContent=reason(e)}};
+ const send=button('공유',async()=>{const n=ready;if(!allow(n.p)){st.textContent=NONE;return}
+  try{await root.navigator.share(shareData(n.name,n.text));st.textContent='공유 화면으로 보냈습니다. Obsidian에 들어갔는지 확인해 주세요.'}
+  catch(e){if(e&&e.name==='AbortError'){st.textContent='공유하지 않았습니다.';return}down(n);st.textContent='이 브라우저에서는 공유할 수 없어 내려받았습니다. Obsidian 보관함에 옮겨 넣어 주세요.'}},'pri');
+ send.hidden=true;send.style.display='none';const save=button('Markdown 내려받기',get,'pri');
+ if(!phone)return show('이 브라우저에서는 바로 저장할 수 없습니다',[note('보관함 폴더에 바로 저장하려면 컴퓨터의 Chrome 또는 Edge에서 열어 주세요. 여기서는 같은 형식의 Markdown 파일을 내려받을 수 있습니다. 자동 분류와 위키 연결은 되지 않습니다.',''),st],[save,button('닫기',close)]);
+ const how=el('ul'),byShare=el('li',null,'공유: 목록에서 Obsidian을 고릅니다.');byShare.hidden=true;how.append(byShare,el('li',null,'내려받기: 파일 앱의 다운로드 폴더에서 Obsidian 보관함으로 옮깁니다.'));
+ show('Obsidian으로 보내기',[note('노트 한 건을 Markdown으로 보냅니다. 원본은 이 앱에 그대로 남습니다.',''),how,note('자동 분류와 위키 연결은 컴퓨터에서 저장할 때만 됩니다.'),st],[send,save,button('닫기',close)]);
+ /* made before the tap: a browser opens its share window only right after one */
+ make().then(n=>{ready=n;if(shareData(n.name,n.text)){send.hidden=byShare.hidden=false;send.style.display='';save.classList.remove('pri')}}).catch(e=>{st.textContent=reason(e)})}
 
 /* ---------- save ---------- */
 const STATE={created:'새로 저장했습니다',updated:'바뀐 내용으로 갱신했습니다',unchanged:'이미 같은 내용이 저장되어 있습니다',conflict:'새 판을 따로 보존했습니다'};
@@ -79,6 +99,6 @@ function finish(h,r,again,more){const body=[];
  if(r.vault.unread.length)body.push(note('읽지 못한 문서 '+r.vault.unread.length+'개는 연결 대상에서 빠졌습니다.'));
  const extra=r.done?more.map(m=>button(m.label,async()=>{try{const p=await m.run(h);if(p)save(()=>p,{more})}catch(e){if(e.name!=='AbortError')failed(e,again)}})):[];
  show(r.done?'저장 완료':'저장하지 않았습니다',body,[...extra,button('닫기',close),link('보관함 바꾸기',()=>choose(again))])}
-const api={configure,supported,save,close,forget:()=>remember(undefined)};
+const api={VERSION,configure,supported,save,close,forget:()=>remember(undefined)};
 root.JudeObsidianUI=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

@@ -115,13 +115,42 @@ const load = async (page) => {
     for (const n of was) { const m = now.find((x) => x.id === n.id); assert.deepEqual({ ...m, rich: m.rich.replace('<p>원본에서 더 쓴 글</p>', '') }, n); }
     assert.deepEqual(external, []); assert.deepEqual(errors, []);
   });
-  await check('폴더 접근이 없는 브라우저(휴대폰): Markdown 내려받기', async () => {
-    const c = await browser.newContext({ ...devices['Pixel 7'], acceptDownloads: true }); const m = await c.newPage(); m.setDefaultTimeout(8000); await m.addInitScript(() => { delete window.showDirectoryPicker; }); await load(m);
+  /* 휴대폰: 폴더 선택 기능이 있어도 보관함을 묻지 않는다. share 는 흉내 낸 것 (실제 공유 창은 기기에서 확인) */
+  const phone = async (dev, { share, ios }) => {
+    const c = await browser.newContext({ ...devices[dev], defaultBrowserType: undefined, acceptDownloads: true }); const m = await c.newPage(); m.setDefaultTimeout(8000);
+    await m.addInitScript(({ share, ios }) => {
+      window.showDirectoryPicker = async () => { window.__picks = (window.__picks ?? 0) + 1; throw new Error('휴대폰에서 폴더를 물었다'); };
+      const set = (k, v) => Object.defineProperty(Navigator.prototype, k, { configurable: true, get: () => v });
+      if (ios) set('userAgentData', undefined);
+      set('canShare', share ? () => true : undefined);
+      set('share', share ? async (d) => { window.__shared = { title: d.title, text: d.text, files: await Promise.all((d.files ?? []).map(async (f) => [f.name, f.type, await f.text()])) }; if (share !== 'ok') throw new DOMException('x', share); } : undefined);
+    }, { share, ios });
+    await load(m); const orig = await studies(m);
     await m.click('[data-testid="mode-commentary"], button:has-text("주석")'); await m.click('[data-testid="ws-toggle"]'); await m.click('[data-ws-screen="center"]');
     await m.locator('.ws-items li', { hasText: '형상과' }).locator('button').first().click(); await m.click('[data-testid="ws-obsidian"]');
-    await m.waitForSelector('.jo-dlg[open]'); await m.screenshot({ path: path.join(SHOTS, 'phone.png') });
+    await m.waitForSelector('.jo-dlg h2:text-is("Obsidian으로 보내기")');
     assert(await m.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-    const [dl] = await Promise.all([m.waitForEvent('download'), m.click('.jo-dlg button:text-is("Markdown 내려받기")')]); assert.equal(dl.suggestedFilename(), '시험_형상과 모양_Obsidian.md'); assert(fs.readFileSync(await dl.path(), 'utf8').includes(HEB)); await c.close();
+    return { m, shareBtn: m.locator('.jo-dlg button:text-is("공유")'), said: (t) => m.waitForSelector(`.jo-dlg [role="status"]:has-text("${t}")`),
+      end: async () => { assert.equal(await m.evaluate(() => window.__picks ?? 0), 0); assert.equal(await studies(m), orig); await c.close(); } };
+  };
+  const NAME = '시험_형상과 모양_Obsidian.md';
+  const whole = (t) => { for (const x of [HEB, 'εἰκών', 'source_id: ', 'obsA', 'status: CANDIDATE', '깊은 글 (시험)']) assert(t.includes(x), x); };
+  await check('휴대폰 · 공유 기능 없음: 폴더를 묻지 않고 Markdown 내려받기', async () => {
+    const { m, shareBtn, end } = await phone('Pixel 7', {}); await m.waitForTimeout(500); assert(!(await shareBtn.isVisible())); await m.screenshot({ path: path.join(SHOTS, 'phone.png') });
+    const [dl] = await Promise.all([m.waitForEvent('download'), m.click('.jo-dlg button:text-is("Markdown 내려받기")')]); assert.equal(dl.suggestedFilename(), NAME); whole(fs.readFileSync(await dl.path(), 'utf8')); await end();
+  });
+  await check('휴대폰 Chrome: 같은 Markdown 을 글로 공유, 내려받기도 그대로', async () => {
+    const { m, shareBtn, said, end } = await phone('Pixel 7', { share: 'ok' }); await shareBtn.click(); await said('공유 화면으로 보냈습니다'); await m.screenshot({ path: path.join(SHOTS, 'phone-share.png') });
+    const d = await m.evaluate(() => window.__shared); assert.equal(`${d.title}.md`, NAME); assert.deepEqual(d.files, []); whole(d.text);
+    const [dl] = await Promise.all([m.waitForEvent('download'), m.click('.jo-dlg button:text-is("Markdown 내려받기")')]); assert.equal(fs.readFileSync(await dl.path(), 'utf8'), d.text); await end();
+  });
+  await check('iPhone: .md 파일로 공유', async () => {
+    const { m, shareBtn, said, end } = await phone('iPhone 13', { share: 'ok', ios: true }); await shareBtn.click(); await said('공유 화면으로 보냈습니다');
+    const d = await m.evaluate(() => window.__shared); assert.deepEqual([d.title, d.text, d.files.length, d.files[0][0], d.files[0][1]], [undefined, undefined, 1, NAME, 'text/markdown']); whole(d.files[0][2]); await end();
+  });
+  await check('공유가 거절되면 내려받고, 취소하면 아무것도 만들지 않음', async () => {
+    const x = await phone('Pixel 7', { share: 'NotAllowedError' }); const [dl] = await Promise.all([x.m.waitForEvent('download'), x.shareBtn.click()]); assert.equal(dl.suggestedFilename(), NAME); await x.said('공유할 수 없어 내려받았습니다'); await x.end();
+    const y = await phone('Pixel 7', { share: 'AbortError' }); let n = 0; y.m.on('download', () => n++); await y.shareBtn.click(); await y.said('공유하지 않았습니다'); await y.m.waitForTimeout(500); assert.equal(n, 0); await y.end();
   });
   await browser.close();
   console.log(bad ? `\n실패 ${bad}` : '\n모두 통과'); process.exit(bad ? 1 : 0);
