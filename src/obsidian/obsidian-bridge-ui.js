@@ -1,10 +1,11 @@
 /* JUDE-STUDIO-OBSIDIAN-BRIDGE-01 — shared window for 「Obsidian 저장」 (same file in the three apps).
    First use: pick the vault folder once. After that: 저장 → 분류 → 연결 → 완료, with no folder or tag to enter.
    The folder handle stays in this browser (IndexedDB). Nothing is sent anywhere.
-   1.1 (JUDE-STUDIO-OBSIDIAN-MOBILE-FALLBACK-01): a phone or tablet never asks for a vault folder; it shares or downloads one note. */
+   1.1 (JUDE-STUDIO-OBSIDIAN-MOBILE-FALLBACK-01): a phone or tablet never asks for a vault folder; it shares or downloads one note.
+   1.2 (PA-OBSIDIAN-MARKDOWN-DOWNLOAD-01): on a computer the same download is offered before a vault is chosen and after a save. */
 (function(root){
 'use strict';
-const VERSION='1.1',B=root.JudeObsidian,cfg={db:'jude-obsidian',store:'h',key:'vault',accent:'#5b4b8a',/* same rule as the apps' other downloads: 제목_유형.확장자 */fileName:p=>B.safeName(String(p.title).replace(/\s*[\\/:*?"<>|]+\s*/g,'_')).replace(/_{2,}/g,'_').replace(/^[_ .]+|[_ .]+$/g,'')+'_Obsidian.md'};
+const VERSION='1.2',B=root.JudeObsidian,cfg={db:'jude-obsidian',store:'h',key:'vault',accent:'#5b4b8a',/* same rule as the apps' other downloads: 제목_유형.확장자 */fileName:p=>B.safeName(String(p.title).replace(/\s*[\\/:*?"<>|]+\s*/g,'_')).replace(/_{2,}/g,'_').replace(/^[_ .]+|[_ .]+$/g,'')+'_Obsidian.md'};
 const configure=o=>Object.assign(cfg,o);
 /* Chrome on Android can have the folder picker too, but the vault on the computer is not on the phone */
 const mobile=()=>{const n=root.navigator||{},u=n.userAgent||'';return !!(n.userAgentData&&n.userAgentData.mobile)||/Android|iPhone|iPad|iPod/i.test(u)||/Macintosh/.test(u)&&n.maxTouchPoints>1};
@@ -43,7 +44,7 @@ async function choose(next){let h;try{h=await root.showDirectoryPicker({id:'jude
   show('이 보관함이 맞습니까',[note('고른 보관함: ‘'+h.name+'’','jo-path'),note('이 화면은 드라이브 문자를 알 수 없습니다. 같은 이름의 Google Drive 사본이 아니라 실제로 사용하는 보관함인지 확인해 주세요.','')],[button('이 보관함에 저장',async()=>{await remember(h);next()},'pri'),button('다시 고르기',()=>choose(next))])
  }catch(e){return failed(e,next)}}
 async function remember(h){await put(cfg.key,h);await put(cfg.key+'-scan',undefined)}
-function first(next){show('Obsidian 보관함 연결',[note('처음 한 번만 Obsidian 보관함 폴더를 고릅니다. 이후에는 단추 한 번으로 자동 분류해 저장합니다.',''),note('보관함의 맨 위 폴더를 고르고, 브라우저가 물으면 ‘변경사항 저장’을 허용해 주세요. 원본은 이 앱에 그대로 남습니다.')],[button('보관함 폴더 고르기',()=>choose(next),'pri'),button('취소',close)])}
+function first(next,build){const g=grab(build,'Markdown 파일을 내려받았습니다. Obsidian 보관함에 옮겨 넣어 주세요.');show('Obsidian 보관함 연결',[note('처음 한 번만 Obsidian 보관함 폴더를 고릅니다. 이후에는 단추 한 번으로 자동 분류해 저장합니다.',''),note('보관함의 맨 위 폴더를 고르고, 브라우저가 물으면 ‘변경사항 저장’을 허용해 주세요. 원본은 이 앱에 그대로 남습니다.'),note('보관함을 연결하지 않고 Markdown 파일로 받을 수도 있습니다. 이때 자동 분류와 위키 연결은 되지 않습니다.'),g.status],[button('보관함 폴더 고르기',()=>choose(next),'pri'),g.button,button('취소',close)])}
 async function permit(h,next){const o={mode:'readwrite'};try{if(!h.queryPermission||await h.queryPermission(o)==='granted')return true;if(await h.requestPermission(o)==='granted')return true}catch(e){if(!['SecurityError','NotAllowedError'].includes(e.name))throw e}
  show('보관함 사용 허용',[note('브라우저가 ‘'+h.name+'’ 폴더에 저장할 권한을 다시 묻습니다. 허용하면 이어서 저장합니다.','')],[button('허용하고 저장',async()=>{try{if(await h.requestPermission(o)==='granted')next();else show('저장하지 않았습니다',[note('폴더 사용을 허용하지 않아 저장하지 않았습니다. 원본은 그대로입니다.','jo-err')],[button('닫기',close)])}catch(e){failed(e,next)}},'pri'),link('다른 보관함 고르기',()=>choose(next))]);return false}
 function failed(e,next){busy=false;show('저장하지 못했습니다',[note(reason(e),'jo-err'),note('앱의 원본은 바뀌지 않았습니다.')],[button('다시 저장',next,'pri'),button('닫기',close),...(['GONE','PERMISSION','NOFOLDER'].includes(e&&e.code)?[link('보관함 다시 고르기',()=>choose(next))]:[])])}
@@ -55,11 +56,16 @@ function shareData(name,text){const n=root.navigator||{};if(!mobile()||typeof n.
  const can=d=>{try{return !n.canShare||n.canShare(d)}catch{return false}};
  if(!n.userAgentData&&!/Android/i.test(n.userAgent||'')){const d={files:[new File([text],name,{type:'text/markdown'})]};return n.canShare&&can(d)?d:null}
  const d={title:name.replace(/\.md$/,''),text};return text.length<=100000&&can(d)?d:null}
+/* one note as a Markdown file: the same note, name and question on every screen. Nothing is written to a vault. */
+const NONE='만든 파일이 없습니다.';
+const makeNote=async build=>{const p=await build();return {p,name:cfg.fileName(p),text:await B.standalone(p)}};
+const allowNote=p=>{const why=B.sensitive(p);return !why.length||root.confirm('목회·상담 기록일 수 있습니다 ('+why.join(', ')+').\n‘'+p.title+'’ 파일을 만들까요?')};
+const down=n=>{const a=el('a');a.href=URL.createObjectURL(new Blob([n.text],{type:'text/markdown'}));a.download=n.name;root.document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)};
+function grab(build,done){const status=note('');status.setAttribute('role','status');
+ return {status,button:button('Markdown 내려받기',async()=>{try{const n=await makeNote(build);if(!allowNote(n.p)){status.textContent=NONE;return}down(n);status.textContent=done}catch(e){status.textContent=reason(e)}})}}
 function fallback(build){const phone=mobile(),st=note('');st.setAttribute('role','status');let asked=false,ready=null;
- const make=async()=>{const p=await build();return {p,name:cfg.fileName(p),text:await B.standalone(p)}};
- const allow=p=>{const why=B.sensitive(p);if(!why.length||asked)return true;return asked=root.confirm('목회·상담 기록일 수 있습니다 ('+why.join(', ')+').\n‘'+p.title+'’ 파일을 만들까요?')};
- const down=n=>{const a=el('a');a.href=URL.createObjectURL(new Blob([n.text],{type:'text/markdown'}));a.download=n.name;root.document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)};
- const NONE='만든 파일이 없습니다.',DOWN='Markdown 파일을 내려받았습니다. Obsidian 보관함에 옮겨 넣어 주세요.';
+ const make=()=>makeNote(build),allow=p=>asked||(asked=allowNote(p));
+ const DOWN='Markdown 파일을 내려받았습니다. Obsidian 보관함에 옮겨 넣어 주세요.';
  const get=async()=>{try{const n=ready||await make();if(!allow(n.p)){st.textContent=NONE;return}down(n);st.textContent=DOWN}catch(e){st.textContent=reason(e)}};
  const send=button('공유',async()=>{const n=ready;if(!allow(n.p)){st.textContent=NONE;return}
   try{await root.navigator.share(shareData(n.name,n.text));st.textContent='공유 화면으로 보냈습니다. Obsidian에 들어갔는지 확인해 주세요.'}
@@ -85,20 +91,21 @@ function resultNode(r,vaultName){const d=el('div','jo-item');d.dataset.status=r.
 /* one record at a time: there is no bulk transfer. build: async () => payload; more: [{label, run: async rootDir => payload|null}] shown on the result */
 async function save(build,{more=[]}={}){if(busy)return;const again=()=>save(build,{more});
  if(!supported())return fallback(build);
- const h=await get(cfg.key);if(!h)return first(again);
+ const h=await get(cfg.key);if(!h)return first(again,build);
  try{if(!await permit(h,again))return;
   busy=true;const say=progress('보관함을 확인하고 있습니다…');
   const run=async()=>{const p=await build(),vault=await B.scan(h,{cache:new Map(await get(cfg.key+'-scan')||[]),onProgress:(a,b)=>say('기존 위키 문서를 확인하고 있습니다… '+a+' / '+b)});put(cfg.key+'-scan',[...vault.cache]).catch(()=>{});
    say('분류하고 연결하는 중…');try{return {vault,done:await B.save(h,p,{vault})}}catch(e){if(e.code==='SENSITIVE')return {vault,held:[p,e]};throw e}};
-  const r=await(root.navigator.locks?root.navigator.locks.request('jude-obsidian-save',run):run());busy=false;finish(h,r,again,more)
+  const r=await(root.navigator.locks?root.navigator.locks.request('jude-obsidian-save',run):run());busy=false;finish(h,r,again,more,build)
  }catch(e){failed(e,again)}}
-function finish(h,r,again,more){const body=[];
+function finish(h,r,again,more,build){const body=[];
  if(r.done)body.push(resultNode(r.done,h.name));
- if(r.held){const [p,e]=r.held;const act=el('div','jo-act');act.append(button('확인했습니다. 이 자료만 저장',async()=>{busy=true;progress('저장하는 중…');try{const done=await B.save(h,p,{vault:r.vault,allowSensitive:true});busy=false;finish(h,{vault:r.vault,done},again,[])}catch(e2){failed(e2,again)}}));
+ if(r.held){const [p,e]=r.held;const act=el('div','jo-act');act.append(button('확인했습니다. 이 자료만 저장',async()=>{busy=true;progress('저장하는 중…');try{const done=await B.save(h,p,{vault:r.vault,allowSensitive:true});busy=false;finish(h,{vault:r.vault,done},again,[],build)}catch(e2){failed(e2,again)}}));
   body.push(note(e.message,'jo-warn'),note('저장해도 되는 자료인지 직접 확인한 경우에만 눌러 주세요. 다음에도 매번 다시 묻습니다.'),act)}
  if(r.vault.unread.length)body.push(note('읽지 못한 문서 '+r.vault.unread.length+'개는 연결 대상에서 빠졌습니다.'));
  const extra=r.done?more.map(m=>button(m.label,async()=>{try{const p=await m.run(h);if(p)save(()=>p,{more})}catch(e){if(e.name!=='AbortError')failed(e,again)}})):[];
- show(r.done?'저장 완료':'저장하지 않았습니다',body,[...extra,button('닫기',close),link('보관함 바꾸기',()=>choose(again))])}
+ const g=r.done&&grab(build,'Markdown 파일을 내려받았습니다. 따로 쓰는 사본입니다. 이 보관함에 다시 넣으면 같은 문서가 둘이 됩니다.');if(g)body.push(note('내려받는 파일에는 자동 분류와 위키 연결이 들어가지 않습니다.'),g.status);
+ show(r.done?'저장 완료':'저장하지 않았습니다',body,[...extra,...(g?[g.button]:[]),button('닫기',close),link('보관함 바꾸기',()=>choose(again))])}
 const api={VERSION,configure,supported,save,close,forget:()=>remember(undefined)};
 root.JudeObsidianUI=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

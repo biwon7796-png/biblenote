@@ -12,6 +12,8 @@ export interface KeyActions {
   /** 절을 하나 골랐고 관주를 쓸 수 있을 때 */
   canLink: boolean;
   home: () => void;
+  /** Jude Studio 홈 (세 앱을 여는 첫 화면) */
+  studio: () => void;
   search: () => void;
   save: () => void;
   print: () => void;
@@ -43,6 +45,7 @@ export function buildCommands(at: () => KeyActions): ShortcutCommand[] {
     { commandId: 'common.save', label: '지금 저장', description: '입력한 내용을 이 기기에 바로 저장', shortcut: 'Ctrl+S', scope: 'common', context: '모든 화면', enabled: () => at().ready, handler: () => at().save(), targetElement: q('[data-testid="save-status"]'), showKeyHint: true, editableContext: true, allowInModal: true, keywords: ['즉시 저장', '보관'] },
     { commandId: 'common.print', label: '출력', description: '인쇄와 PDF 미리보기', shortcut: 'Ctrl+P', scope: 'common', context: '모든 화면', enabled: page, handler: () => at().print(), targetElement: q('.tb-tools [aria-label="출력"]'), showKeyHint: true, editableContext: true, keywords: ['인쇄', 'PDF', '프린트', '미리보기'] },
     { commandId: 'common.home', label: '홈', description: '마지막으로 읽던 장의 성경 읽기로', shortcut: 'Alt+H', scope: 'common', context: '모든 화면', enabled: () => at().ready, handler: () => at().home(), targetElement: q('.tb-brand'), showKeyHint: true, editableContext: true, keywords: ['처음', '성경 읽기'] },
+    { commandId: 'common.studio', label: 'Jude Studio 홈', description: '세 앱을 여는 첫 화면으로', shortcut: '', scope: 'common', context: '모든 화면', enabled: () => at().ready, handler: () => at().studio(), showKeyHint: false, keywords: ['통합 홈', '다른 앱', 'DeepReading', 'Paper Atelier'] },
     { commandId: 'common.new', label: '새 연구 노트', description: '지금 장에 연구 노트 만들기 (고른 절이 있으면 그 절에 연결)', shortcut: 'Alt+N', scope: 'common', context: '본문 화면', enabled: () => page() && at().mode !== 'sermon', handler: () => at().newStudy(), targetElement: q('.rx-new'), showKeyHint: true, editableContext: false, keywords: ['노트 작성', '추가', '기록'] },
     { commandId: 'common.help', label: '단축키 도움말', description: '전체 단축키 보기와 바꾸기', shortcut: '?', scope: 'common', context: '입력 중이 아닐 때', handler: () => at().help(), targetElement: q('.help-btn'), showKeyHint: true, editableContext: false, fixed: true, keywords: ['키보드', '설정'] },
     { commandId: 'common.close', label: '맨 위 창 닫기', description: '', shortcut: 'Esc', scope: 'common', context: '창이 열렸을 때', handler: () => {}, native: true, palette: false },

@@ -81,9 +81,9 @@ Windows 의 실제 Chrome · Obsidian 열기, 운영 보관함과 동기화 사�
 
 ## 8. 공통 파일 확인
 
-세 앱의 파일이 아래 값과 같아야 한다. 고치면 이 표도 바꾼다. 창 버전은 `JudeObsidianUI.VERSION` 으로 확인한다. 창 1.0(`41f10cb0…`)을 쓰는 앱은 각자의 검증 단계에서 1.1 로 바꾼다.
+세 앱의 파일이 아래 값과 같아야 한다. 고치면 이 표도 바꾼다. 창 버전은 `JudeObsidianUI.VERSION` 으로 확인한다. 창 1.2 는 컴퓨터의 첫 연결 화면과 저장 완료 화면에도 Markdown 내려받기를 둔다(JUDE-STUDIO-FINAL-INTEGRATION-01 에서 세 앱 통일).
 
 | 파일 | SHA-256 |
 |---|---|
 | `obsidian-bridge.js` (규격 1.0) | `c55450f381fd7d29e54c0301a7b1b6dd40bc29458e45035f59490d7a97b7ad80` |
-| `obsidian-bridge-ui.js` (창 1.1) | `34f1270f0545caacfc7951ed18be83bba1fe7ec6dd5fdbf30513bcd91a541182` |
+| `obsidian-bridge-ui.js` (창 1.2) | `3059d35c197ede521bd5cf21ddc4b306f17a97a2545d080c6ccd57acb8c50749` |
