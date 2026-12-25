@@ -1,6 +1,10 @@
 # 알려진 시험 실패 기록
 
-## tests/library.cjs — 32/36 (main 755d0b4 이후, 기능 결함 아님)
+## tests/library.cjs — 해결됨 (2026-12-25, 36/36)
+
+#68로 ☰를 먼저 누르고, 시험용 PDF에 제목을 넣어(새 Chromium은 `about:blank`로 적음) 36개가 모두 통과합니다. 아래는 이전 기록입니다.
+
+### 이전 기록 — 32/36 (main 755d0b4 이후, 기능 결함 아님)
 
 기록 2026-12-24. 작업 ID: BN-PA-DR-INTEGRATION-CONTINUATION-01 STEP 01.
 
@@ -20,3 +24,13 @@
 - 화면에서 ☰를 누르면 관련 연구 자산과 서재 자료가 그대로 보이므로 기능 손실은 아닙니다(PR #66의 의도된 배치).
 - 고칠 곳은 시험입니다: 561행 앞에 `await page.click('[data-ref-tab="list"]')`를 넣으면 됩니다. 이번 작업 범위가 아니므로 고치지 않고 기록만 남깁니다.
 - 원어 · JBC 변경 전후로 결과가 같습니다(32/36).
+
+## Windows에서 돌릴 때만 나는 실패 (2026-12-25, main 755d0b4에서도 같음, 기능 결함 아님)
+
+| 시험 | 원인 |
+|---|---|
+| `explore.cjs` AI 연구 질문 복사 | Windows 클립보드가 줄바꿈을 CRLF로 바꿈. 줄바꿈을 맞추면 23/23 |
+| `autolink.cjs` 오프라인 · 1500개 | 사전 캐시가 끝나기 전에 연결을 끊음. 캐시를 기다리면 13/13 |
+| `theme.cjs` 흰 테마 회색 글자 + 분홍 형광 | 대비 4.11:1 (기준 4.5:1). main에도 있는 색 조합 |
+| `sermon-print.cjs` 고딕 글꼴 이름 2건 | Windows Chrome이 가변 글꼴을 이름 없는 Type3로 넣음 |
+| `binder-export.cjs` LibreOffice 변환 | LibreOffice가 없는 PC |

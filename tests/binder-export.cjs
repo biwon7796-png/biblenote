@@ -262,7 +262,7 @@ const NOTES = [{ id: 'bxnote1', ...CH, chapterKey: 'krv:GEN:22', verse: 14, unde
     assert(lost.includes('Word 에서 달라지는 점') && lost.includes('글꼴'), '손실 안내');
     await settled(page); await page.screenshot({ path: path.join(OUT, '1440-paper-word-dialog.png') });
     const f = await download();
-    assert(/^biblenote-binder-\d{8}-\d{4}\.docx$/.test(path.basename(f)), path.basename(f));
+    assert(/^[^\\/:*?"<>|]+_바인더\.docx$/.test(path.basename(f)), path.basename(f)); // 공통 파일명 규격 1.0
     const raw = fs.readFileSync(f);
     assert(raw.slice(0, 2).toString() === 'PK', 'ZIP 아님 (HTML 확장자만 바꾼 파일이면 실패)');
     const c = docxCheck(f);
@@ -397,7 +397,7 @@ const NOTES = [{ id: 'bxnote1', ...CH, chapterKey: 'krv:GEN:22', verse: 14, unde
     await page.getByRole('dialog', { name: 'Markdown 내보내기' }).waitFor();
     await setFormat('Word (.docx)');
     const f = await download();
-    assert(/^biblenote-study-\d{8}-\d{4}\.docx$/.test(path.basename(f)), `위험 글자 없는 파일 이름 ${path.basename(f)}`);
+    assert(/^[^\\/:*?"<>|]+_연구노트\.docx$/.test(path.basename(f)), `위험 글자 없는 파일 이름 ${path.basename(f)}`);
     const c = docxCheck(f);
     assert(c.paras[0].style === 'Heading 1' && c.paras[0].text.includes('모리아 산의 시험') && c.paras.filter((p) => p.style === 'Heading 1').length === 1, JSON.stringify(c.paras[0]));
     assert(c.paras.some((p) => p.style === 'BN Meta' && p.text.startsWith('인용 출처: 테스트 저자, 『합성 주석』')), '출처 · 저자');
@@ -485,7 +485,7 @@ const NOTES = [{ id: 'bxnote1', ...CH, chapterKey: 'krv:GEN:22', verse: 14, unde
     const ms = Date.now() - t0;
     // 만드는 동안 화면이 멈추지 않는지 — 다른 부분으로 바꿔도 응답
     const f = await download();
-    assert(/part3of3/.test(f), f);
+    assert(/_3of3\.docx$/.test(f), f);
     const c = docxCheck(f);
     assert(c.paras.filter((p) => p.style === 'Heading 1').length === 308 - 240, `3부 문서 수 ${c.paras.filter((p) => p.style === 'Heading 1').length}`);
     await exp.getByLabel('만들 부분').selectOption('0');
