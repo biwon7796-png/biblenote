@@ -17,6 +17,8 @@ import './explore.css';
 
 // AI 답변 칸 = 연구 노트와 같은 편집기 (붙여넣기 서식 · 그림 · Mermaid · 붙여넣기 방식 단추를 그대로 쓴다) — 칸을 열 때 불러온다
 const RichEditor = lazy(() => import('../editor/RichEditor').then((m) => ({ default: m.RichEditor })));
+// 원어 본문 · 낱말 풀이 — ‘원어 탐구’ 를 펼칠 때 불러온다
+const OriginalView = lazy(() => import('./OriginalView').then((m) => ({ default: m.OriginalView })));
 const noop = () => {};
 
 const SITE = 'https://www.malsumforest.com';
@@ -439,9 +441,12 @@ export function ExploreMenu(p: {
             </div>
           </div>
         )}
-        {item('lang', '원어 탐구', langRes.length ? `내 서재 원어 자료 ${langRes.length}개 · 외부 원어 성경` : '외부 원어 성경(인터리니어)에서 보기')}
+        {item('lang', '원어 탐구', `${testament === 'OT' ? '히브리어' : '헬라어'} 본문 · 낱말 풀이${langRes.length ? ` · 내 서재 원어 자료 ${langRes.length}개` : ''} · 외부 원어 성경`)}
         {open_ === 'lang' && (
           <div className="xp-panel">
+            <Suspense fallback={<p className="sm-muted">원어 자료를 읽는 중…</p>}>
+              <OriginalView refs={refs} index={p.index} />
+            </Suspense>
             {langRes.map((r) => (
               <div key={r.id} className="xp-lang">
                 <button type="button" className="link-btn" onClick={() => p.onOpenResource(r.id)}>
@@ -452,7 +457,7 @@ export function ExploreMenu(p: {
                 </span>
               </div>
             ))}
-            <p className="sm-muted">번역 성경 낱말과 원어의 대응은 검증된 자료가 없어 자동으로 잇지 않습니다. 아래 외부 원어 성경에서 직접 확인하세요 (새 창).</p>
+            <p className="sm-muted">개역한글 낱말과 원어의 대응은 검증된 자료가 없어 자동으로 잇지 않습니다. 외부 원어 성경은 새 창에서 열립니다.</p>
             <div className="btn-row">
               <button type="button" className="sm-btn" onClick={() => open(`https://www.stepbible.org/?q=reference=${osisOf(refs[0].book)}.${refs[0].chapter}.${refs[0].verse}&options=HVLUN`)}>
                 STEP Bible 원어 ↗
