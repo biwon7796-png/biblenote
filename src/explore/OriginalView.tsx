@@ -23,15 +23,15 @@ const readPref = (): Pref => {
   }
 };
 
-type Loaded = { verses: JbcOriginalVerse[]; editions: JbcEdition[]; systems: JbcReadingSystem[]; gloss: GlossTables };
+export type Loaded = { verses: JbcOriginalVerse[]; editions: JbcEdition[]; systems: JbcReadingSystem[]; gloss: GlossTables };
 
 /** 열 때마다 서비스 워커를 거쳐 읽는다 — 한 번 본 책은 그 뒤 오프라인에서도 열린다 (vite.config.ts 의 biblenote-original) */
-async function load(refs: VerseRef[]): Promise<Loaded> {
-  const get = async (path: string) => {
-    const r = await fetch(`${import.meta.env.BASE_URL}original/${path}`);
-    if (!r.ok) throw new Error(`${path}: ${r.status}`);
-    return r.json();
-  };
+export async function getOriginal(path: string) {
+  const r = await fetch(`${import.meta.env.BASE_URL}original/${path}`);
+  if (!r.ok) throw new Error(`${path}: ${r.status}`);
+  return r.json();
+}
+export async function load(refs: VerseRef[], get: (path: string) => Promise<any> = getOriginal): Promise<Loaded> {
   const books = [...new Set(refs.map((r) => r.book))];
   const used = (['oshb', 'tagnt'] as const).filter((c) => books.some((b) => corpusOf(b) === c));
   const [index, he, grc, ...files] = await Promise.all([
@@ -53,14 +53,15 @@ const heKey = (x: JbcOriginalWord) => x.lemma.split('/').pop()!.trim();
 const strongOf = (v: JbcOriginalVerse, x: JbcOriginalWord) => (v.corpus === 'tagnt' ? x.strong ?? '' : /^\d/.test(heKey(x)) ? `H${heKey(x).replace(/[\s+]/g, '')}` : '');
 const headword = (v: JbcOriginalVerse, x: JbcOriginalWord, g: GlossTables) => (v.corpus === 'tagnt' ? x.lemma : g.he?.entries[heKey(x)]?.[0] ?? '');
 
-function Word({ v, x, g, pref }: { v: JbcOriginalVerse; x: JbcOriginalWord; g: GlossTables; pref: Pref }) {
+/** 낱말 하나의 풀이 — 원어 탐구 목록과 본문 속 원어 보기가 함께 쓴다 */
+export function WordBody({ v, x, g, pref }: { v: JbcOriginalVerse; x: JbcOriginalWord; g: GlossTables; pref: Pref }) {
   const he = v.corpus === 'oshb';
   const lang = !he ? 'grc' : x.morph.startsWith('A') ? 'arc' : 'he';
   const head = headword(v, x, g);
   const strong = strongOf(v, x);
   const ketiv = x.flag === 'k';
   return (
-    <li className="xo-word">
+    <>
       <div className="xo-top">
         <bdi className="xo-orig" lang={lang} dir={he ? 'rtl' : 'ltr'}>
           {surface(x.w)}
@@ -107,7 +108,38 @@ function Word({ v, x, g, pref }: { v: JbcOriginalVerse; x: JbcOriginalWord; g: G
           </>
         )}
       </dl>
-    </li>
+    </>
+  );
+}
+
+export function Sources({ data }: { data: Loaded }) {
+  return (
+    <details className="xo-src">
+      <summary>판본 · 출처 · 라이선스</summary>
+      {data.editions.map((e) => (
+        <p key={e.id}>
+          <b>{e.name}</b>
+          {e.version ? ` ${e.version}` : ''}
+          <br />
+          본문: {e.textBasis}
+          <br />
+          라이선스: {e.license}
+          <br />
+          {e.attribution}
+          <br />
+          바꾼 점: {e.changes}
+        </p>
+      ))}
+      {data.systems.map((s) => (
+        <p key={s.id}>
+          <b>{s.name}</b>
+          <br />
+          {s.basis}
+          {s.license ? ` · ${s.license}` : ''}
+        </p>
+      ))}
+      <p>학술 기준 판본(BHS · NA28)과 다를 수 있습니다.</p>
+    </details>
   );
 }
 
@@ -179,7 +211,9 @@ export function OriginalView({ refs, index }: { refs: VerseRef[]; index: Transla
               {pref.translit && <p className="xo-read xo-tr">{v.reading?.translit}</p>}
               <ol className="xo-words">
                 {v.words?.map((x, i) => (
-                  <Word key={i} v={v} x={x} g={data.gloss} pref={pref} />
+                  <li key={i} className="xo-word">
+                    <WordBody v={v} x={x} g={data.gloss} pref={pref} />
+                  </li>
                 ))}
               </ol>
             </>
@@ -197,32 +231,7 @@ export function OriginalView({ refs, index }: { refs: VerseRef[]; index: Transla
           {verify > 0 && ` ‘확인 대상’ ${verify}낱말은 규칙만으로 확정되지 않아 문법서나 사전과 대조해야 합니다.`}
         </p>
       )}
-      <details className="xo-src">
-        <summary>판본 · 출처 · 라이선스</summary>
-        {data.editions.map((e) => (
-          <p key={e.id}>
-            <b>{e.name}</b>
-            {e.version ? ` ${e.version}` : ''}
-            <br />
-            본문: {e.textBasis}
-            <br />
-            라이선스: {e.license}
-            <br />
-            {e.attribution}
-            <br />
-            바꾼 점: {e.changes}
-          </p>
-        ))}
-        {data.systems.map((s) => (
-          <p key={s.id}>
-            <b>{s.name}</b>
-            <br />
-            {s.basis}
-            {s.license ? ` · ${s.license}` : ''}
-          </p>
-        ))}
-        <p>학술 기준 판본(BHS · NA28)과 다를 수 있습니다.</p>
-      </details>
+      <Sources data={data} />
     </div>
   );
 }

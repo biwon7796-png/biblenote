@@ -21,6 +21,9 @@ import { kindOf, mergeChanges, type Changes, type MarkKind } from './lib/marks';
 import { StudyPanel } from './components/StudyPanel';
 import { PenDots, Popover } from './components/Popover';
 import { PrintDialog } from './components/PrintDialog';
+const inlineOriginal = () => import('./explore/InlineOriginal');
+const InlineBar = lazy(() => inlineOriginal().then((m) => ({ default: m.InlineBar })));
+const InlineVerse = lazy(() => inlineOriginal().then((m) => ({ default: m.InlineVerse })));
 const JbcExportDialog = lazy(() => import('./components/JbcExportDialog').then((m) => ({ default: m.JbcExportDialog })));
 import { PrintDocument, pageCss, type PrintOptions } from './components/PrintDocument';
 import { SettingsPanel } from './components/SettingsPanel';
@@ -31,6 +34,7 @@ import type { IdeaRecord } from './ideas/model';
 import { useSermons } from './sermon/useSermons';
 import { findDuplicate, pastSermons, relatedStudies, type Material, type MaterialSource, type Sermon } from './sermon/model';
 import type { RefTab, WorkView } from './sermon/SermonUI';
+import { InlineOptions, useInlinePref } from './explore/inlinePref';
 import { ReadLayoutSwitch, ReadPagerBar, useReadPager, type ReadLayout } from './components/ReadPager';
 import type { SermonPrintOpts } from './sermon/Pulpit';
 import { sermonPageCss, type SermonPrintPrefs } from './sermon/print';
@@ -124,6 +128,9 @@ export default function App() {
   const [editorRev, setEditorRev] = useState(0);
   const openLibrary = (id?: string, query?: string) => (setLibFocus(id ?? null), setLibQuery(query), setLibOpen(true), setLibSheet(false));
   const wide = useMedia('(min-width: 1000px)');
+  const orig = useInlinePref();
+  /** 다시 열었을 때 돌아갈 자리 — 원어 줄이 늦게 들어와 본문이 길어진 뒤에 한 번 더 맞춘다 */
+  const origRestore = useRef<{ key: string; y: number } | null>(null);
   /** 주석 작업실 화면 단계: 1280px 이상 3단 · 768px 이상 2단(연결 패널은 펼침 서랍) · 그 아래 화면 전환 */
   const wsDesk = useMedia('(min-width: 1280px)');
   const wsWide = useMedia('(min-width: 768px)');
@@ -166,6 +173,7 @@ export default function App() {
         const idx = await loadIndex(s.last?.translationId ?? DEFAULT_TRANSLATION).catch(() => loadIndex(DEFAULT_TRANSLATION));
         const all = flatChapters(idx);
         const last = s.last && all.find((c) => chapterKey(c) === chapterKey(s.last!));
+        if (last && s.last) origRestore.current = { key: `${last.book}.${last.chapter}`, y: s.last.scrollY };
         setSettings(s);
         setIndex(idx);
         setRef(last ?? all[0]);
@@ -390,6 +398,9 @@ export default function App() {
   const pager = useReadPager({ rootRef, layout: readLayout, active: mode === 'read' && wide && ready, fontSize: s.fontSize, lineHeight: s.lineHeight, chapterKey: key });
   pagerRef.current = pager;
   const disp = pure ? { underline: false, highlight: false, notes: false, studyNumbers: false, brackets: false, xrefs: false } : s.display;
+  // 원어 보기 — 성경 읽기 · 연구 모드의 본문에서만, 켰을 때만 자료를 읽는다
+  const origShow = (mode === 'read' || mode === 'study') && !pure;
+  const origOn = origShow && orig.pref.on;
   const litMode = headingMode(s.literaryHeadings);
   useEffect(() => {
     if (litMode !== 'none' && !litmap) void loadLitmap().then((d) => d && setLitmap(d));
@@ -1935,6 +1946,12 @@ export default function App() {
                       다른 번역본 ↗
                     </button>
                   )}
+                  {origShow && <InlineOptions {...orig} />}
+                  {origOn && ref && text.book === ref.book && text.chapter === ref.chapter && (
+                    <Suspense fallback={null}>
+                      <InlineBar key={key} book={ref.book} chapter={ref.chapter} verses={verseNumbers} pref={orig.pref} restore={origRestore} />
+                    </Suspense>
+                  )}
                   {showHistory && ref && <div className="research-history">
                     <button type="button" className="rh-trigger" aria-expanded={historyOpen} aria-controls="research-history-content" onClick={toggleHistory}>연구 기록</button>
                     {historyReturn && <button type="button" className="rh-trigger" onClick={returnToHistoryLocation}>이전 연구 위치로 돌아가기</button>}
@@ -1962,6 +1979,7 @@ export default function App() {
               onMarkClick={(m, rect) => !pure && setMarkPop({ ...m, rect })}
               onVerseNumberClick={(verse, el) => setVerseMenu({ verse, el })}
               study={studyMarks}
+              underVerse={origOn ? (v) => <Suspense fallback={null}><InlineVerse book={text.book} chapter={text.chapter} verse={v} pref={orig.pref} /></Suspense> : undefined}
               onNoteChange={notes.updateNote}
               onNoteDelete={notes.deleteNote}
               onToggleCollapse={(verse) => {

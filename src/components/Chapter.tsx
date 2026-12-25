@@ -68,6 +68,8 @@ interface Props extends ChapterHandlers {
   footer: React.ReactNode;
   xrefs?: XrefMarks;
   study: StudyMarks;
+  /** 절 본문 바로 아래 (필기 위) — 원어 보기 */
+  underVerse?: (verse: number) => React.ReactNode;
   /** 문학 구조 제목 (성경문학지도) — 절 번호 → 그 절 위에 붙는 대제목·소제목 */
   headings?: Map<number, VerseHeading>;
 }
@@ -150,6 +152,7 @@ export function Chapter(props: Props) {
               xref={props.xrefs?.counts.get(v.v) ?? 0}
               xrefOpen={props.xrefs?.open === v.v}
               onXref={props.xrefs?.onOpen}
+              under={props.underVerse?.(v.v)}
             />
             </Fragment>
           );
@@ -177,6 +180,7 @@ function Verse(
     xref?: number;
     xrefOpen?: boolean;
     onXref?: (verse: number, el: HTMLElement) => void;
+    under?: React.ReactNode;
   },
 ) {
   const st = p.study;
@@ -304,6 +308,7 @@ function Verse(
         {!selecting && badges}
         {st.verseIcon?.(p.verse)}
       </p>
+      {p.under}
       {st.showPlus && (
         <button type="button" className="vplus" aria-label={`${p.verse}절에 연구 노트 만들기`} title="연구 노트 만들기" onClick={(e) => st.onPlus(p.verse, e.currentTarget)}>
           +
