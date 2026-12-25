@@ -8,11 +8,14 @@ import { SyncSection } from './SyncSection';
 import type { SyncApi } from '../sync/useSync';
 import type { Shortcuts } from '../keys/engine';
 import { THEMES, deviceTheme } from '../theme';
+import { STUDIO_URL } from '../lib/studio';
 import { HEADING_MODES, LITMAP_ATTRIBUTION, LITMAP_SUPPORT, headingMode } from '../litmap/headings';
 
 interface Props {
   /** 좁은 화면(머리 막대에 ? 단추가 없을 때): 사용 안내 메뉴 열기 */
   onHelp?: () => void;
+  /** Jude Studio 홈으로 (대기 중인 저장을 마친 뒤 이동) */
+  onStudio: () => void;
   settings: Settings;
   update: (p: Partial<Settings>, immediate?: boolean) => void;
   index: TranslationIndex | null;
@@ -28,7 +31,7 @@ interface Props {
   shortcuts?: Shortcuts | null;
 }
 
-export function SettingsPanel({ settings, update, index, persisted, onClose, onRestored, toast, onHelp, sync, onExportAll, onExportJbc, shortcuts }: Props) {
+export function SettingsPanel({ settings, update, index, persisted, onClose, onRestored, toast, onHelp, onStudio, sync, onExportAll, onExportJbc, shortcuts }: Props) {
   const keysHost = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (keysHost.current && shortcuts) shortcuts.renderSettings(keysHost.current);
@@ -55,6 +58,20 @@ export function SettingsPanel({ settings, update, index, persisted, onClose, onR
             <IconClose />
           </button>
         </div>
+
+        <section className="sheet-sec set-studio">
+          <a
+            className="btn"
+            href={STUDIO_URL}
+            onClick={(e) => {
+              if (e.ctrlKey || e.metaKey || e.shiftKey) return;
+              e.preventDefault();
+              onStudio();
+            }}
+          >
+            Jude Studio 홈
+          </a>
+        </section>
 
         {onHelp && (
           <section className="sheet-sec set-help">

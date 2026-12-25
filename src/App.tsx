@@ -11,6 +11,7 @@ import { loadSettings, requestPersistence, saveSettings } from './data/db';
 import { applyTheme, deviceTheme } from './theme';
 import { runDataMigrations } from './data/migrations';
 import { useChapterNotes } from './data/useChapterNotes';
+import { STUDIO_URL } from './lib/studio';
 import { cancelSave, flushSaves, getSaveSnapshot, saveLater, unsavedCount } from './lib/util';
 import type { VerseSpan } from './lib/selection';
 import { Chapter } from './components/Chapter';
@@ -1445,6 +1446,17 @@ export default function App() {
     };
     window.setTimeout(wait, 0);
   };
+  /** Jude Studio 홈으로 (JUDE-STUDIO-FINAL-INTEGRATION-01). 입력이 모두 저장된 뒤에만 떠나고, 저장하지 못하면 이 화면에 남는다. */
+  const goStudio = () => {
+    flushSaves();
+    const until = Date.now() + 5000;
+    const wait = () => {
+      if (getSaveSnapshot().state === 'error' || (unsavedCount() && Date.now() >= until)) return toast('저장하지 못한 입력이 있어 이동하지 않았습니다. 입력한 내용은 화면에 남아 있습니다.');
+      if (!unsavedCount()) return window.location.assign(STUDIO_URL);
+      window.setTimeout(wait, 60);
+    };
+    window.setTimeout(wait, 0);
+  };
   const keysRef = useRef<Shortcuts | null>(null);
   const keyActions = useRef<KeyActions | null>(null);
   keyActions.current = {
@@ -1455,6 +1467,7 @@ export default function App() {
     hasNext: pos >= 0 && pos < chapters.length - 1,
     canLink: xrefOn && selected.size === 1,
     home: goHome,
+    studio: goStudio,
     search: () => (setExplore(null), setSearchQ((x) => x ?? '')),
     save: saveAll,
     print: sermonMode && activeSermon ? () => (flushSaves(), setSermonPrintOpen(true)) : openPrint,
@@ -2759,6 +2772,7 @@ export default function App() {
       )}
       {settingsOpen && settings && (
         <SettingsPanel
+          onStudio={goStudio}
           onExportAll={() => (flushSaves(), setSettingsOpen(false), md.openCenter())}
           onExportJbc={() => (flushSaves(), setSettingsOpen(false), setJbcOpen(true))}
           settings={settings}
