@@ -135,6 +135,16 @@ const load = async (page) => {
   };
   const NAME = '시험_형상과 모양_Obsidian.md';
   const whole = (t) => { for (const x of [HEB, 'εἰκών', 'source_id: ', 'obsA', 'status: CANDIDATE', '깊은 글 (시험)']) assert(t.includes(x), x); };
+  await check('PC: 첫 연결 화면과 저장 완료 화면에서 Markdown 내려받기', async () => {
+    const c = await browser.newContext({ viewport: { width: 1280, height: 800 }, acceptDownloads: true }); await c.addInitScript(vaultInit); const m = await c.newPage(); m.setDefaultTimeout(8000);
+    await load(m); const orig = await studies(m); await m.evaluate(async () => { await window.__put('시험보관함/.obsidian/app.json', '{}'); await window.__put('시험보관함/02_연구물/하나님의 형상.md', '# 하나님의 형상\n'); });
+    const h = (t) => m.waitForSelector(`.jo-dlg h2:text-is("${t}")`);
+    const grab = async () => { const v = await m.evaluate(() => window.__dump()); const [dl] = await Promise.all([m.waitForEvent('download'), m.click('.jo-dlg button:text-is("Markdown 내려받기")')]); assert.equal(dl.suggestedFilename(), NAME); whole(fs.readFileSync(await dl.path(), 'utf8')); await m.waitForSelector('.jo-dlg [role="status"]:has-text("내려받았습니다")'); assert.deepEqual(await m.evaluate(() => window.__dump()), v); };
+    await m.click('[data-testid="mode-commentary"], button:has-text("주석")'); await m.locator('.ws-items li', { hasText: '형상과' }).locator('button').first().click(); await m.click('[data-testid="ws-obsidian"]');
+    await h('Obsidian 보관함 연결'); await grab(); assert.equal(await m.evaluate(() => window.__picks ?? 0), 0);
+    await m.click('.jo-dlg button:text-is("보관함 폴더 고르기")'); await h('이 보관함이 맞습니까'); await m.click('.jo-dlg button:text-is("이 보관함에 저장")'); await h('저장 완료'); await grab();
+    assert.equal(await studies(m), orig); await c.close();
+  });
   await check('휴대폰 · 공유 기능 없음: 폴더를 묻지 않고 Markdown 내려받기', async () => {
     const { m, shareBtn, end } = await phone('Pixel 7', {}); await m.waitForTimeout(500); assert(!(await shareBtn.isVisible())); await m.screenshot({ path: path.join(SHOTS, 'phone.png') });
     const [dl] = await Promise.all([m.waitForEvent('download'), m.click('.jo-dlg button:text-is("Markdown 내려받기")')]); assert.equal(dl.suggestedFilename(), NAME); whole(fs.readFileSync(await dl.path(), 'utf8')); await end();
