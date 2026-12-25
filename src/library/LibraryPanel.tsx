@@ -28,6 +28,7 @@ import { ResourceBadges, ResourceReader, type ExcerptCtx } from './LibraryParts'
 import type { LibraryStore } from './useLibrary';
 import { Popover } from '../components/Popover';
 import { SelectBar, useSelection } from '../components/markdown/Select';
+import { exportFileName } from '../lib/markdown';
 
 const PdfViewer = lazy(() => import('./PdfViewer').then((m) => ({ default: m.PdfViewer })));
 
@@ -316,7 +317,7 @@ function ResourceDetail(p: ExcerptCtx & { lib: LibraryStore; books: BookName[]; 
     const md = `---\ntitle: ${r.title}\nauthor: ${r.author ?? ''}\nsource: ${citation(r)}\nrights: ${RIGHTS_LABEL[r.rights]}\n---\n\n# ${r.title}\n\n${secs.map((s) => `${s.title ? `## ${s.title}\n\n` : ''}${s.text}`).join('\n\n')}\n`;
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([md], { type: 'text/markdown' }));
-    a.download = `library-${r.id.slice(0, 8)}.md`;
+    a.download = exportFileName(r.title, '서재자료', 'md');
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1500);
   };

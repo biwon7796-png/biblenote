@@ -13,6 +13,7 @@ import type { RenderDoc } from '../../lib/docModel';
 import '../../editor/rich.css';
 import '../../sermon/sermon.css';
 import './export.css';
+import { exportBase } from '../../lib/markdown';
 
 /** 인쇄할 때 링크 주소를 글자 뒤에 적는다 (종이에서는 누를 수 없으므로) */
 function withHrefs(html: string): string {
@@ -90,7 +91,7 @@ export function DocPrintDocument(p: { docs: RenderDoc[]; title: string; prefs: S
 }
 
 /** 인쇄 실행: 인쇄 전용 영역에 그리고 → 글꼴 · 그림 준비 → window.print() → 걷기 */
-export function DocPrinter(p: { docs: RenderDoc[]; title: string; prefs: SermonPrintPrefs; pageBreak: boolean; onDone: () => void }) {
+export function DocPrinter(p: { docs: RenderDoc[]; title: string; fileType?: string; prefs: SermonPrintPrefs; pageBreak: boolean; onDone: () => void }) {
   const [root] = useState(() => {
     const el = document.createElement('div');
     el.id = 'doc-print-root';
@@ -105,6 +106,9 @@ export function DocPrinter(p: { docs: RenderDoc[]; title: string; prefs: SermonP
     // 장 인쇄용 @page(머리글에 장 이름)보다 뒤에 두어 덮어쓴다
     st.textContent = `${sermonPageCss(pr)} @page { @top-right { content: none; } ${pr.pageNum ? '' : '@bottom-center { content: none; }'} }`;
     document.head.append(st);
+    // 공통 파일명 규격 1.0 4절: 인쇄하는 동안만 화면 제목을 파일명(확장자 없이)으로 — 'PDF로 저장' 기본 이름
+    const prevTitle = document.title;
+    document.title = exportBase(p.title, p.fileType ?? '문서');
     let live = true;
     const done = () => live && p.onDone();
     window.addEventListener('afterprint', done);
@@ -127,6 +131,7 @@ export function DocPrinter(p: { docs: RenderDoc[]; title: string; prefs: SermonP
       root.remove();
       document.body.classList.remove('doc-printing');
       delete document.documentElement.dataset.docPrintReady;
+      document.title = prevTitle;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

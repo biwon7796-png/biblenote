@@ -11,6 +11,7 @@ import { getAllIdeas } from '../ideas/store';
 import { normalizeIdea, type IdeaRecord } from '../ideas/model';
 import { getAllLinks, normalizeLink, type PassageLink } from '../lib/passageLinks';
 import { batches } from './batches';
+import { backupFileName } from '../lib/markdown';
 
 /** 백업 형식 ID — 앱 이름(BibleNote)과 무관한 고정값. 바꾸면 기존 백업을 복원할 수 없다. */
 export const BACKUP_FORMAT = 'bible-study-notes-backup';
@@ -124,9 +125,8 @@ export async function downloadBackup(includeFiles = false, includeImages = true)
   const blob = backupBlob(backup);
   const a = document.createElement('a');
   const d = new Date();
-  const stamp = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}-${String(d.getHours()).padStart(2, '0')}${String(d.getMinutes()).padStart(2, '0')}`;
   a.href = URL.createObjectURL(blob);
-  a.download = `biblenote-backup-${stamp}.json`; // ASCII 파일명: 일부 브라우저는 한글 파일명을 거부
+  a.download = backupFileName('전체백업', 'json', d); // 공통 파일명 규격 1.0
   document.body.append(a);
   a.click();
   setTimeout(() => {

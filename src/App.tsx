@@ -11,7 +11,7 @@ import { loadSettings, requestPersistence, saveSettings } from './data/db';
 import { applyTheme, deviceTheme } from './theme';
 import { runDataMigrations } from './data/migrations';
 import { useChapterNotes } from './data/useChapterNotes';
-import { cancelSave, flushSaves, saveLater } from './lib/util';
+import { cancelSave, flushSaves, getSaveSnapshot, saveLater, unsavedCount } from './lib/util';
 import type { VerseSpan } from './lib/selection';
 import { Chapter } from './components/Chapter';
 import { TopBar } from './components/TopBar';
@@ -21,6 +21,10 @@ import { kindOf, mergeChanges, type Changes, type MarkKind } from './lib/marks';
 import { StudyPanel } from './components/StudyPanel';
 import { PenDots, Popover } from './components/Popover';
 import { PrintDialog } from './components/PrintDialog';
+const inlineOriginal = () => import('./explore/InlineOriginal');
+const InlineBar = lazy(() => inlineOriginal().then((m) => ({ default: m.InlineBar })));
+const InlineVerse = lazy(() => inlineOriginal().then((m) => ({ default: m.InlineVerse })));
+const JbcExportDialog = lazy(() => import('./components/JbcExportDialog').then((m) => ({ default: m.JbcExportDialog })));
 import { PrintDocument, pageCss, type PrintOptions } from './components/PrintDocument';
 import { SettingsPanel } from './components/SettingsPanel';
 import { loadEditor } from './editor/load';
@@ -30,6 +34,7 @@ import type { IdeaRecord } from './ideas/model';
 import { useSermons } from './sermon/useSermons';
 import { findDuplicate, pastSermons, relatedStudies, type Material, type MaterialSource, type Sermon } from './sermon/model';
 import type { RefTab, WorkView } from './sermon/SermonUI';
+import { InlineOptions, useInlinePref } from './explore/inlinePref';
 import { ReadLayoutSwitch, ReadPagerBar, useReadPager, type ReadLayout } from './components/ReadPager';
 import type { SermonPrintOpts } from './sermon/Pulpit';
 import { sermonPageCss, type SermonPrintPrefs } from './sermon/print';
@@ -85,6 +90,9 @@ import { useChapterXrefs, XrefPopover } from './components/CrossRefs';
 import { CommentaryCenter, CommentaryLinks, useFolded, VerseStudyIcon, type WsJump, type WsRelated, type WsResource, type WsVerseLink, type WsVerseNotes } from './components/commentary/Workspace';
 import { extractSources, type SourceItem } from './editor/sourceLink';
 import './styles/commentary.css';
+import { createShortcuts, type Shortcuts } from './keys/engine';
+import { buildCommands, EDITOR_KEYS, type KeyActions } from './keys/commands';
+import './keys/keys.css';
 
 function useMedia(q: string) {
   const [m, setM] = useState(() => window.matchMedia(q).matches);
@@ -120,6 +128,9 @@ export default function App() {
   const [editorRev, setEditorRev] = useState(0);
   const openLibrary = (id?: string, query?: string) => (setLibFocus(id ?? null), setLibQuery(query), setLibOpen(true), setLibSheet(false));
   const wide = useMedia('(min-width: 1000px)');
+  const orig = useInlinePref();
+  /** 다시 열었을 때 돌아갈 자리 — 원어 줄이 늦게 들어와 본문이 길어진 뒤에 한 번 더 맞춘다 */
+  const origRestore = useRef<{ key: string; y: number } | null>(null);
   /** 주석 작업실 화면 단계: 1280px 이상 3단 · 768px 이상 2단(연결 패널은 펼침 서랍) · 그 아래 화면 전환 */
   const wsDesk = useMedia('(min-width: 1280px)');
   const wsWide = useMedia('(min-width: 768px)');
@@ -143,6 +154,7 @@ export default function App() {
   const [tour, setTour] = useState<TourId | null>(null);
   const [printOpen, setPrintOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [jbcOpen, setJbcOpen] = useState(false);
   const [printOpts, setPrintOpts] = useState<PrintOptions>({ paper: 'A4', from: 1, to: 999, includeNotes: true, includeStudy: true });
   const [toastMsg, setToastMsg] = useState<{ text: string; undo?: () => void } | null>(null);
   const rootRef = useRef<HTMLElement>(null);
@@ -161,6 +173,7 @@ export default function App() {
         const idx = await loadIndex(s.last?.translationId ?? DEFAULT_TRANSLATION).catch(() => loadIndex(DEFAULT_TRANSLATION));
         const all = flatChapters(idx);
         const last = s.last && all.find((c) => chapterKey(c) === chapterKey(s.last!));
+        if (last && s.last) origRestore.current = { key: `${last.book}.${last.chapter}`, y: s.last.scrollY };
         setSettings(s);
         setIndex(idx);
         setRef(last ?? all[0]);
@@ -241,7 +254,7 @@ export default function App() {
     const k = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
       if (t.closest('input, textarea, select, [contenteditable]') || e.metaKey || e.ctrlKey || e.altKey) return;
-      if (document.body.classList.contains('modal-open')) return;
+      if (document.body.classList.contains('modal-open') || document.querySelector('[aria-modal="true"]')) return; // 덮인 본문은 움직이지 않는다
       const pg = pagerRef.current?.on ? pagerRef.current : null;
       const back = e.key === 'ArrowLeft' || (pg && e.key === 'PageUp');
       const fwd = e.key === 'ArrowRight' || (pg && e.key === 'PageDown');
@@ -385,6 +398,9 @@ export default function App() {
   const pager = useReadPager({ rootRef, layout: readLayout, active: mode === 'read' && wide && ready, fontSize: s.fontSize, lineHeight: s.lineHeight, chapterKey: key });
   pagerRef.current = pager;
   const disp = pure ? { underline: false, highlight: false, notes: false, studyNumbers: false, brackets: false, xrefs: false } : s.display;
+  // 원어 보기 — 성경 읽기 · 연구 모드의 본문에서만, 켰을 때만 자료를 읽는다
+  const origShow = (mode === 'read' || mode === 'study') && !pure;
+  const origOn = origShow && orig.pref.on;
   const litMode = headingMode(s.literaryHeadings);
   useEffect(() => {
     if (litMode !== 'none' && !litmap) void loadLitmap().then((d) => d && setLitmap(d));
@@ -1175,6 +1191,34 @@ export default function App() {
     if (!historyOpen) historyScroll.current = window.scrollY;
     setHistoryFor(historyOpen ? null : key);
   };
+  /**
+   * 브랜드 영역 → 기본 홈 = 마지막으로 읽던 장의 성경 읽기 (BRAND-HOME-NAVIGATION-01).
+   * 페이지를 새로 열지 않고 화면 상태만 되돌린다. 대기 중인 입력은 먼저 저장하고, 저장에 실패한 입력은 메모리에 남아 자동으로 다시 시도한다.
+   * 본문을 가려 둔 화면에서 올 때는 가리기 전 읽던 자리로 돌아간다.
+   */
+  const goHome = () => {
+    flushSaves();
+    let y: number | null = null;
+    if (wsOn && (wsZen || (wsTier === 'phone' && wsScreen !== 'bible'))) y = wsBibleY.current;
+    else if (sermonMode && sermonView === 'refs') y = pageScroll.current;
+    else if (historyOpen) y = historyScroll.current;
+    if (sermonMode) pageScroll.current = null;
+    if (wsOn) {
+      setWsScreenState('bible');
+      setWsZen(false);
+      setWsLinksSheet(false);
+    }
+    setHistoryFor(null);
+    setLibOpen(false);
+    setLibSheet(false);
+    setIdeasOpen(false);
+    setSearchQ(null);
+    setExplore(null);
+    setStudyWide(false);
+    setStudyOverlay(false);
+    setMode('read');
+    if (y != null) requestAnimationFrame(() => window.scrollTo(0, y));
+  };
   const goHistoryVerse = (target: VerseRef) => {
     if (!ref) return;
     setHistoryReturn({ chapter: ref, scrollY: historyScroll.current });
@@ -1381,7 +1425,7 @@ export default function App() {
   // Ctrl/⌘ + K: 성구 검색
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'k') {
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && !e.isComposing && (e.key.toLowerCase() === 'k' || (e.code === 'KeyK' && !/^[a-z]$/i.test(e.key)))) {
         e.preventDefault();
         setExplore(null);
         setSearchQ((q) => q ?? '');
@@ -1390,6 +1434,62 @@ export default function App() {
     document.addEventListener('keydown', k);
     return () => document.removeEventListener('keydown', k);
   }, []);
+  // ── 홈 · 단축키 · 명령 팔레트 (공통 UX 표준) ──
+  const saveAll = () => {
+    flushSaves();
+    const until = Date.now() + 5000;
+    const wait = () => {
+      if (getSaveSnapshot().state === 'error') return toast('저장하지 못했습니다. 입력한 내용은 화면에 남아 있습니다.');
+      if (!unsavedCount()) return toast('이 기기에 저장했습니다');
+      if (Date.now() < until) window.setTimeout(wait, 60);
+    };
+    window.setTimeout(wait, 0);
+  };
+  const keysRef = useRef<Shortcuts | null>(null);
+  const keyActions = useRef<KeyActions | null>(null);
+  keyActions.current = {
+    ready: !!(settings && text),
+    mode,
+    covered: libOpen || ideasOpen,
+    hasPrev: pos > 0,
+    hasNext: pos >= 0 && pos < chapters.length - 1,
+    canLink: xrefOn && selected.size === 1,
+    home: goHome,
+    search: () => (setExplore(null), setSearchQ((x) => x ?? '')),
+    save: saveAll,
+    print: sermonMode && activeSermon ? () => (flushSaves(), setSermonPrintOpen(true)) : openPrint,
+    newStudy: () => (selected.size ? createStudy([...selected]) : ref && activate(study.add(ref, { chapterNotes: chapterStudies }).id, { title: true })),
+    prev: () => pos > 0 && go(chapters[pos - 1]),
+    next: () => pos >= 0 && pos < chapters.length - 1 && go(chapters[pos + 1]),
+    setMode: (m) => (setIdeasOpen(false), setLibOpen(false), setMode(m)),
+    library: () => (libOpen ? setLibOpen(false) : (setIdeasOpen(false), openLibrary())),
+    ideas: () => (ideasOpen ? setIdeasOpen(false) : openIdea()),
+    link: () => {
+      const v = [...selected][0];
+      const el = (document.querySelector(`[data-xref-verse="${v}"]`) as HTMLElement | null) ?? document.getElementById(`v${v}`);
+      if (el) setXrefPop({ verse: v, el });
+    },
+    settings: () => setSettingsOpen(true),
+    help: () => keysRef.current?.openHelp(),
+    palette: () => keysRef.current?.openPalette(),
+  };
+  const settingsReady = !!settings;
+  useEffect(() => {
+    if (!settingsReady) return;
+    const k = createShortcuts({
+      appName: 'BibleNote',
+      commands: buildCommands(() => keyActions.current!),
+      load: () => settingsRef.current?.shortcuts,
+      save: (v) => update({ shortcuts: v }, true),
+      isModal: () => !!document.querySelector('.modal-backdrop, .pulpit, .bn-lightbox, .bn-mmd-back, .xs, .gd-bubble'),
+      reserved: EDITOR_KEYS,
+    });
+    keysRef.current = k;
+    return () => {
+      k.destroy();
+      keysRef.current = null;
+    };
+  }, [settingsReady, update]);
   /**
    * 대한성서공회 공식 성경 플랫폼 — 다른 번역본은 공식 사이트에서 읽는다 (본문을 가져오거나 저장하지 않음).
    * 장 단위 직접 연결 주소 규칙은 이 개발 환경에서 사이트에 접속할 수 없어 확인하지 못했다 → 공식 첫 화면을 열고 성경 주소를 복사한다.
@@ -1720,6 +1820,7 @@ export default function App() {
         onSettings={() => setSettingsOpen(true)}
         mode={mode}
         onMode={setMode}
+        onHome={goHome}
         modeExtras={modeExtras}
         pure={pure}
         onLibrary={() => (libOpen ? setLibOpen(false) : (setIdeasOpen(false), openLibrary()))}
@@ -1845,6 +1946,12 @@ export default function App() {
                       다른 번역본 ↗
                     </button>
                   )}
+                  {origShow && <InlineOptions {...orig} />}
+                  {origOn && ref && text.book === ref.book && text.chapter === ref.chapter && (
+                    <Suspense fallback={null}>
+                      <InlineBar key={key} book={ref.book} chapter={ref.chapter} verses={verseNumbers} pref={orig.pref} restore={origRestore} />
+                    </Suspense>
+                  )}
                   {showHistory && ref && <div className="research-history">
                     <button type="button" className="rh-trigger" aria-expanded={historyOpen} aria-controls="research-history-content" onClick={toggleHistory}>연구 기록</button>
                     {historyReturn && <button type="button" className="rh-trigger" onClick={returnToHistoryLocation}>이전 연구 위치로 돌아가기</button>}
@@ -1872,6 +1979,7 @@ export default function App() {
               onMarkClick={(m, rect) => !pure && setMarkPop({ ...m, rect })}
               onVerseNumberClick={(verse, el) => setVerseMenu({ verse, el })}
               study={studyMarks}
+              underVerse={origOn ? (v) => <Suspense fallback={null}><InlineVerse book={text.book} chapter={text.chapter} verse={v} pref={orig.pref} /></Suspense> : undefined}
               onNoteChange={notes.updateNote}
               onNoteDelete={notes.deleteNote}
               onToggleCollapse={(verse) => {
@@ -1966,6 +2074,8 @@ export default function App() {
               onZen={setZen}
               jump={wsJump}
               onWikiLink={wsOpenStudy}
+              onObsidian={(n) => md.saveObsidian({ study: n })}
+              onObsidianNotes={ref && notes.data?.notes.length ? () => md.saveObsidian({ notes: { book: ref.book, chapter: ref.chapter } }) : undefined}
               findRefs={refSpans}
               onVerseRef={wsGoRange}
               onShowLinks={wsTier === 'tablet' ? () => setWsLinksSheet((x) => !x) : wsTier === 'desk' && !wsRightOpen ? () => setAw({ rightOpen: true }) : undefined}
@@ -2047,6 +2157,7 @@ export default function App() {
                     onEditRange={() => (rangeEdit === activeNote.id ? finishRangeEdit() : startRangeEdit(activeNote))}
                     onUnlink={() => unlinkStudy(activeNote)}
                     onDelete={() => deleteStudy(activeNote)}
+                    onObsidian={() => md.saveObsidian({ study: activeNote })}
                     onFullscreen={setFullscreen}
                     onCollapse={() => commitPanels({ editorOpen: false })}
                     usedIn={usedIn(activeNote.id)}
@@ -2153,6 +2264,7 @@ export default function App() {
           onEditRange={() => startRangeEdit(activeNote)}
           onUnlink={() => unlinkStudy(activeNote)}
           onDelete={() => deleteStudy(activeNote)}
+          onObsidian={() => md.saveObsidian({ study: activeNote })}
           onFullscreen={() => {}}
           key={`${activeNote.id}:${editorRev}`}
           sources={activeNote.sources}
@@ -2632,9 +2744,23 @@ export default function App() {
         </Popover>
       )}
 
+      {jbcOpen && index && ref && (
+        <Suspense fallback={null}>
+          <JbcExportDialog
+            index={index}
+            current={{ book: ref.book, chapter: ref.chapter, verse: selected.size ? Math.min(...selected) : undefined }}
+            studies={study.all ?? []}
+            types={lib.types}
+            refLabel={refsLabel}
+            onClose={() => setJbcOpen(false)}
+            toast={toast}
+          />
+        </Suspense>
+      )}
       {settingsOpen && settings && (
         <SettingsPanel
           onExportAll={() => (flushSaves(), setSettingsOpen(false), md.openCenter())}
+          onExportJbc={() => (flushSaves(), setSettingsOpen(false), setJbcOpen(true))}
           settings={settings}
           update={update}
           index={index}
@@ -2659,6 +2785,7 @@ export default function App() {
           }}
           toast={toast}
           sync={sync}
+          shortcuts={keysRef.current}
         />
       )}
 

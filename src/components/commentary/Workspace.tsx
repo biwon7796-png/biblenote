@@ -183,6 +183,9 @@ interface CenterProps {
   onZen: (on: boolean) => void;
   jump: WsJump | null;
   onWikiLink: (id: string) => boolean;
+  onObsidian: (n: StudyNote) => void;
+  /** 이 장에 개인 필기가 있을 때만 */
+  onObsidianNotes?: () => void;
   /** 태블릿 · 좁은 데스크톱: 연결 패널 열기 단추 */
   onShowLinks?: () => void;
   linksOpen?: boolean;
@@ -390,6 +393,11 @@ export function CommentaryCenter(p: CenterProps) {
     <div className="ws-personal" data-testid="ws-personal">
       <div className="ws-list-head">
         <h3>개인 주석 — {p.personalScope}</h3>
+        {p.onObsidianNotes && (
+          <button type="button" className="ws-text-btn" data-testid="ws-obsidian-notes" title="이 장의 개인 필기 전체를 저장합니다" onClick={p.onObsidianNotes}>
+            Obsidian 저장
+          </button>
+        )}
       </div>
       {p.personal.length ? (
         p.personal.map((g) => (
@@ -436,6 +444,9 @@ export function CommentaryCenter(p: CenterProps) {
           <span className="ws-reader-actions">
             <button type="button" className="ws-text-btn" onClick={() => p.onEdit(n.id)}>
               편집기에서 열기
+            </button>
+            <button type="button" className="ws-text-btn" data-testid="ws-obsidian" onClick={() => p.onObsidian(n)}>
+              Obsidian 저장
             </button>
             <button type="button" className={`ws-text-btn ${infoOpen ? 'on' : ''}`} aria-expanded={infoOpen} aria-controls="ws-info" onClick={() => setInfoOpen((x) => !x)}>
               등록 정보

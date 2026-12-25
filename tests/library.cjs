@@ -163,10 +163,13 @@ const CAFE = fx('library.json', JSON.stringify({ libraryName: '[합성] 북카�
       <h1>[합성] 텍스트 PDF 서적</h1><p>제1장 합성 본문. 아브라함과 이삭의 이야기를 다루는 합성 시험 문장입니다.</p>
       <div style="page-break-before:always"><h2>제2장 아케다</h2><p>합성 둘째 쪽. 모리아 산과 여호와 이레(창 22:14).</p></div>
       <div style="page-break-before:always"><h2>제3장 맺음</h2><p>합성 셋째 쪽. 순종과 믿음의 결론. Abraham Isaac Moriah.</p></div></body></html>`);
+    // 새 Chromium 은 제목 없는 쪽의 PDF 제목을 about:blank 로 적는다
+    await gen.evaluate(() => { document.title = 'synth-book'; });
     fx('synth-book.pdf', await gen.pdf({ format: 'A5', outline: true, tagged: true }));
     await gen.setContent(`<html><body style="margin:0"><canvas id="c" width="600" height="800"></canvas><script>const x=document.getElementById('c').getContext('2d');x.fillStyle='#fdf8ef';x.fillRect(0,0,600,800);for(let i=0;i<40;i++){x.fillStyle='#333';x.fillRect(40,40+i*18,480-((i*37)%200),8);}</script></body></html>`);
     const img = await gen.locator('#c').screenshot();
     await gen.setContent(`<html><body style="margin:0"><img src="data:image/png;base64,${img.toString('base64')}" style="width:100%"></body></html>`);
+    await gen.evaluate(() => { document.title = 'synth-scan'; });
     fx('synth-scan.pdf', await gen.pdf({ format: 'A5' }));
     fx('synth-map.png', img);
     await gen.close();
@@ -558,6 +561,8 @@ const CAFE = fx('library.json', JSON.stringify({ libraryName: '[합성] 북카�
     await page.click('.sm-sel-bar button:has-text("새 설교")');
     await page.waitForSelector('[data-sermon-work]');
     await page.fill('.sm-title', '[합성] 서재 연계 설교');
+    // 설교 목록(관련 연구 자산 포함)은 필요할 때만 펼친다 (왼쪽 ☰)
+    if (await page.locator('.sm-ref-listbtn:not(.on)').count()) await page.click('.sm-ref-listbtn');
     await page.waitForSelector('.sm-related li[data-libmat]');
     const libs = await page.locator('.sm-related li[data-libmat] .rx-item-title').allInnerTexts();
     assert(libs.includes('[합성] WORBS 형식 시험 연구'), JSON.stringify(libs));

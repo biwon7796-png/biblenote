@@ -520,18 +520,45 @@ export function parseMarkdownDoc(text: string, fileName = ''): MdDoc {
 }
 
 /** 파일 이름에 쓸 수 있게 (Windows · macOS · ZIP) — 한글 그대로 */
-export function safeFileName(s: string, fallback = 'note'): string {
-  const t = s
-    .replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ')
+/**
+ * 파일 이름의 한 부분 — 공통 파일명 규격 1.0 (JUDE-STUDIO-COMMON-EXPORT-FILENAME-01) 3절.
+ * DeepReading FileName.clean 과 같은 결과: NFC, 보이지 않는 문자 제거, 금지 문자는 '_' 하나, 앞뒤 '_' · 빈칸 · 마침표 제거,
+ * UTF-8 180바이트(한글 60자) 이내, 예약 이름 앞에 '_'. 남은 글자가 없으면 fallback.
+ */
+export function safeFileName(s: string, fallback = '제목 없음'): string {
+  const t = String(s ?? '')
+    .normalize('NFC')
+    .replace(/[\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g, '')
+    .replace(/[\t\n\r]+/g, ' ')
+    .replace(/\s*[\\/:*?"<>|\x00-\x1f\x7f]+\s*/g, '_')
+    .replace(/_{2,}/g, '_')
     .replace(/\s+/g, ' ')
-    .trim()
-    .replace(/^\.+/, '')
-    .slice(0, 80)
-    .trim();
-  return t || fallback;
+    .replace(/^[_ .]+/, '');
+  let out = '';
+  let n = 0;
+  for (const c of t) {
+    const cp = c.codePointAt(0)!;
+    n += cp < 0x80 ? 1 : cp < 0x800 ? 2 : cp < 0x10000 ? 3 : 4;
+    if (n > 180) break;
+    out += c;
+  }
+  out = out.replace(/[_ .]+$/, '').replace(/^(con|prn|aux|nul|com\d|lpt\d)(?=\.|$)/i, '_$1');
+  return out || fallback;
 }
 
-/** 내려받기 — 한글 파일 이름을 거부하는 브라우저가 있어 내려받기 이름은 ASCII (기존 백업과 같은 방식) */
+/** 규격 1절: 문서제목_자료유형[_세부조건] (확장자 없이) */
+export function exportBase(title: string, type: string, cond?: string): string {
+  return [safeFileName(title), safeFileName(type, '자료').replace(/ /g, ''), cond ? safeFileName(cond, '').replace(/ /g, '') : ''].filter(Boolean).join('_');
+}
+/** 문서제목_자료유형[_세부조건].확장자 */
+export const exportFileName = (title: string, type: string, ext: string, cond?: string) => `${exportBase(title, type, cond)}.${ext}`;
+/** 백업: BibleNote_자료유형_YYYYMMDD_HHMMSS.확장자 (사용자 기기 시각) */
+export function backupFileName(type: string, ext: string, d = new Date()): string {
+  const two = (n: number) => String(n).padStart(2, '0');
+  return `${exportBase('BibleNote', type)}_${d.getFullYear()}${two(d.getMonth() + 1)}${two(d.getDate())}_${two(d.getHours())}${two(d.getMinutes())}${two(d.getSeconds())}.${ext}`;
+}
+
+/** 내려받기 — 이름은 공통 파일명 규격 1.0 (한글 그대로). 저장 창에서 사용자가 바꿀 수 있다 */
 export function downloadBlob(blob: Blob, name: string) {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);

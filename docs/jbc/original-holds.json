@@ -1,0 +1,1118 @@
+[
+ {
+  "corpus": "oshb",
+  "book": "DEU",
+  "ref": "6:19",
+  "code": "KRV_INCLUDED_IN"
+ },
+ {
+  "corpus": "oshb",
+  "book": "DEU",
+  "ref": "15:5",
+  "code": "KRV_INCLUDED_IN"
+ },
+ {
+  "corpus": "oshb",
+  "book": "DEU",
+  "ref": "30:10",
+  "code": "KRV_INCLUDED_IN"
+ },
+ {
+  "corpus": "oshb",
+  "book": "JOS",
+  "ref": "2:13",
+  "code": "KRV_INCLUDED_IN"
+ },
+ {
+  "corpus": "oshb",
+  "book": "1SA",
+  "ref": "30:31",
+  "code": "KRV_INCLUDED_IN"
+ },
+ {
+  "corpus": "oshb",
+  "book": "1KI",
+  "ref": "18:33",
+  "code": "SPLIT_BOUNDARY_UNRESOLVED"
+ },
+ {
+  "corpus": "oshb",
+  "book": "1KI",
+  "ref": "18:34",
+  "code": "SPLIT_BOUNDARY_UNRESOLVED"
+ },
+ {
+  "corpus": "oshb",
+  "book": "1KI",
+  "ref": "20:2",
+  "code": "SPLIT_BOUNDARY_UNRESOLVED"
+ },
+ {
+  "corpus": "oshb",
+  "book": "1KI",
+  "ref": "20:3",
+  "code": "SPLIT_BOUNDARY_UNRESOLVED"
+ },
+ {
+  "corpus": "oshb",
+  "book": "1KI",
+  "ref": "22:21",
+  "code": "SPLIT_BOUNDARY_UNRESOLVED"
+ },
+ {
+  "corpus": "oshb",
+  "book": "1KI",
+  "ref": "22:22",
+  "code": "SPLIT_BOUNDARY_UNRESOLVED"
+ },
+ {
+  "corpus": "oshb",
+  "book": "1KI",
+  "ref": "22:43",
+  "code": "SPLIT_BOUNDARY_UNRESOLVED"
+ },
+ {
+  "corpus": "oshb",
+  "book": "1KI",
+  "ref": "22:44",
+  "code": "SPLIT_BOUNDARY_UNRESOLVED"
+ },
+ {
+  "corpus": "oshb",
+  "book": "1CH",
+  "ref": "16:13",
+  "code": "KRV_INCLUDED_IN"
+ },
+ {
+  "corpus": "oshb",
+  "book": "NEH",
+  "ref": "7:68",
+  "code": "MISSING_IN_SOURCE"
+ },
+ {
+  "corpus": "oshb",
+  "book": "JOB",
+  "ref": "31:34",
+  "code": "KRV_INCLUDED_IN"
+ },
+ {
+  "corpus": "oshb",
+  "book": "JOB",
+  "ref": "35:11",
+  "code": "KRV_INCLUDED_IN"
+ },
+ {
+  "corpus": "oshb",
+  "book": "PSA",
+  "ref": "13:5",
+  "code": "SPLIT_BOUNDARY_UNRESOLVED"
+ },
+ {
+  "corpus": "oshb",
+  "book": "PSA",
+  "ref": "13:6",
+  "code": "SPLIT_BOUNDARY_UNRESOLVED"
+ },
+ {
+  "corpus": "oshb",
+  "book": "PSA",
+  "ref": "72:19",
+  "code": "KRV_MERGE_WITH_OFFSET"
+ },
+ {
+  "corpus": "oshb",
+  "book": "PSA",
+  "ref": "72:20",
+  "code": "KRV_INCLUDED_IN"
+ },
+ {
+  "corpus": "oshb",
+  "book": "PSA",
+  "ref": "92:1",
+  "code": "KRV_MERGE_WITH_OFFSET"
+ },
+ {
+  "corpus": "oshb",
+  "book": "PSA",
+  "ref": "92:2",
+  "code": "KRV_INCLUDED_IN"
+ },
+ {
+  "corpus": "oshb",
+  "book": "PSA",
+  "ref": "92:3",
+  "code": "KRV_INCLUDED_IN"
+ },
+ {
+  "corpus": "oshb",
+  "book": "PSA",
+  "ref": "105:6",
+  "code": "KRV_INCLUDED_IN"
+ },
+ {
+  "corpus": "oshb",
+  "book": "SNG",
+  "ref": "6:13",
+  "code": "KRV_SPECIFIC_EXCEPTION"
+ },
+ {
+  "corpus": "oshb",
+  "book": "SNG",
+  "ref": "6:14",
+  "code": "KRV_SPECIFIC_EXCEPTION"
+ },
+ {
+  "corpus": "oshb",
+  "book": "ISA",
+  "ref": "7:9",
+  "code": "KRV_INCLUDED_IN"
+ },
+ {
+  "corpus": "oshb",
+  "book": "ISA",
+  "ref": "30:2",
+  "code": "KRV_INCLUDED_IN"
+ },
+ {
+  "corpus": "oshb",
+  "book": "ISA",
+  "ref": "48:2",
+  "code": "KRV_INCLUDED_IN"
+ },
+ {
+  "corpus": "oshb",
+  "book": "ISA",
+  "ref": "63:19",
+  "code": "SPLIT_BOUNDARY_UNRESOLVED"
+ },
+ {
+  "corpus": "oshb",
+  "book": "ISA",
+  "ref": "64:1",
+  "code": "SPLIT_BOUNDARY_UNRESOLVED"
+ },
+ {
+  "corpus": "oshb",
+  "book": "JER",
+  "ref": "21:2",
+  "code": "KRV_INCLUDED_IN"
+ },
+ {
+  "corpus": "oshb",
+  "book": "JER",
+  "ref": "32:4",
+  "code": "KRV_INCLUDED_IN"
+ },
+ {
+  "corpus": "oshb",
+  "book": "JER",
+  "ref": "32:5",
+  "code": "KRV_INCLUDED_IN"
+ },
+ {
+  "corpus": "oshb",
+  "book": "JER",
+  "ref": "33:11",
+  "code": "KRV_INCLUDED_IN"
+ },
+ {
+  "corpus": "oshb",
+  "book": "EZK",
+  "ref": "24:5",
+  "code": "KRV_INCLUDED_IN"
+ },
+ {
+  "corpus": "oshb",
+  "book": "EZK",
+  "ref": "25:3",
+  "code": "KRV_INCLUDED_IN"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "MAT",
+  "ref": "17:13",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "MAT",
+  "ref": "17:14",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "MAT",
+  "ref": "17:15",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "MAT",
+  "ref": "17:16",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "MAT",
+  "ref": "20:3",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "MAT",
+  "ref": "20:4",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "MAT",
+  "ref": "20:5",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "MAT",
+  "ref": "20:6",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "MRK",
+  "ref": "3:18",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "MRK",
+  "ref": "3:19",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "MRK",
+  "ref": "3:20",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "MRK",
+  "ref": "3:21",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "MRK",
+  "ref": "12:14",
+  "code": "JUDEBIBLE_EXCEPTION"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "MRK",
+  "ref": "12:15",
+  "code": "JUDEBIBLE_EXCEPTION"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "LUK",
+  "ref": "1:72",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "LUK",
+  "ref": "1:73",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "LUK",
+  "ref": "1:74",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "LUK",
+  "ref": "1:75",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "LUK",
+  "ref": "6:16",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "LUK",
+  "ref": "6:17",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "LUK",
+  "ref": "6:18",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "LUK",
+  "ref": "6:19",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "LUK",
+  "ref": "7:17",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "LUK",
+  "ref": "7:18",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "LUK",
+  "ref": "7:19",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "LUK",
+  "ref": "7:20",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "JHN",
+  "ref": "8:11",
+  "code": "EDITION_MARK_INCONSISTENT"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "ACT",
+  "ref": "2:9",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "ACT",
+  "ref": "2:10",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "ACT",
+  "ref": "2:11",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "ACT",
+  "ref": "2:12",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "ACT",
+  "ref": "3:18",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "ACT",
+  "ref": "3:19",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "ACT",
+  "ref": "3:20",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "ACT",
+  "ref": "3:21",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "ACT",
+  "ref": "4:4",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "ACT",
+  "ref": "4:5",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "ACT",
+  "ref": "4:6",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "ACT",
+  "ref": "4:7",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "ACT",
+  "ref": "5:38",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "ACT",
+  "ref": "5:39",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "ACT",
+  "ref": "5:40",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "ACT",
+  "ref": "5:41",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "ACT",
+  "ref": "9:27",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "ACT",
+  "ref": "9:28",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "ACT",
+  "ref": "9:29",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "ACT",
+  "ref": "9:30",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "ACT",
+  "ref": "13:38",
+  "code": "JUDEBIBLE_EXCEPTION"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "ACT",
+  "ref": "13:39",
+  "code": "JUDEBIBLE_EXCEPTION"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "ACT",
+  "ref": "15:26",
+  "code": "KRV_INCLUDED_IN"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "ACT",
+  "ref": "19:40",
+  "code": "JUDEBIBLE_EXCEPTION"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "ACT",
+  "ref": "19:41",
+  "code": "JUDEBIBLE_EXCEPTION"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "ACT",
+  "ref": "24:17",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "ACT",
+  "ref": "24:18",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "ACT",
+  "ref": "24:19",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "ACT",
+  "ref": "24:20",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "ROM",
+  "ref": "1:8",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "ROM",
+  "ref": "1:9",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "ROM",
+  "ref": "1:10",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "ROM",
+  "ref": "1:11",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "ROM",
+  "ref": "3:25",
+  "code": "JUDEBIBLE_EXCEPTION"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "ROM",
+  "ref": "3:26",
+  "code": "JUDEBIBLE_EXCEPTION"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "ROM",
+  "ref": "7:8",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "ROM",
+  "ref": "7:9",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "ROM",
+  "ref": "7:10",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "ROM",
+  "ref": "7:11",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "ROM",
+  "ref": "9:2",
+  "code": "KRV_INCLUDED_IN"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "ROM",
+  "ref": "9:10",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "ROM",
+  "ref": "9:11",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "ROM",
+  "ref": "9:12",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "ROM",
+  "ref": "9:13",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "2CO",
+  "ref": "8:12",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "2CO",
+  "ref": "8:13",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "2CO",
+  "ref": "8:14",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "2CO",
+  "ref": "8:15",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "2CO",
+  "ref": "10:3",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "2CO",
+  "ref": "10:4",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "2CO",
+  "ref": "10:5",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "2CO",
+  "ref": "10:6",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "2CO",
+  "ref": "13:11",
+  "code": "VERSE_BOUNDARY_REVIEWED_HOLD"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "2CO",
+  "ref": "13:12",
+  "code": "VERSE_BOUNDARY_REVIEWED_HOLD"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "2CO",
+  "ref": "13:13",
+  "code": "VERSE_BOUNDARY_REVIEWED_HOLD"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "GAL",
+  "ref": "2:18",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "GAL",
+  "ref": "2:19",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "GAL",
+  "ref": "2:20",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "GAL",
+  "ref": "2:21",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "EPH",
+  "ref": "2:13",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "EPH",
+  "ref": "2:14",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "EPH",
+  "ref": "2:15",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "EPH",
+  "ref": "2:16",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "EPH",
+  "ref": "5:12",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "EPH",
+  "ref": "5:13",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "EPH",
+  "ref": "5:14",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "EPH",
+  "ref": "5:15",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "PHP",
+  "ref": "1:15",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "PHP",
+  "ref": "1:16",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "PHP",
+  "ref": "1:17",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "PHP",
+  "ref": "1:18",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "PHP",
+  "ref": "2:6",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "PHP",
+  "ref": "2:7",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "PHP",
+  "ref": "2:8",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "PHP",
+  "ref": "2:9",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "1TH",
+  "ref": "1:1",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "1TH",
+  "ref": "1:2",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "1TH",
+  "ref": "1:3",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "1TH",
+  "ref": "1:4",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "1TH",
+  "ref": "2:5",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "1TH",
+  "ref": "2:6",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "1TH",
+  "ref": "2:7",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "1TH",
+  "ref": "2:8",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "1TH",
+  "ref": "2:10",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "1TH",
+  "ref": "2:11",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "1TH",
+  "ref": "2:12",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "1TH",
+  "ref": "2:13",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "HEB",
+  "ref": "3:8",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "HEB",
+  "ref": "3:9",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "HEB",
+  "ref": "3:10",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "HEB",
+  "ref": "3:11",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "HEB",
+  "ref": "7:19",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "HEB",
+  "ref": "7:20",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "HEB",
+  "ref": "7:21",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "HEB",
+  "ref": "7:22",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "HEB",
+  "ref": "12:21",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "HEB",
+  "ref": "12:22",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "HEB",
+  "ref": "12:23",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "HEB",
+  "ref": "12:24",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "1PE",
+  "ref": "3:14",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "1PE",
+  "ref": "3:15",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "1PE",
+  "ref": "3:16",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "1PE",
+  "ref": "3:17",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "1JN",
+  "ref": "2:12",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "1JN",
+  "ref": "2:13",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "1JN",
+  "ref": "2:14",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "1JN",
+  "ref": "2:15",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "3JN",
+  "ref": "1:13",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "3JN",
+  "ref": "1:14",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "3JN",
+  "ref": "1:15",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "REV",
+  "ref": "2:26",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "REV",
+  "ref": "2:27",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "REV",
+  "ref": "2:28",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "REV",
+  "ref": "2:29",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "REV",
+  "ref": "12:17",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "REV",
+  "ref": "13:1",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "REV",
+  "ref": "13:2",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "REV",
+  "ref": "17:8",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "REV",
+  "ref": "17:9",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "REV",
+  "ref": "17:10",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ },
+ {
+  "corpus": "tagnt",
+  "book": "REV",
+  "ref": "17:11",
+  "code": "VERSE_BOUNDARY_DIFFERS"
+ }
+]

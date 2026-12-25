@@ -54,8 +54,14 @@ export default defineConfig({
         // 연구 노트용 한글 글꼴(본고딕·나눔명조·나눔손글씨)은 수 MB 라 미리 받지 않고,
         // 처음 쓸 때 받은 글자 묶음만 아래 runtimeCaching 으로 오프라인 저장한다.
         // (히브리어·헬라어 글꼴은 수십 KB 라 위 globPatterns 로 미리 저장)
-        globIgnores: ['**/noto-sans-kr-*', '**/nanum-myeongjo-*', '**/nanum-pen-script-*', '**/assets/mmd/**', '**/assets/KaTeX_*'],
+        // 원어 본문(public/original, 약 19MB)은 미리 받지 않고, 내보내기 · 원어 탐구 · 원어 보기에서 처음 읽은 책만 아래 runtimeCaching 으로 저장한다
+        globIgnores: ['**/original/**', '**/noto-sans-kr-*', '**/nanum-myeongjo-*', '**/nanum-pen-script-*', '**/assets/mmd/**', '**/assets/KaTeX_*'],
         runtimeCaching: [
+          {
+            urlPattern: ({ url, sameOrigin }) => sameOrigin && /\/original\/[^/]+(\/[^/]+)?\.json$/.test(url.pathname),
+            handler: 'StaleWhileRevalidate',
+            options: { cacheName: 'biblenote-original', expiration: { maxEntries: 80 }, cacheableResponse: { statuses: [200] } },
+          },
           {
             // Mermaid 묶음 — 처음 쓸 때 받은 것만 저장 (파일 이름에 내용 해시가 있어 바뀌면 새로 받는다)
             urlPattern: ({ url, sameOrigin }) => sameOrigin && /\/assets\/mmd\/[^/]+\.js$/.test(url.pathname),

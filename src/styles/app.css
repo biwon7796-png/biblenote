@@ -66,6 +66,11 @@ button { font: inherit; color: inherit; }
 }
 .tb-inner { height: var(--bar); display: flex; align-items: center; gap: 4px; padding: 0 12px 0 16px; }
 .tb-brand { display: flex; align-items: center; gap: 9px; margin-right: 14px; padding-right: 14px; border-right: 1px solid var(--rule); flex: none; }
+/* 브랜드 영역 = 홈으로 이동 (단추 기본 모양을 지워 기존 배치 그대로, 누르는 자리만 막대 높이에 가깝게 넓힌다) */
+button.tb-brand { position: relative; border-width: 0 1px 0 0; background: none; padding-top: 0; padding-bottom: 0; padding-left: 0; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.tb-brand::after { content: ''; position: absolute; inset: -9px 0 -9px -6px; }
+.tb-logo, .tb-wordmark { transition: opacity 0.15s; }
+.tb-brand:active .tb-logo, .tb-brand:active .tb-wordmark { opacity: 0.6; }
 .tb-logo { display: block; width: auto; height: 32px; }
 .tb-wordmark { display: flex; flex-direction: column; line-height: 1; }
 .tb-name { font-size: 18px; font-weight: 700; letter-spacing: 0.005em; color: var(--brand); }
@@ -456,7 +461,7 @@ button { font: inherit; color: inherit; }
 @media (max-width: 380px) {
   .tb-title { font-size: 15px; }
   .icon-btn { width: 31px; }
-  .tb-brand { margin-right: 4px; padding-right: 0; border-right: 0; }
+  button.tb-brand { margin-right: 4px; padding-right: 0; border-right: 0; }
   .tb-logo { height: 22px; }
 }
 /* 휴대전화: 장 제목이 잘리지 않게 — ? 단추는 설정 안 ‘사용 안내’ 로, 로고는 설정 → 정보에서 */
@@ -480,6 +485,7 @@ button { font: inherit; color: inherit; }
 
 /* 마우스가 있는 기기에서만 hover 표시 */
 @media (hover: hover) {
+  .tb-brand:hover:not(:active) .tb-logo, .tb-brand:hover:not(:active) .tb-wordmark { opacity: 0.78; }
   .tb-title:hover { background: rgba(0, 0, 0, 0.035); }
   .icon-btn:hover:not(:disabled) { background: rgba(0, 0, 0, 0.04); color: var(--ink); }
   .verse:hover .vnum, .vnum:focus-visible { color: var(--brand); }
@@ -536,3 +542,26 @@ button { font: inherit; color: inherit; }
   .save-status.s-saved::before, .save-status.s-saving::before { text-indent: 0; position: absolute; left: 0; content: '✓'; }
   .save-status.s-saving::before { content: '…'; }
 }
+
+/* 성경 주석 내보내기 (JBC) */
+.jbc-dialog {
+  width: min(560px, calc(100vw - 24px)); max-height: calc(100dvh - 32px); overflow: auto;
+  background: var(--paper); border-radius: 14px; padding: 16px 22px 20px; box-shadow: 0 20px 60px rgba(30, 20, 10, 0.25);
+  font-family: var(--ui); font-size: 14px;
+}
+.jbc-dialog fieldset { border: 0; border-top: 1px solid var(--rule); margin: 12px 0 0; padding: 10px 0 0; }
+.jbc-dialog legend { font-weight: 600; color: var(--brand); padding: 0 6px 0 0; }
+.jbc-scopes, .jbc-includes { display: flex; flex-wrap: wrap; gap: 6px 16px; }
+.jbc-range { display: flex; align-items: center; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+.jbc-range input { width: 64px; }
+.jbc-notes { max-height: 180px; overflow: auto; display: grid; gap: 4px; margin-top: 8px; }
+.jbc-more { margin-top: 12px; }
+.jbc-more label { display: grid; gap: 2px; margin-top: 6px; }
+.jbc-dialog .btn-row { margin-top: 16px; justify-content: flex-end; }
+
+/* ── 원어 보기 단추 (본문 위) ─────────────────────────────── */
+.io-opts { display: inline-flex; flex-wrap: wrap; justify-content: center; gap: 4px; margin: 8px 6px 0; vertical-align: middle; }
+.io-opt { border: 1px solid var(--rule); background: transparent; color: var(--ink-2); border-radius: 999px; padding: 3px 12px; font: inherit; font-size: 12.5px; cursor: pointer; }
+.io-opt:hover, .io-opt:focus-visible { border-color: currentColor; }
+.io-opt.on { color: var(--brand); border-color: color-mix(in srgb, var(--brand) 45%, transparent); background: color-mix(in srgb, var(--brand) 8%, transparent); }
+@media print { .io-opts, .io-bar { display: none !important; } }

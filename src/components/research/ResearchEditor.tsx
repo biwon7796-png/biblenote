@@ -20,6 +20,7 @@ const RichToolbar = lazy(() => editorModule().then((m) => ({ default: m.RichTool
 
 interface Props {
   note: StudyNote;
+  onObsidian?: () => void;
   num: number | null;
   color: string;
   refLabel: string;
@@ -340,6 +341,11 @@ export function ResearchEditor(p: Props) {
           {!!p.note.refs?.length && (
             <button type="button" onClick={() => (p.onUnlink(), setMenu(null))}>
               본문 연결만 해제
+            </button>
+          )}
+          {p.onObsidian && (
+            <button type="button" data-testid="rx-obsidian" onClick={() => (p.onObsidian?.(), setMenu(null))}>
+              Obsidian 저장
             </button>
           )}
           <button type="button" onClick={() => (p.onFullscreen(!p.fullscreen), setMenu(null))}>

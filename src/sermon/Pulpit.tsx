@@ -5,6 +5,7 @@ import { loadFonts, loadFontsIn } from '../editor/fonts';
 import { docVars, pageSize, PAPERS, pick, presetOf, PRESETS, SP_FONTS, type SermonFont, type SermonPaper, type SermonPrintOpts, type SermonPrintPrefs } from './print';
 import { plainToHtml, typeLabel, type Sermon } from './model';
 import './sermon.css';
+import { exportFileName } from '../lib/markdown';
 
 /**
  * 강단 보기 — 읽기 전용 원고. 편집 단추·연구 카드·메뉴 없음.
@@ -525,7 +526,7 @@ export async function exportSermon(s: Sermon, refLabel: (r: VerseRef[]) => strin
   }
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = `sermon-${(s.date || s.createdAt.slice(0, 10)).replace(/-/g, '')}.${kind}`;
+  a.download = exportFileName(s.title, '설교원고', kind);
   document.body.append(a);
   a.click();
   setTimeout(() => (a.remove(), URL.revokeObjectURL(a.href)), 1500);

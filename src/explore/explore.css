@@ -57,3 +57,59 @@
 
 /* 관주 묶음 (BN-PCR-001) — 주제 성구사전(.xp-topic)과 클래스를 나눠 둔다 */
 .xp-xrefs { display: flex; flex-direction: column; gap: 3px; }
+
+/* 원어 탐구 — 본문과 낱말 풀이 */
+.xo { display: flex; flex-direction: column; gap: 10px; color: var(--ink); }
+.xo p { margin: 0; }
+.xo-opts { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 13px; color: var(--ink-2); }
+.xo-opts label { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; cursor: pointer; }
+.xo-opts input { accent-color: var(--brand); width: 16px; height: 16px; margin: 0; }
+.xo-verse { display: flex; flex-direction: column; gap: 6px; }
+.xo-verse + .xo-verse { border-top: 1px solid var(--rule-strong); padding-top: 12px; }
+.xo-ref { margin: 0; font-size: 13.5px; font-weight: 600; display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: baseline; }
+.xo-ref span { font-size: 12px; font-weight: 400; color: var(--ink-2); }
+.xo-text { font-family: var(--orig), var(--serif); font-size: 19px; line-height: 1.75; overflow-wrap: anywhere; }
+.xo-text[dir='rtl'] { font-size: 22px; line-height: 1.9; text-align: right; }
+.xo-read { font-size: 13.5px; line-height: 1.6; color: var(--ink-2); overflow-wrap: anywhere; }
+.xo-tr { font-family: var(--orig), var(--serif); }
+.xo-words { list-style: none; margin: 4px 0 0; padding: 0; }
+.xo-word { border-top: 1px solid var(--rule); padding: 9px 0 8px; }
+.xo-top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; }
+.xo-orig { font-family: var(--orig), var(--serif); font-size: 21px; line-height: 1.6; }
+.xo-gloss { font-size: 14px; font-weight: 600; }
+.xo-facts { display: grid; grid-template-columns: 3.6em minmax(0, 1fr); gap: 2px 8px; margin: 2px 0 0; font-size: 13px; line-height: 1.55; }
+.xo-facts dt { color: var(--ink-2); font-size: 12px; line-height: 1.7; }
+.xo-facts dd { margin: 0; overflow-wrap: anywhere; }
+.xo-lemma { font-family: var(--orig), var(--serif); font-size: 16px; }
+.xo-code { font-size: 11.5px; color: var(--ink-2); }
+.xo-none { color: var(--ink-2); font-size: 12.5px; }
+.xo-tag { display: inline-block; font-size: 11.5px; line-height: 1.5; padding: 0 6px; border: 1px solid var(--rule-strong); border-radius: 5px; color: var(--ink-2); }
+dd .xo-tag { margin-left: 6px; }
+.xo-tag.warn { color: var(--brand); border-color: currentColor; }
+.xo-hold { padding: 8px 10px; border: 1px solid var(--rule-strong); border-radius: 8px; background: var(--surface); line-height: 1.6; }
+.xo-msg { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.xo-msg p { margin: 0; line-height: 1.6; }
+.xo-src { font-size: 12.5px; color: var(--ink-2); line-height: 1.6; overflow-wrap: anywhere; }
+.xo-src summary { cursor: pointer; min-height: 28px; }
+.xo-src p { margin: 4px 0 8px; }
+
+/* ── 본문 속 원어 보기 ─────────────────────────────────────
+   개인 필기(펜 색 글씨)와 달리 글자는 먹색, 고른 낱말의 풀이만 옅은 바탕 상자.
+   원어 줄은 한글 본문을 끌어 고르거나 복사할 때 섞이지 않는다 (user-select). */
+.io-bar { margin: 12px auto 0; max-width: 36em; font-size: 12.5px; line-height: 1.7; color: var(--ink-2); word-break: keep-all; }
+.io-bar .xo-src { text-align: left; }
+.io-bar .xo-src summary { text-align: center; }
+.io { margin: 0.1em 0 0.75em; line-height: 1.6; -webkit-user-select: none; user-select: none; }
+.io p { margin: 0; }
+.io-text { font-family: var(--orig), var(--serif); font-size: calc(var(--fs) * 0.95); line-height: 1.8; color: var(--ink); overflow-wrap: anywhere; }
+.io-text[dir='rtl'] { font-size: calc(var(--fs) * 1.12); line-height: 1.9; text-align: right; }
+.io-w { display: inline; border: 0; margin: 0; padding: 0.12em 0.08em; background: none; font: inherit; line-height: inherit; color: inherit; letter-spacing: inherit; border-radius: 5px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.io-w:focus-visible { outline: 2px solid var(--brand); outline-offset: 0; }
+.io-w.on { color: var(--brand); background: color-mix(in srgb, var(--brand) 9%, transparent); }
+@media (hover: hover) { .io-w:hover { background: color-mix(in srgb, var(--brand) 7%, transparent); } }
+.io-read { font-size: calc(var(--fs) * 0.76); color: var(--ink-2); overflow-wrap: anywhere; }
+.io-note { font-size: 12px; color: var(--ink-2); }
+.io-hold { font-size: 13px; color: var(--ink-2); word-break: keep-all; }
+.io-card { margin-top: 6px; padding: 8px 14px 10px; border-radius: 8px; background: color-mix(in srgb, var(--brand) 6%, transparent); color: var(--ink); -webkit-user-select: text; user-select: text; break-inside: avoid; }
+.io-card .xo-facts { font-size: 14px; }
+.io-card .xo-facts dt { font-size: 13px; }

@@ -6,6 +6,7 @@ import { AuthExpired, completeLogin, imageStorage, loadSession, logout as signOu
 import { AccountMismatch, CloudWiped, IDEA_SYNC_AVAILABLE, loadState, pendingCount, resetSyncMarks, saveState, syncOnce, type Api, type PushItem, type PushResult, type Scopes, type SyncReport, type SyncState } from './engine';
 import { cloudEntry, FAIL_TEXT, loadFails } from './imageIndex';
 import { cleanupCandidates, imageInfo, imagesChanged, imageWork, runCleanup, syncImages, type Cleanup, type ImageInfo } from './imageSync';
+import { backupFileName } from '../lib/markdown';
 
 export type SyncStatus = 'off' | 'consent' | 'syncing' | 'synced' | 'pending' | 'offline' | 'conflict' | 'error' | 'account' | 'expired';
 export const STATUS_LABEL: Record<SyncStatus, string> = {
@@ -338,7 +339,7 @@ export function useSync(p: { flush: () => void; onApplied: () => void; onIdeasAp
       if (!v) return;
       const a = document.createElement('a');
       a.href = URL.createObjectURL(new Blob([JSON.stringify(v, null, 2)], { type: 'application/json' }));
-      a.download = `biblenote-before-sync-${String((v as { exportedAt: string }).exportedAt).slice(0, 10)}.json`;
+      a.download = backupFileName('동기화전백업', 'json', new Date((v as { exportedAt: string }).exportedAt));
       document.body.append(a);
       a.click();
       setTimeout(() => (a.remove(), URL.revokeObjectURL(a.href)), 1500);

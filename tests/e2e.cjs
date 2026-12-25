@@ -322,7 +322,7 @@ const counts = (page) => page.evaluate(() => ({
   await check('JSON 백업 내려받기', async () => {
     const [dl] = await Promise.all([page.waitForEvent('download'), page.click('button:has-text("JSON 백업 내려받기")')]);
     backupPath = path.join(TMP, 'backup.json');
-    assert(/^biblenote-backup-\d{8}-\d{4}\.json$/.test(dl.suggestedFilename()), `파일명: ${dl.suggestedFilename()}`);
+    assert(/^BibleNote_전체백업_\d{8}_\d{6}\.json$/.test(dl.suggestedFilename()), `파일명: ${dl.suggestedFilename()}`);
     await dl.saveAs(backupPath);
     const b = JSON.parse(fs.readFileSync(backupPath, 'utf8'));
     assert(b.format === 'bible-study-notes-backup' && b.schemaVersion === 1, '형식');

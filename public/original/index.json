@@ -1,0 +1,364 @@
+{
+ "format": "bn-original/1",
+ "builtBy": "tools/original/build-original.mjs",
+ "krvSha256": "5b76e6372773aca94806042de7874d2ae9e1f45b581bf5d0f2b3d0fb12e93d49",
+ "corpora": {
+  "oshb": {
+   "name": "Open Scriptures Hebrew Bible (OSHB)",
+   "languages": [
+    "hbo",
+    "arc"
+   ],
+   "testament": "OT",
+   "version": "v.2.2",
+   "commit": "6a5db284c715c18b239422e57bb89684e6a19f00",
+   "releaseSha256": "02f8711a4bd6ee322e7009beae158a51a63ca61ec4e90250ae261149c616c399",
+   "source": "https://github.com/openscriptures/morphhb",
+   "reusedFrom": {
+    "repo": "biwon7796-png/JUDEBIBLE-context",
+    "commit": "f30755fb4deefdf3d911f285449dd55da56e7b24",
+    "path": "data/original-language",
+    "buildId": "fc4e2b338c78bc69",
+    "manifestVerified": true,
+    "referenceMap": "JBC_OL_REFMAP_v1"
+   },
+   "crossCheck": {
+    "morphhbCommit": "db6c5c9b46b8f39346f10915ddb1a70dcd429901",
+    "versesChecked": 23213,
+    "versesDiffering": 0
+   },
+   "text": "Westminster Leningrad Codex (WLC) — Public Domain",
+   "analysis": "OSHB lemma(Strong) · morphology — CC BY 4.0",
+   "license": "CC BY 4.0 (OSHB); WLC text Public Domain",
+   "attribution": "Original work of the Open Scriptures Hebrew Bible available at https://github.com/openscriptures/morphhb",
+   "changes": "개역한글 장절에 맞춰 재배열(JudeBible 검증 대응표), 책별 JSON. 낱말 · 원형 · 형태 표기는 바꾸지 않음.",
+   "fields": [
+    "surface (형태소 구분 / 포함)",
+    "lemma (Strong)",
+    "morph (OSHB, 첫 글자 H=히브리어 · A=아람어)",
+    "k=크티브(기록된 글자) · q=케레(읽는 글자), 없으면 일반 낱말"
+   ]
+  },
+  "tagnt": {
+   "name": "Translators Amalgamated Greek NT (TAGNT)",
+   "languages": [
+    "grc"
+   ],
+   "testament": "NT",
+   "commit": "5de0a47f35f0fc13dfe1430d104e5db8a4285f9c",
+   "files": {
+    "TAGNT Act-Rev - Translators Amalgamated Greek NT - STEPBible.org CC-BY.txt": "122040eeeaeba50d6abbf67b39cacaff687211bda69b080e5d53927c830d9968",
+    "TAGNT Mat-Jhn - Translators Amalgamated Greek NT - STEPBible.org CC-BY.txt": "d4c0c820fdf9f2b450c9f96ce6103d6875028affd2e44094d753f1329ca1fd85"
+   },
+   "source": "https://github.com/STEPBible/STEPBible-Data",
+   "textBasis": "TAGNT 낱말 가운데 THGNT(Tyndale House GNT, 판 표시 Tyn)에 있는 낱말을 읽기 본문으로 씀. 철자는 TAGNT 그대로.",
+   "license": "CC BY 4.0",
+   "attribution": "Data created by www.STEPBible.org based on work at Tyndale House Cambridge (CC BY 4.0) — https://STEPBible.github.io/STEPBible-Data",
+   "changes": "THGNT 낱말만 추림, NRSV 절 번호 그대로 개역한글 절에 잇고 KJV · NRSV 경계가 다른 절과 그 앞뒤 절은 잇지 않음(직접 대조한 절은 tools/original/nt-versification-reviewed.json), 음역 · 영어 · 스페인어 뜻풀이 · 이문 열을 뺌. 낱말 · Strong · 형태 · 원형은 바꾸지 않음.",
+   "fields": [
+    "surface",
+    "strong (dStrong)",
+    "morph (TAGNT/Robinson 계열)",
+    "lemma",
+    "o = THGNT 에서 낱말 순서가 다른 곳 (TAGNT 순서로 실음)"
+   ],
+   "excluded": [
+    "English (Berean Study Bible 기반)",
+    "Spanish",
+    "transliteration",
+    "meaning/spelling variants"
+   ]
+  }
+ },
+ "separation": "이 자료는 앱에서 쓰는 원어 본문입니다. WORBS 전문 연구의 학술 기준 판본(BHS · NA28)과 다르며, 그 기준을 바꾸지 않습니다. 사역 · 개인 원어 연구와도 분리됩니다.",
+ "stats": {
+  "oshb": {
+   "direct": 21129,
+   "offset": 1897,
+   "merge": 82,
+   "hold": 17,
+   "tokens": 306608,
+   "aramaic": 4948,
+   "rawMismatch": 0,
+   "rawChecked": 23213,
+   "krvIncluded": 21
+  },
+  "tagnt": {
+   "direct": 7787,
+   "hold": 146,
+   "absent": 16,
+   "tokens": 135136,
+   "orderDiffers": 176,
+   "kjvWord": 220,
+   "merge": 2,
+   "krvIncluded": 2,
+   "reviewed": 4
+  }
+ },
+ "files": {
+  "oshb/GEN.json": {
+   "sha256": "75ca6ef2b1366494e0d592d4c31bb99502e725d697eefbe1487e5f2a85a6f6a2",
+   "bytes": 836908
+  },
+  "oshb/EXO.json": {
+   "sha256": "cdac9d72cb2a8431fce396738e51550cb2f1773c2b225a6da0d2d64bd64792ea",
+   "bytes": 684327
+  },
+  "oshb/LEV.json": {
+   "sha256": "07833e7b3248615738e2be4060d22fcdfcd21be1bc482ae5e436c6ed2fb607c2",
+   "bytes": 486943
+  },
+  "oshb/NUM.json": {
+   "sha256": "a75521ac8cd5e7c787d859188df0a97d549c08eb3b3fca1a54152a98e102a5b6",
+   "bytes": 673959
+  },
+  "oshb/DEU.json": {
+   "sha256": "272d15dc3d363409584207e4e7975b8ac8c79fdbe247778bdba962bbe4fa72d5",
+   "bytes": 591081
+  },
+  "oshb/JOS.json": {
+   "sha256": "e22fc4b0342337565bd5a12434d706ed44b4fe29840f96bc82cf7e6f557fb996",
+   "bytes": 413228
+  },
+  "oshb/JDG.json": {
+   "sha256": "c0363727ca57eef56608b282923f62881e785d992751fcd60bc554cc39b7d81e",
+   "bytes": 405233
+  },
+  "oshb/RUT.json": {
+   "sha256": "b3aa75631357043e641989ac4a01c1101d3fbe187c2e412dac525a05387ca688",
+   "bytes": 53239
+  },
+  "oshb/1SA.json": {
+   "sha256": "a0c7b32ee7a835317cb74680414c8c09ad5d8a9ca3c1d647de138012357a7560",
+   "bytes": 543104
+  },
+  "oshb/2SA.json": {
+   "sha256": "33c89526f84357b325787ceabe089d2eeeff4108a9c741adaec973cdca6f4459",
+   "bytes": 451393
+  },
+  "oshb/1KI.json": {
+   "sha256": "8e78934700d72529b74d14edbfccec9d9b3d58cb1c5b33aaa9063aa238670ceb",
+   "bytes": 533756
+  },
+  "oshb/2KI.json": {
+   "sha256": "d67b89a8f00421e98e090a7beafd371b12ba0343addf8e01bcc5289852df75e4",
+   "bytes": 501988
+  },
+  "oshb/1CH.json": {
+   "sha256": "35e8a18942d264ef1da61af4b74d7a7bee980f887661567be7921dcdea081eff",
+   "bytes": 452800
+  },
+  "oshb/2CH.json": {
+   "sha256": "d9a9e3ccbdaf0e3d229463c832a9cfda017c079e28ffc4380602d13c9c5e156c",
+   "bytes": 559524
+  },
+  "oshb/EZR.json": {
+   "sha256": "9883cb215595156cb36b0c6b0bdcad85995809c287832dc285452e472bb14857",
+   "bytes": 159635
+  },
+  "oshb/NEH.json": {
+   "sha256": "ff5fc447652db518ee877cbe717d793159b1033632c0fdaad99e743240ac3b0a",
+   "bytes": 229538
+  },
+  "oshb/EST.json": {
+   "sha256": "58593c563f2529588292105ae494bcd19ffddec404c0f1b42e65a10fe2ad4f54",
+   "bytes": 127150
+  },
+  "oshb/JOB.json": {
+   "sha256": "79c90911a1a9d3cf046719db40d0b313cc018d7860dbf9049253e42bd31112d8",
+   "bytes": 354213
+  },
+  "oshb/PSA.json": {
+   "sha256": "a8c0ade72fa68e22481882543bc7b4f50b93b89422b889cc350340ce7df2faa0",
+   "bytes": 877300
+  },
+  "oshb/PRO.json": {
+   "sha256": "641b8ae94c023d36aee07cffc36e12b6a3e369bda09f6902ad660f952fcf0845",
+   "bytes": 291776
+  },
+  "oshb/ECC.json": {
+   "sha256": "296c284a1b7ebb67c69b2ee343e06476d71bbbccde456d10e40274cd3b2a6651",
+   "bytes": 120719
+  },
+  "oshb/SNG.json": {
+   "sha256": "fe9518090e92fdaf4ec2d59bf9b8d1a9cdde53e532f8874e9bf80feded4b1b85",
+   "bytes": 54118
+  },
+  "oshb/ISA.json": {
+   "sha256": "5db9ec4f760a6f5e21c8669bcb9d646c22895712a994a584cd7355cd720e2343",
+   "bytes": 701205
+  },
+  "oshb/JER.json": {
+   "sha256": "bc60e7c9929fd6f3e2e1a7d5ce383dcde1c5c7e7b158ee80f953ed08ce119aa2",
+   "bytes": 888706
+  },
+  "oshb/LAM.json": {
+   "sha256": "0cba3b52509621a9380bf14c764cdd16045c10fddacb3efcf95d0dbe23872e14",
+   "bytes": 65216
+  },
+  "oshb/EZK.json": {
+   "sha256": "e6ed7d775c17d3ba9dea59ad933d65471216f8127da681d81b41cfb0b34e4eba",
+   "bytes": 786899
+  },
+  "oshb/DAN.json": {
+   "sha256": "85108accd96d006e604c6545783ac61c335eedc807f6ce868ddcb244c08199f6",
+   "bytes": 254658
+  },
+  "oshb/HOS.json": {
+   "sha256": "f552fd05e7398bdb0485bc71a5b9e4e65f317564dc5493f4533b251d768a11a6",
+   "bytes": 99881
+  },
+  "oshb/JOL.json": {
+   "sha256": "4d52cba4a75adf45b19e5df180c77fdcbd16fb5d072b03ca2ed748659fc61dd4",
+   "bytes": 40558
+  },
+  "oshb/AMO.json": {
+   "sha256": "f8ce4d4963f52c1f04a84b2b80e57776cdb6fd0d3efab21191dca41fb23d06c6",
+   "bytes": 82998
+  },
+  "oshb/OBA.json": {
+   "sha256": "b0d100d37e38ac65637251a374d9eed195f0d8ab5fa4add8e5aa29d79ce8d929",
+   "bytes": 11871
+  },
+  "oshb/JON.json": {
+   "sha256": "22b4d478fee72c268f70e7b1db5d1126657f072e46154e0d034f0919fd6ec29d",
+   "bytes": 28586
+  },
+  "oshb/MIC.json": {
+   "sha256": "e07432ddfef4451366eb2b3599a8485279b5674084325b169e00750dff20543c",
+   "bytes": 58382
+  },
+  "oshb/NAM.json": {
+   "sha256": "4e2cdd4bb212ba11c185939d20db085aa74bf9ae1dac34be60c79696e48ed5a8",
+   "bytes": 24148
+  },
+  "oshb/HAB.json": {
+   "sha256": "894638554739f62981cceaee5ea2c600b57e1df4966e5cebf5e63adada4dd725",
+   "bytes": 27658
+  },
+  "oshb/ZEP.json": {
+   "sha256": "36973349119d06e6a0472f914df6f339f613965c941fb8b8d1125ff4ad2688f0",
+   "bytes": 31399
+  },
+  "oshb/HAG.json": {
+   "sha256": "1982ba8b45f9bc759a78b2ad014c03043803f7519cd6ee442d8d75776aa06a65",
+   "bytes": 24338
+  },
+  "oshb/ZEC.json": {
+   "sha256": "af8bed53070921e06d3696dfef9524cf2c4e558f43bd88fd1f2d8bdda2d6636e",
+   "bytes": 128923
+  },
+  "oshb/MAL.json": {
+   "sha256": "2ad1b64399095a94ccad121d6bc62d66155bbbdec594744f7174f9fb92602c18",
+   "bytes": 35674
+  },
+  "tagnt/MAT.json": {
+   "sha256": "d0a7d19c15adfb12495bb1978d79c567c7fe1bc59fbc7953c8e327c7f8deb2ce",
+   "bytes": 858543
+  },
+  "tagnt/MRK.json": {
+   "sha256": "e4bb15ae1ee2663cf0bc959c6c02a020a2c7bf476dfae464d69507a2e7e14176",
+   "bytes": 528859
+  },
+  "tagnt/LUK.json": {
+   "sha256": "c89ef5f2b38374c851b5f4ac11870679506c27fcb01f7e2275a78c217029f35c",
+   "bytes": 912629
+  },
+  "tagnt/JHN.json": {
+   "sha256": "caebcf582a192e23afb3a7accd5b023f2fa65655b3b4c35c02c6303a5528cb07",
+   "bytes": 717318
+  },
+  "tagnt/ACT.json": {
+   "sha256": "1dc0794549f2d722215e1ff9258911d4c936c437252f43e42e9a275c12d5fc39",
+   "bytes": 862749
+  },
+  "tagnt/ROM.json": {
+   "sha256": "c03041f3c1aae3ee47b9a7dfc0794dfd7405d160bcd63716164577c244da03eb",
+   "bytes": 320611
+  },
+  "tagnt/1CO.json": {
+   "sha256": "0d3794db733ce7e0557cb35ce14d85db58445ccf6012e5ca797765217929c57b",
+   "bytes": 315527
+  },
+  "tagnt/2CO.json": {
+   "sha256": "400a3a4b9749a932e43a27506d5a3108e5218a3f21e24ca4e8acb06e37fdfce5",
+   "bytes": 202975
+  },
+  "tagnt/GAL.json": {
+   "sha256": "72f873a8a8107d4b0028aba01ebbae2463645f97002cd6cded1ad8217af6ef81",
+   "bytes": 102142
+  },
+  "tagnt/EPH.json": {
+   "sha256": "636d4735296ae89250cf98cf67853862b02bab65a829f1d48e64925ff642b02f",
+   "bytes": 107709
+  },
+  "tagnt/PHP.json": {
+   "sha256": "e8956ebffb5b775097f52581628138e9b22bd807b06fcb630aa9faf46d014593",
+   "bytes": 71849
+  },
+  "tagnt/COL.json": {
+   "sha256": "091cfa1a804f47301ebc985af27cce0d15dfc105756c0a7943091f1ab0ef5e9e",
+   "bytes": 73525
+  },
+  "tagnt/1TH.json": {
+   "sha256": "e3d427d504fff42d98489669c25dd31ecad969a2d463790cc19e3017adabfccd",
+   "bytes": 60329
+  },
+  "tagnt/2TH.json": {
+   "sha256": "d368af08c19814c566d849f44a583f858d7c05d1e63118b99d5f4ebec31c17f4",
+   "bytes": 38102
+  },
+  "tagnt/1TI.json": {
+   "sha256": "9cdd9f92c09b502915874963e20777da256296d9a57f7c0339b5143794988bba",
+   "bytes": 78170
+  },
+  "tagnt/2TI.json": {
+   "sha256": "5fa83c3bdd95f5f7a4f28e1e76b690c1ff90d1cf86576d9134f7eeb64804c797",
+   "bytes": 59867
+  },
+  "tagnt/TIT.json": {
+   "sha256": "3f5a7d547fdc961b699eafac51497044e272ae88a2f87a5a645cdd4a88f460b5",
+   "bytes": 32540
+  },
+  "tagnt/PHM.json": {
+   "sha256": "ac2830e51330ad25696b21cd89db7b73177d52ab6a025b417c12308ad197edcd",
+   "bytes": 15640
+  },
+  "tagnt/HEB.json": {
+   "sha256": "0d63f960ec0dec03d28305ee207701dfd1a34856cb6a221991d4abc1da684c90",
+   "bytes": 230976
+  },
+  "tagnt/JAS.json": {
+   "sha256": "05ff80f92be706ec79e30022b0f03670cc684930275fefe33d85b4f36865d574",
+   "bytes": 82445
+  },
+  "tagnt/1PE.json": {
+   "sha256": "c68d8eccffb1b4a4d437d0968293d9d52d38666151c74fb01b95fd06440ea3aa",
+   "bytes": 78181
+  },
+  "tagnt/2PE.json": {
+   "sha256": "af9b3a80b0888492a100a0d064ccab855305b638b5356f156ddea2796c4145c0",
+   "bytes": 53185
+  },
+  "tagnt/1JN.json": {
+   "sha256": "beca06eb6d1e76aa50ab495755ee3392ef48c0356f37c2d60dace1c8132c4f8c",
+   "bytes": 92338
+  },
+  "tagnt/2JN.json": {
+   "sha256": "7de55c0c443f2b20daa05cd9e10b082db7b51afb1f95cb55c889d8287fa93fbc",
+   "bytes": 11126
+  },
+  "tagnt/3JN.json": {
+   "sha256": "6a4ae3b4d86f6033cf91825be2d40d39251a5ada27ec564571c2e06b754786a4",
+   "bytes": 9403
+  },
+  "tagnt/JUD.json": {
+   "sha256": "5a0d308cc6a5b65a1a26a5257c4f52e795ac4571b52a9f34d37e3e36456c91a1",
+   "bytes": 22284
+  },
+  "tagnt/REV.json": {
+   "sha256": "73c387dd5b74882acdb97a9919fa7c8ddba06cb00bbae62a5b83225a7b2e1ac6",
+   "bytes": 432841
+  }
+ }
+}
