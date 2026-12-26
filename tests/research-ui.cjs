@@ -158,10 +158,10 @@ const notes = (p) => p.evaluate(() => new Promise((res) => { const r = indexedDB
   });
   await check('답변 기록: 기존 노트 구조 · 방법론 원문은 노트와 저장소에 없음', async () => {
     const before = await notes(p);
-    await p.click('.xp-ai-answer summary');
+    await p.click('.xp-ai-open');
     await p.click('.xp-ai-editor .ProseMirror[aria-label="AI 답변"]');
     await p.keyboard.insertText('[합성 답변] 목자 되신 여호와');
-    await p.click('.xp-ai-answer button:has-text("새 연구 노트로 기록")');
+    await p.click('.xp-ai-answer button:has-text("연구 노트로 저장")');
     await p.waitForSelector('.rx-editor');
     await p.waitForTimeout(900);
     const n = (await notes(p)).find((x) => !before.some((y) => y.id === x.id));

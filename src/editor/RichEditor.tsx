@@ -26,7 +26,8 @@ import { DEFAULT_SIZE, FONTS, HIGHLIGHTS, LINE_HEIGHTS, SIZES, SPACINGS, TEXT_CO
 import { NodeSelection } from '@tiptap/pm/state';
 import { Popover } from '../components/Popover';
 import { loadFonts, loadFontsIn } from './fonts';
-import { cleanPastedHtml, pickSource, textToHtml, type PasteMode, type PasteSource } from './paste';
+import { closeHistory } from '@tiptap/pm/history';
+import { cleanPastedHtml, looksMarkdown, openFence, pickSource, rawMarkdownHtml, rawMarkdownLine, textToHtml, type PasteMode, type PasteSource } from './paste';
 import { findTextRange, linkifyPlain, safeHref } from './sourceLink';
 import { applyFormat, captureFormat, type Painted } from './painter';
 import { BnImage } from './image-node';
@@ -39,6 +40,10 @@ export interface RichEditorHandle {
   focus: () => void;
   /** 본문에서 출처 글자를 찾아 링크를 건다 (출처 목록의 ‘링크 입력’). 찾지 못하면 false */
   linkText: (label: string, href: string) => boolean;
+  /** 앱의 붙여넣기 단추: 클립보드에서 읽은 것을 문서 끝에 — Ctrl+V · 길게 눌러 붙여넣기와 같은 처리기를 지난다. 넣은 것이 없으면 false */
+  paste: (data: DataTransfer) => boolean;
+  /** 글자로 남은 Markdown(제목 # · 표)을 서식으로 바꾼다 (한 번에 되돌릴 수 있음) */
+  formatMarkdown: () => void;
 }
 interface EditorProps {
   rich?: string;
@@ -49,6 +54,8 @@ interface EditorProps {
   onRelease: (ed: Editor) => void;
   /** 붙여넣을 때 처음 고르는 방식 (기본: 원본 서식). 붙인 뒤 방식 단추로 바꿀 수 있다 */
   pasteMode?: Exclude<PasteMode, 'text'>;
+  /** 붙여넣은 글자 원문 (바꾸기 전 그대로) */
+  onPasted?: (text: string) => void;
   /** 편집 영역 이름 (화면 읽기 프로그램 · 기본: 연구 노트 내용) */
   label?: string;
   /** 위키 링크([[ 로 다른 연구 노트 연결) — 없으면 링크 표시는 읽기만 */
@@ -59,6 +66,37 @@ interface EditorProps {
 
 /** 편집기 DOM 에 붙은 Tiptap 편집기 (붙여넣기 처리기는 처음 한 번 만들어지므로 그때의 변수 대신 이것을 쓴다) */
 const edOf = (view: Editor['view']) => (view.dom as unknown as { editor: Editor }).editor;
+
+/** 붙여넣기 이벤트로 보낸다 → handlePaste 한 곳이 모두 처리한다 */
+const sendPaste = (view: Editor['view'], clipboardData: DataTransfer) => void view.dom.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }));
+/** Markdown 원문이 글자로 남은 구간 (이어진 문단 · 코드 블록). 굵게와 링크는 기호로 되돌려 잃지 않게 한다 */
+function rawRun(doc: Editor['state']['doc']): { from: number; to: number; text: string } | null {
+  const runs: { from: number; to: number; text: string; raw: boolean }[] = [];
+  let open = false;
+  doc.forEach((node, pos) => {
+    const code = node.type.name === 'codeBlock' && /^(markdown|md)$/i.test(node.attrs.language ?? '');
+    if (node.type.name !== 'paragraph' && !code) return void (open = false);
+    let t = code ? node.textContent : '';
+    if (!code)
+      node.forEach((c) => {
+        if (!c.isText) return void (t += '\n');
+        const has = (n: string) => c.marks.find((m) => m.type.name === n);
+        let s = c.text ?? '';
+        if (has('code')) s = `\`${s}\``;
+        if (has('bold')) s = `**${s}**`;
+        if (has('italic')) s = `*${s}*`;
+        const href = has('link')?.attrs.href;
+        if (href && href !== s) s = `[${s}](${href})`;
+        t += s;
+      });
+    const raw = code || t.split('\n').some(rawMarkdownLine);
+    const last = runs[runs.length - 1];
+    if (open) Object.assign(last, { to: pos + node.nodeSize, text: `${last.text}\n${t}`, raw: last.raw || raw });
+    else runs.push({ from: pos, to: pos + node.nodeSize, text: t, raw });
+    open = true;
+  });
+  return runs.find((r) => r.raw) ?? null;
+}
 
 /** 연구 노트 한 개의 편집 영역 */
 export const RichEditor = forwardRef<RichEditorHandle, EditorProps>(function RichEditor(p, ref) {
@@ -122,15 +160,32 @@ export const RichEditor = forwardRef<RichEditorHandle, EditorProps>(function Ric
     // 저장된 HTML 의 공백(두 칸 띄움·탭·공백만 있는 줄)을 접지 않고 그대로 읽는다
     parseOptions: { preserveWhitespace: 'full' },
     editorProps: {
+      handleDOMEvents: {
+        // 휴대폰 키보드의 클립보드 단추는 붙여넣기 이벤트 없이 글을 한꺼번에 입력한다 → 여러 줄의 Markdown 이면 붙여넣기와 같은 처리로
+        beforeinput: (view, event) => {
+          const e = event as InputEvent;
+          const text = e.data ?? e.dataTransfer?.getData('text/plain') ?? '';
+          if (pasting.current || !e.cancelable || !/^insert(Text|CompositionText|ReplacementText)$/.test(e.inputType) || !text.includes('\n') || !looksMarkdown(openFence(text))) return false;
+          e.preventDefault();
+          const dt = new DataTransfer();
+          dt.setData('text/plain', text);
+          sendPaste(view, dt);
+          return true;
+        },
+      },
       handlePaste: (view, event) => {
-        const html = event.clipboardData?.getData('text/html') ?? '';
+        let html = event.clipboardData?.getData('text/html') ?? '';
         const raw = event.clipboardData?.getData('text/plain') ?? '';
         // Shift 를 누른 붙여넣기(텍스트만)·편집기 안 복사는 기본 동작 그대로
         if (pasting.current || (view as unknown as { input?: { shiftKey?: boolean } }).input?.shiftKey || /data-pm-slice/.test(html)) return false;
         // 렌더링용 CSS 가 글자로 섞여 온 경우(일부 웹페이지 복사) 그 부분만 뺀다 — Mermaid 원본 코드가 함께 왔으면 그림은 그 코드로 그린다
         const hasFence = /^\s*```\s*mermaid\b/im.test(raw);
         // (Mermaid 코드가 있으면 그림 처리 단계에서 그 그림의 글자를 알고 정리하므로 여기서는 그대로 둔다)
-        const text = hasFence ? raw : cleanDiagramText(raw, false).text;
+        const plain = hasFence ? raw : cleanDiagramText(raw, false).text;
+        cb.current.onPasted?.(raw);
+        // 답변을 감싼 ```markdown 울타리를 걷고, 겉만 HTML 이면 글자(Markdown)를 쓴다. ‘텍스트만’ 에는 원문(plain)을 쓴다
+        const text = openFence(plain);
+        if (rawMarkdownHtml(html, text)) html = '';
         const clip = { rawText: raw, types: [...(event.clipboardData?.types ?? [])] };
         // 1. 클립보드의 실제 그림 파일 (화면 캡처 · 이미지 복사). 글자가 함께 있는 HTML(Word 등은 선택 영역 그림을 덧붙임)이면 HTML 을 쓴다
         const files = imageFilesOf(event.clipboardData);
@@ -143,13 +198,13 @@ export const RichEditor = forwardRef<RichEditorHandle, EditorProps>(function Ric
         // 2'. HTML 에는 그림 정보 없이 렌더링 CSS 글자만 왔는데 글자(text/plain)에 Mermaid 원본 코드가 있으면 → 원본 코드로 그린다
         if (html && hasFence && !/<svg\b/i.test(html) && !/language-mermaid|\bmermaid\b[^>]*>\s*(graph|flowchart|sequenceDiagram)/i.test(html) && hasDiagramCss(htmlText)) {
           event.preventDefault();
-          void pasteMedia(view, mdToHtml(text), text, 'markdown', true, { ...clip, raw: html });
+          void pasteMedia(view, mdToHtml(text), plain, 'markdown', true, { ...clip, raw: html });
           return true;
         }
         // 2~4. 문서 속 그림 · SVG 다이어그램 · Mermaid 코드 → 저장한 뒤 붙여넣기 (비동기)
         if (needsMedia(html, text)) {
           event.preventDefault();
-          void pasteMedia(view, html || mdToHtml(text), text, html ? 'html' : 'markdown', true, clip);
+          void pasteMedia(view, html || mdToHtml(text), plain, html ? 'html' : 'markdown', true, clip);
           return true;
         }
         // 구조를 더 잘 지키는 쪽: 구조 있는 HTML → 그대로, 아니면 Markdown 글자 → 문서 구조로, 둘 다 아니면 기본 동작
@@ -166,11 +221,11 @@ export const RichEditor = forwardRef<RichEditorHandle, EditorProps>(function Ric
             }
             return true;
           }
-          if (text === raw) return false;
+          if (plain === raw) return false;
           // 새어 나온 CSS 를 뺀 글자로 기본 붙여넣기
           pasting.current = true;
           try {
-            view.pasteText(text);
+            view.pasteText(plain);
           } finally {
             pasting.current = false;
           }
@@ -184,7 +239,7 @@ export const RichEditor = forwardRef<RichEditorHandle, EditorProps>(function Ric
         } finally {
           pasting.current = false;
         }
-        rememberPaste(view, from, src.html, text, mode, src.kind);
+        rememberPaste(view, from, src.html, plain, mode, src.kind);
         return true;
       },
       // 그림 파일 끌어 놓기 (편집기 안에서 그림을 옮기는 것은 기본 동작)
@@ -315,6 +370,23 @@ export const RichEditor = forwardRef<RichEditorHandle, EditorProps>(function Ric
         const r = findTextRange(editor.state.doc, label);
         if (!r) return false;
         return editor.chain().setTextSelection(r).setLink({ href: href.trim() }).run();
+      },
+      paste: (data) => {
+        if (!editor || !editor.isEditable || !data.types.length) return false;
+        // 이미 쓴 글은 지우지 않고 그 뒤에 새 문단으로 붙인다
+        if (!editor.isEmpty) editor.chain().insertContentAt(editor.state.doc.content.size, { type: 'paragraph' }).setTextSelection(editor.state.doc.content.size + 1).run();
+        const before = editor.state.doc;
+        sendPaste(editor.view, data);
+        return editor.state.doc !== before || needsMedia(data.getData('text/html'), openFence(data.getData('text/plain'))) || data.files.length > 0;
+      },
+      formatMarkdown: () => {
+        if (!editor || !editor.isEditable) return;
+        const run = rawRun(editor.state.doc);
+        if (!run) return;
+        editor.view.dispatch(closeHistory(editor.state.tr)); // 되돌리면 바꾸기 전 글자로 (글까지 사라지지 않게)
+        const mode = cb.current.pasteMode ?? 'keep';
+        const html = mdToHtml(openFence(run.text));
+        editor.chain().insertContentAt({ from: run.from, to: run.to }, cleanPastedHtml(html, mode)).run();
       },
     }),
     [editor],

@@ -9,7 +9,7 @@
  * 지원하지 않는 서식(pt 단위 크기, 낯선 글꼴, 표·그림·링크 등)은 억지로 바꾸지 않고 글자만 남긴다.
  * 결과는 편집기 스키마로 다시 걸러지고, 저장할 때 sanitizeRich() 를 한 번 더 거친다 → 스크립트·이벤트·외부 주소는 남지 않는다.
  */
-import { marked } from 'marked';
+import { Marked } from 'marked';
 import { normColor } from './format';
 import { linkifyBody } from './sourceLink';
 
@@ -25,6 +25,8 @@ export function looksMarkdown(text: string): boolean {
   const tableSep = lines.some((l) => /^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)+\|?\s*$/.test(l));
   let signals = 0;
   if (lines.some((l) => /^#{1,6}\s+\S/.test(l))) signals++;
+  // ‘## 제목’ 아래에 글이 있으면 그것만으로도 Markdown (‘# ’ 하나는 다른 뜻일 수 있어 세지 않는다)
+  if (lines.some((l, i) => /^#{2,6}\s+\S/.test(l) && lines.slice(i + 1).some((x) => x.trim()))) signals++;
   if (tableSep) signals += 2;
   if (lines.some((l) => /^\s*```/.test(l))) signals++;
   if (lines.some((l) => /^\s*([-*+]|\d+[.)])\s+\S/.test(l))) signals++;
@@ -91,6 +93,53 @@ export function normalizeTableText(text: string): string {
   return result;
 }
 
+const FENCE = /^\s{0,3}(`{3,}|~{3,})\s*([\w+-]*)\s*$/;
+/**
+ * AI 가 답변(또는 그 일부)을 ```markdown 코드 블록에 담아 준 경우 → 울타리만 걷어 문서로 읽는다. 다른 언어의 코드 블록은 그대로.
+ * 언어 표시가 없는 울타리는 글 전체를 감쌌고 표나 ‘제목 + 굵게’ 가 있을 때만 (주석 # 이 있는 코드와 헷갈리지 않게).
+ */
+export function openFence(text: string): string {
+  if (!/^\s{0,3}(```|~~~)/m.test(text)) return text;
+  const lines = text.replace(/\r\n?/g, '\n').split('\n');
+  const first = lines.findIndex((l) => l.trim());
+  const out: string[] = [];
+  let changed = false;
+  for (let i = 0; i < lines.length; i++) {
+    const m = FENCE.exec(lines[i]);
+    if (!m) { out.push(lines[i]); continue; }
+    // 짝이 되는 닫는 줄: 안쪽 코드 블록(여는 줄에 언어가 있음)은 건너뛴다. 답변이 잘려 닫는 줄이 없으면 끝까지
+    let depth = 1;
+    let end = i + 1;
+    for (; end < lines.length; end++) {
+      const x = FENCE.exec(lines[end]);
+      if (!x || x[1][0] !== m[1][0]) continue;
+      if (x[2]) depth++;
+      else if (depth > 1) depth--;
+      else if (x[1].length >= m[1].length) break;
+    }
+    const inner = lines.slice(i + 1, end);
+    const whole = i === first && !lines.slice(end + 1).some((l) => l.trim());
+    const body = inner.join('\n');
+    const isDoc = /^(markdown|md)$/i.test(m[2]) || (!m[2] && whole && looksMarkdown(body) && (inner.some((l) => SEP_ROW.test(l)) || (/^#{1,6}\s+\S/m.test(body) && /\*\*[^*\n]+\*\*/.test(body))));
+    if (isDoc) { out.push('', ...inner, ''); changed = true; }
+    else out.push(...lines.slice(i, end + 1));
+    i = end;
+  }
+  return changed ? out.join('\n').trim() : text;
+}
+
+/** 글자 줄에 아직 바뀌지 않은 Markdown 기호(제목 # · 표 구분줄)가 남아 있는가 */
+export const rawMarkdownLine = (l: string) => /^\s{0,3}#{1,6}\s+\S/.test(l) || SEP_ROW.test(l);
+/** 겉만 HTML 인 클립보드: 태그는 줄바꿈뿐이고 Markdown 원문이 글자로 들어 있다 (일부 휴대폰 앱의 복사) */
+export function rawMarkdownHtml(html: string, text: string): boolean {
+  if (!html || /<(table|h[1-6])\b/i.test(html) || !looksMarkdown(text)) return false;
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  doc.querySelectorAll('pre, code, style, script').forEach((x) => x.remove());
+  doc.querySelectorAll('br').forEach((x) => x.replaceWith('\n'));
+  doc.querySelectorAll('p, div, li, blockquote').forEach((x) => x.append('\n'));
+  return (doc.body.textContent ?? '').split('\n').some(rawMarkdownLine);
+}
+
 /** HTML 이 <pre> 코드 블록뿐이고(표·제목·목록 없음, 그 밖의 글 없음) 그 안에 Markdown 표가 있으며 글자(text/plain)도 Markdown 인가 */
 function markdownOnlyInPre(html: string, text: string): boolean {
   if (!/<pre\b/i.test(html) || /<(table|h[1-6]|ul|ol|blockquote|hr|figure)\b/i.test(html)) return false;
@@ -108,7 +157,8 @@ function markdownOnlyInPre(html: string, text: string): boolean {
  *  - 그 밖에는 HTML (없으면 null → 편집기 기본 글자 붙여넣기)
  */
 export function pickSource(html: string, text: string): { html: string; kind: PasteSource } | null {
-  text = normalizeTableText(text);
+  text = normalizeTableText(openFence(text));
+  if (rawMarkdownHtml(html, text)) return { html: mdToHtml(text), kind: 'markdown' };
   if (html && STRUCT.test(html)) {
     // Markdown 표 원문이 코드 블록(<pre>)에만 담겨 온 경우(AI 의 ‘코드 복사’) → 글자(Markdown)로 표를 만든다
     if (markdownOnlyInPre(html, text)) return { html: mdToHtml(text), kind: 'markdown' };
@@ -118,9 +168,43 @@ export function pickSource(html: string, text: string): { html: string; kind: Pa
   if (html) return { html, kind: 'html' };
   return null;
 }
-/** Markdown → HTML (GFM 표·목록·인용·코드·구분선). 결과는 아래 정리와 편집기 스키마·저장 정제를 거친다 */
+// 각주: 본문의 [^1] 은 위첨자, ‘[^1]: 설명’ 은 그 자리의 문단으로. 설명이 있는 번호만 바꾼다
+let notes = new Set<string>();
+const NOTE = /^ {0,3}\[\^([^\]\s]{1,40})\]:[ \t]*([^\n]*(?:\n(?![ \t]*\n| {0,3}\[\^[^\]\s]+\]:)[^\n]+)*)(?:\n+|$)/;
+const escId = (t: string) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+const marked = new Marked({
+  gfm: true,
+  breaks: false,
+  extensions: [
+    {
+      name: 'noteText',
+      level: 'block',
+      start: (src) => src.match(/^ {0,3}\[\^[^\]\s]+\]:/m)?.index,
+      tokenizer(src) {
+        const m = NOTE.exec(src);
+        return m ? { type: 'noteText', raw: m[0], id: m[1], tokens: this.lexer.inlineTokens(m[2].replace(/\n\s*/g, ' ')) } : undefined;
+      },
+      renderer(t) {
+        return `<p><sup>${escId(t.id)}</sup> ${this.parser.parseInline(t.tokens ?? [])}</p>\n`;
+      },
+    },
+    {
+      name: 'noteRef',
+      level: 'inline',
+      start: (src) => src.match(/\[\^/)?.index,
+      tokenizer(src) {
+        const m = /^\[\^([^\]\s]{1,40})\]/.exec(src);
+        return m && notes.has(m[1]) ? { type: 'noteRef', raw: m[0], id: m[1] } : undefined;
+      },
+      renderer: (t) => `<sup>${escId(t.id)}</sup>`,
+    },
+  ],
+});
+/** Markdown → HTML (GFM 표·목록·인용·코드·구분선·각주). 결과는 아래 정리와 편집기 스키마·저장 정제를 거친다 */
 export function mdToHtml(md: string): string {
-  const html = marked.parse(md.replace(/\r\n?/g, '\n'), { async: false, gfm: true, breaks: false }) as string;
+  const src = md.replace(/\r\n?/g, '\n');
+  notes = new Set([...src.matchAll(/^ {0,3}\[\^([^\]\s]{1,40})\]:/gm)].map((m) => m[1]));
+  const html = marked.parse(src, { async: false }) as string;
   return fixCjkEmphasis(html);
 }
 /**
@@ -269,6 +353,13 @@ export function cleanPastedHtml(html: string, mode: PasteMode): string {
   // 안쪽부터 바꿔야 바깥 요소를 바꿀 때 안쪽 결과가 그대로 남는다
   const els = [...body.querySelectorAll<HTMLElement>('*')].reverse().filter((el) => !inFig(el));
   for (const el of els) normalizeEl(el, mode);
+  // 편집기의 제목은 3단계까지 — 더 작은 제목은 가져오기 · 저장과 같이 3단계로 (문단이 되어 제목이 사라지지 않게)
+  body.querySelectorAll('h4, h5, h6').forEach((h) => {
+    const n = doc.createElement('h3');
+    for (const a of [...h.attributes]) n.setAttribute(a.name, a.value);
+    n.append(...h.childNodes);
+    h.replaceWith(n);
+  });
   // 머리글 칸이 없는 표에서 첫 줄이 모두 굵은 글자면 머리글 줄로 (Gemini·웹 표)
   body.querySelectorAll('table').forEach((t) => {
     if (t.querySelector('th')) return;
