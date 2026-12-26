@@ -6,16 +6,22 @@ import { RM, heldPack, holdPack, passagesOf, type Pack, type Request } from './i
 
 export interface Prepared {
   text: string;
+  /** 본문이 길 때 이어서 보낼 메시지 */
+  rest: string[];
   /** 연구 노트에 남길 요약 — 요청문 전문(개인 방법론 포함 가능)은 노트에 넣지 않는다 */
   record: string[];
   title: string;
   personal: boolean;
 }
 type Line = VerseRef & { text: string };
-const MAX = 40;
+/** 함께 볼 본문의 한도 (고른 본문에는 한도가 없다) */
+const MAX = 200;
 const all = RM.catalog('biblenote');
 const methods = all.filter((m) => !m.separate);
 const worbs = all.find((m) => m.separate)!;
+const scopes = RM.SCOPES.filter((s) => s.app === 'biblenote' && s.status === 'ready');
+const chapterOf = (r: VerseRef) => `${r.book}.${r.chapter}`;
+const labelOf = (id: string | null) => scopes.find((s) => s.id === id)?.label ?? '';
 const cats = [...new Set(methods.map((m) => m.cat))];
 
 /** 전문 연구: 유형 고르기 · 조합 · 개인 방법론. 요청문만 만들고, 복사와 답변 기록은 기존 AI 칸이 맡는다. */
@@ -30,6 +36,12 @@ export function ResearchPicker(p: {
   const [ids, setIds] = useState<string[]>([]);
   const [depth, setDepth] = useState('');
   const [format, setFormat] = useState('');
+  const [density, setDensity] = useState('');
+  const [scope, setScope] = useState('');
+  const [length, setLength] = useState('');
+  const [focus, setFocus] = useState('');
+  /** 고른 절이 있는 장의 본문 전체 — 화면에 열린 장이 아니어도 빠짐없이 넣고, 장 전체를 골랐는지도 안다 */
+  const [chapters, setChapters] = useState<Record<string, Line[]>>({});
   const [extra, setExtra] = useState('');
   const [more, setMore] = useState(false);
   const [refText, setRefText] = useState('');
@@ -39,6 +51,23 @@ export function ResearchPicker(p: {
   const [packMsg, setPackMsg] = useState('');
   const file = useRef<HTMLInputElement>(null);
 
+  const need = [...new Set(p.refs.map(chapterOf))].join();
+  useEffect(() => {
+    let on = true;
+    void Promise.all(
+      need.split(',').map(async (k) => {
+        const [book, c] = k.split('.');
+        return [k, await versesForRange(p.translationId, { book, c1: Number(c) }, p.index)] as const;
+      }),
+    )
+      .then((xs) => on && setChapters(Object.fromEntries(xs)))
+      .catch(() => {}); // 읽지 못하면 빠진 절을 요청문과 화면에 밝힌다 (엔진)
+    return () => void (on = false);
+  }, [need, p.translationId, p.index]);
+  const wholeChapter = !need.includes(',') && (chapters[need]?.length ?? 0) > 0 && new Set(p.refs.map((r) => r.verse)).size === chapters[need].length;
+  const fits: Record<string, boolean> = { 'bn-word': !!(p.words || focus.trim()), 'bn-verse': true, 'bn-unit': true, 'bn-chapter': wholeChapter, 'bn-compare': added.length > 0 || need.includes(',') };
+  const scp = (scope && fits[scope] && scope) || (wholeChapter && !p.words && !added.length ? 'bn-chapter' : '');
+
   const testaments = new Set([...p.refs, ...added].map((r) => p.index.books.find((b) => b.id === r.book)?.testament));
   const suffix = (lang?: string) => (lang === 'he' && !testaments.has('OT') ? ' (구약 본문 필요)' : lang === 'grc' && !testaments.has('NT') ? ' (신약 본문 필요)' : '');
   const usable = (k: string) => !!RM.FORMATS[k]?.save.biblenote && (!RM.FORMATS[k].needs || RM.FORMATS[k].needs!.some((id) => ids.includes(id)));
@@ -47,30 +76,33 @@ export function ResearchPicker(p: {
   const { state, made } = useMemo(() => {
     if (!ids.length) return { state: null, made: null };
     const refs = [...p.refs, ...added];
-    const several = new Set(refs.map((r) => r.book)).size > 1;
-    const line = (r: VerseRef, text: string) => `${several ? `${p.index.books.find((b) => b.id === r.book)?.name ?? r.book} ` : ''}${r.chapter}:${r.verse} ${text}`;
-    const cut = (rs: VerseRef[], text: (r: VerseRef, i: number) => string) => [...rs.slice(0, MAX).map((r, i) => line(r, text(r, i))), ...(rs.length > MAX ? ['…'] : [])];
+    const verse = (r: VerseRef, text?: string) => ({ at: `${p.index.books.find((b) => b.id === r.book)?.name ?? r.book} ${r.chapter}`, v: r.verse, text: text ?? '' });
     const req: Request = {
       app: 'biblenote',
       methods: ids,
       ...(depth ? { depth } : {}),
       ...(fmt ? { format: fmt } : {}),
+      ...(density ? { density } : {}),
+      ...(length.trim() ? { length: Number(length) } : {}),
+      ...(scp ? { scope: scp } : {}),
+      focus,
       extra,
-      target: { passages: passagesOf(refs, p.index), text: [...cut(p.refs, (r) => p.verseText(r) ?? ''), ...cut(added, (_, i) => added[i].text)].join('\n'), translation: '개역한글판', words: p.words },
+      target: { passages: passagesOf(refs, p.index), verses: [...p.refs.map((r) => verse(r, chapters[chapterOf(r)]?.find((x) => x.verse === r.verse)?.text ?? p.verseText(r))), ...added.map((r) => verse(r, r.text))], translation: '개역한글판', words: p.words },
     };
     const state = RM.check(req);
     return { state, made: state.ok ? { ...RM.compose(req, pack ?? undefined), passages: req.target.passages.map((x) => x.label).join(' · ') } : null };
-  }, [ids, depth, fmt, extra, added, pack, p.refs, p.words, p.index, p.verseText]);
+  }, [ids, depth, density, length, scp, focus, fmt, extra, added, chapters, pack, p.refs, p.words, p.index, p.verseText]);
 
-  const text = made?.text ?? '';
+  const text = made?.parts.join('\n') ?? '';
   useEffect(() => {
     if (!made || !state) return p.onReady(null);
     const names = state.picked.map((m) => m.name);
     p.onReady({
       text: made.text,
+      rest: made.parts.slice(1),
       title: names.length > 1 ? `${names[0]} 외 ${names.length - 1}` : names[0],
       personal: made.personal.length > 0,
-      record: [`본문: ${made.passages}`, `연구: ${names.join(' → ')}`, `깊이: ${RM.DEPTHS[state.depth].label} · 결과 형식: ${RM.FORMATS[state.format].label}`, ...(made.personal.length ? ['나의 연구 방법론을 사용함 (원문은 저장하지 않음)'] : []), ...(extra.trim() ? [`추가 지침: ${extra.trim()}`] : [])],
+      record: [`본문: ${made.passages}`, `연구: ${names.join(' → ')}`, `범위: ${labelOf(state.scope)} · 깊이: ${RM.DEPTHS[state.depth].label} · 밀도: ${RM.DENSITIES[state.density].label} · 결과 형식: ${RM.FORMATS[state.format].label}${length.trim() ? ` · 목표 분량: ${length.trim()}자` : ''}`, ...(focus.trim() ? [`연구 초점: ${focus.trim()}`] : []), ...(made.missing.length ? [`요청문에 넣지 못한 본문: ${made.missing.join(', ')}`] : []), ...(made.personal.length ? ['나의 연구 방법론을 사용함 (원문은 저장하지 않음)'] : []), ...(extra.trim() ? [`추가 지침: ${extra.trim()}`] : [])],
     });
   }, [text]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -81,7 +113,7 @@ export function ResearchPicker(p: {
 
   const addRefs = async () => {
     const ranges = parseRefs(refText, p.index.books);
-    const hits = (await Promise.all(ranges.map((r) => versesForRange(p.translationId, r, p.index)))).flat();
+    const hits = (await Promise.all(ranges.map((r) => versesForRange(p.translationId, r, p.index, MAX + 1)))).flat();
     const have = new Set([...p.refs, ...added].map((r) => `${r.book}.${r.chapter}.${r.verse}`));
     const fresh = hits.filter((h) => !have.has(`${h.book}.${h.chapter}.${h.verse}`)).map((h) => ({ book: h.book, chapter: h.chapter, verse: h.verse, text: h.text }));
     if (!fresh.length) return setRefMsg(hits.length ? '이미 들어 있는 본문입니다.' : '본문을 찾지 못했습니다. 예: 시 23:1-6');
@@ -183,6 +215,21 @@ export function ResearchPicker(p: {
           <summary>세부 설정</summary>
           <div className="rp-more">
             <label>
+              연구 범위
+              <select value={scope && fits[scope] ? scope : ''} onChange={(e) => setScope(e.target.value)}>
+                <option value="">추천{labelOf(state?.scope ?? null) ? ` (${labelOf(state!.scope)})` : ''}</option>
+                {scopes.filter((s) => fits[s.id]).map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              연구 초점
+              <input className="rx-search" value={focus} maxLength={RM.FOCUS_MAX} placeholder="예: 목자 은유가 하는 일" onChange={(e) => setFocus(e.target.value)} />
+            </label>
+            <label>
               연구 깊이
               <select value={depth} onChange={(e) => setDepth(e.target.value)}>
                 <option value="">추천{state && RM.DEPTHS[state.depth] ? ` (${RM.DEPTHS[state.depth].label})` : ''}</option>
@@ -192,6 +239,21 @@ export function ResearchPicker(p: {
                   </option>
                 ))}
               </select>
+            </label>
+            <label>
+              연구 밀도
+              <select value={density} onChange={(e) => setDensity(e.target.value)}>
+                <option value="">추천 (정제형)</option>
+                {Object.entries(RM.DENSITIES).map(([k, d]) => (
+                  <option key={k} value={k}>
+                    {d.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              목표 분량 (글자 수, 선택)
+              <input className="rx-search" inputMode="numeric" value={length} placeholder="비워 두면 정하지 않음" onChange={(e) => setLength(e.target.value.replace(/\D/g, '').slice(0, 6))} />
             </label>
             <label>
               결과 형식

@@ -527,6 +527,7 @@ export function ExploreMenu(p: {
                 </select>
                 <textarea className="sm-textarea" rows={7} value={aiQ} aria-label="AI 연구 질문 미리보기" onChange={(e) => setAiQ(e.target.value)} />
                 <p className="sm-muted">자동으로 보내지 않습니다. 성경 본문(개역한글판)만 들어가고 개인 연구·설교 자료는 넣지 않습니다.</p>
+                {refs.length > 40 && <p role="note">고른 {refs.length}절 가운데 앞의 40절 본문만 들어 있습니다. 전문 연구에서는 모두 넣습니다.</p>}
               </>
             )}
             {proSeen && (
@@ -545,8 +546,14 @@ export function ExploreMenu(p: {
             )}
             <div className="btn-row">
               <button type="button" className="sm-btn primary" disabled={pro && !ready} onClick={() => void (pro ? copy(proQ, '요청문') : copy(aiQ, '질문'))}>
-                {pro ? '요청문 복사' : '질문 복사'}
+                {pro ? (ready?.rest.length ? `요청문 복사 1/${ready.rest.length + 1}` : '요청문 복사') : '질문 복사'}
               </button>
+              {pro &&
+                ready?.rest.map((t, i) => (
+                  <button key={i} type="button" className="sm-btn" onClick={() => void copy(t, `본문 ${i + 2}/${ready.rest.length + 1}`)}>
+                    이어서 복사 {i + 2}/{ready.rest.length + 1}
+                  </button>
+                ))}
               {AI_SITES.map((s) => (
                 <button key={s.k} type="button" className="sm-btn" onClick={() => open(s.url)}>
                   {s.k} 열기 ↗

@@ -8,11 +8,14 @@ export interface PackMethod { id: string; name: string; purpose: string; methodo
 export interface Pack { name: string; version: string; methods: Record<string, PackMethod> }
 interface Note { code: string; text: string }
 interface Passage { book: string; label: string; c1: number; v1: number; c2: number; v2: number }
-export interface Request { app: 'biblenote'; methods: string[]; depth?: string; format?: string; target: { passages: Passage[]; text: string; translation: string; words?: string }; extra?: string }
-export interface Check { ok: boolean; errors: Note[]; warnings: Note[]; picked: Method[]; depth: string; format: string }
-export interface Composed { text: string; personal: string[]; general: string[] }
+export interface Request { app: 'biblenote'; methods: string[]; depth?: string; density?: string; length?: number; scope?: string; focus?: string; format?: string; target: { passages: Passage[]; verses: { at: string; v: number; text: string }[]; translation: string; words?: string }; extra?: string }
+export interface Check { ok: boolean; errors: Note[]; warnings: Note[]; picked: Method[]; depth: string; density: string; scope: string | null; format: string }
+export interface Composed { text: string; parts: string[]; missing: string[]; personal: string[]; general: string[] }
 interface Api {
   DEPTHS: Record<string, { label: string }>;
+  DENSITIES: Record<string, { label: string }>;
+  SCOPES: { id: string; app: string; label: string; status: string }[];
+  FOCUS_MAX: number;
   FORMATS: Record<string, { label: string; save: Record<string, string>; needs?: string[] }>;
   catalog(app: string): Method[];
   parsePack(input: string, app: string): Pack;

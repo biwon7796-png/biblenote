@@ -5,10 +5,12 @@
                  this device, and it stays in memory unless the app stores it. No pack file belongs in a repository or a build.
    WORBS       : approved research keeps its own authority and its own path. It is listed so the menu can point to it, and it is
                  refused everywhere else: it cannot be composed, packed, or claimed by a personal method.
+   Volume      : depth sets how strong the evidence must be, density sets how much is written, scope sets how much of the text or
+                 book is studied. The three are chosen apart. Bible text is never cut in silence: it is split, or the gap is named.
    Records     : a request accepts only the fields named in TARGET. Quotes, notes and thoughts have no field to travel in. */
 (function(root){
 'use strict';
-const VERSION='1.0.0',PACK='jude-research-pack/1',MAX_PACK=1000000,MANY=5;
+const VERSION='1.1.0',PACK='jude-research-pack/1',MAX_PACK=1000000,MANY=5,TEXT_PART=10000,FOCUS_MAX=200;
 const freeze=o=>{if(o&&typeof o==='object'&&!Object.isFrozen(o)){Object.freeze(o);Object.values(o).forEach(freeze)}return o};
 const isObj=x=>!!x&&typeof x==='object'&&!Array.isArray(x),str=x=>typeof x==='string'?x.normalize('NFC').trim():'';
 const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
@@ -56,10 +58,35 @@ const METHODS=freeze([
 const BY=new Map(METHODS.map(x=>[x.id,x]));
 
 const DEPTHS=freeze({
- core:{label:'핵심 연구',rules:['중심 물음에 답하는 데 필요한 내용만 적습니다.','요점마다 가장 분명한 근거 하나를 붙입니다.']},
+ core:{label:'핵심 연구',rules:['중심 물음 하나를 정하고 그 답을 본문이나 책의 직접 근거로 뒷받침합니다.','확실한 사실과 해석을 나눕니다.']},
  standard:{label:'표준 연구',rules:['관찰, 분석, 해석의 순서로 고르게 다룹니다.','중요한 주장마다 근거를 붙입니다.']},
  deep:{label:'심층 연구',rules:['원전과 전문 자료를 함께 살핍니다.','해석이 갈리면 두 가지 이상을 근거와 함께 비교합니다.']},
  academic:{label:'학술 연구',rules:['연구 물음과 방법을 먼저 밝힙니다.','반론과 연구의 한계를 빠뜨리지 않습니다.','주장마다 근거의 종류와 확실한 정도를 적습니다.']}});
+
+/* How much is written. Independent of depth: any of the four goes with any depth. */
+const DENSITIES=freeze({
+ compact:{label:'압축형',rules:['핵심 발견과 결정적 근거만 적습니다.']},
+ refined:{label:'정제형',rules:['이해에 필요한 설명은 갖추되 한 문단에 새로운 내용이 하나 이상 있게 씁니다.']},
+ extended:{label:'확장형',rules:['상세한 분석과 다른 견해의 비교까지 적습니다.']},
+ full:{label:'종합형',rules:['고른 범위와 관련된 영역을 넓게 다루고, 결과 형식이 허락하면 표와 자료 목록을 덧붙입니다.']}});
+const DENSITY='refined',LENGTH=freeze({min:300,max:50000});
+
+/* How much of the text or book is studied. ready = the app can point at it today · focus = needs the reader's own words, always inside a
+   chosen passage or book · held = known, refused, with the reason. */
+const SCOPE_GROUPS=freeze({
+ whole:['전체 구조와 핵심 주제','부분마다 모두 풀이하는 것',['주제를 결정하는 표현과 개념만','전체의 짜임과 중심 논지','저술의 배경과 목적','전체를 꿰는 연결만','중심 주장과 그 한계','전체에서 얻는 큰 방향']],
+ part:['문맥과 단락의 관계와 논증','전체의 배경과 개관',['논지를 떠받치는 표현과 개념','단락의 흐름과 전환점과 논증','이 부분을 이해하는 데 필요한 배경만','이 부분과 직접 이어지는 곳','이 부분이 뒷받침하는 주장과 한계','이 부분에서 나오는 적용과 질문']],
+ close:['표현과 형태와 문법과 의미','전체의 구조와 역사를 길게 소개하는 것',['고른 표현의 형태와 문법과 의미','앞뒤 문장 안에서 하는 역할','표현의 뜻을 정하는 데 필요한 배경만','같은 표현이나 직접 인용이 있는 곳만','이 표현이 실제로 뒷받침하는 주장만','이 표현에서 곧바로 나오는 적용만']],
+ across:['같은 물음에 대한 대상별 근거와 차이','대상마다 전체를 해설하는 것',['비교를 결정하는 표현과 개념','대상마다 다른 짜임과 논증','차이를 설명하는 배경','공통점과 차이와 연결의 근거','대상마다 뒷받침하는 주장의 범위','비교에서 나오는 적용과 질문']]});
+const sc=(id,label,group,status,why)=>({id,app:id.startsWith('bn')?'biblenote':'deepreading',label,group,status,...(why?{why}:{})});
+const NOPICK='이 앱에는 이 범위를 고르는 화면이 없습니다.',INBOOK='서재에 등록된 책 안에서만 연구합니다.';
+const SCOPES=freeze([
+ sc('bn-word','어휘 및 문법','close','ready'),sc('bn-verse','절별','close','ready'),sc('bn-unit','문학단위','part','ready'),sc('bn-chapter','장별','part','ready'),sc('bn-compare','비교 본문','across','ready'),
+ sc('bn-section','대단락','part','held',NOPICK),sc('bn-book','성경 한 권','whole','held',NOPICK),sc('bn-group','성경 권군','whole','held',NOPICK),sc('bn-bible','성경 전체','whole','held',NOPICK),sc('bn-topic','주제별','across','held',NOPICK),sc('bn-person','인물별','across','held',NOPICK),
+ sc('dr-book','도서 전체','whole','ready'),sc('dr-compare','복수 도서 비교','across','ready'),
+ sc('dr-part','부·편별','part','focus'),sc('dr-chapter','장별','part','focus'),sc('dr-section','절·소단락별','part','focus'),sc('dr-pages','페이지 범위','part','focus'),sc('dr-concept','개념별','close','focus'),sc('dr-topic','주제별','part','focus'),
+ sc('dr-quote','인용문별','close','held','저장한 인용문은 개인 기록이라 요청문에 넣지 않습니다.'),sc('dr-author','저자별','across','held',INBOOK),sc('dr-field','사상 및 학문 분야별','across','held',INBOOK)]);
+const SCOPE=new Map(SCOPES.map(x=>[x.id,x]));
 
 /* save: note = kept as a research note · binder, questions = DeepReading can import it · copy = nothing in the app stores it */
 const BNOTE={biblenote:'note'},BOTH={biblenote:'note',deepreading:'copy'};
@@ -84,7 +111,7 @@ const BINDER=freeze({format:'deepreading-research-v2',areas:{overview:'도서 �
  kinds:['book','background','ai'],types:['목차','출판사','미리보기','서평','기타'],limit:{questions:20,sources:30,q:300,title:200,body:4000,part:2000,entries:30}});
 
 /* The only things a request may say about its subject. */
-const TARGET=freeze({biblenote:['passages','text','translation','words'],deepreading:['book','books'],passage:['book','label','c1','v1','c2','v2'],book:['title','author','genre','isbn','translator','publisher','published']});
+const TARGET=freeze({biblenote:['passages','verses','translation','words'],deepreading:['book','books'],passage:['book','label','c1','v1','c2','v2'],verse:['at','v','text'],book:['id','title','author','genre','isbn','translator','publisher','published']});
 const OT=new Set('GEN EXO LEV NUM DEU JOS JDG RUT 1SA 2SA 1KI 2KI 1CH 2CH EZR NEH EST JOB PSA PRO ECC SNG ISA JER LAM EZK DAN HOS JOL AMO OBA JON MIC NAM HAB ZEP HAG ZEC MAL'.split(' '));
 const NT=new Set('MAT MRK LUK JHN ACT ROM 1CO 2CO GAL EPH PHP COL 1TH 2TH 1TI 2TI TIT PHM HEB JAS 1PE 2PE 1JN 2JN 3JN JUD REV'.split(' '));
 const ARAMAIC=[['GEN',31,47,31,47],['EZR',4,8,6,18],['EZR',7,12,7,26],['JER',10,11,10,11],['DAN',2,4,7,28]];
@@ -127,7 +154,19 @@ function parsePack(input,app){
 /* ---------- request ---------- */
 const field=(o,keys,where)=>{const x=Object.keys(o).find(k=>!keys.includes(k));if(x!==undefined)fail('TARGET_FIELD',where+'에 넣을 수 없는 항목입니다: '+x.slice(0,40)+'. 개인 기록은 요청문에 넣지 않습니다.')};
 const short=(v,max)=>str(v).replace(/\s+/g,' ').slice(0,max);
-function target(app,t){
+/* Every verse is either in a part or named in missing. */
+function bibleText(verses){
+ const parts=[],gaps=[];let now=[],size=0,at='',several=new Set(verses.map(x=>x.at)).size>1;
+ for(const x of verses){
+  if(!x.text){const g=gaps[gaps.length-1];if(g&&g.at===x.at&&g.b===x.v-1)g.b=x.v;else gaps.push({at:x.at,a:x.v,b:x.v});continue}
+  let head=several&&x.at!==at?['['+x.at+']']:[];const line=x.v+' '+x.text;
+  if(size&&size+line.length>TEXT_PART){parts.push(now.join('\n'));now=[];size=0;head=['['+x.at+']']}
+  now.push(...head,line);size+=line.length+1;at=x.at;
+ }
+ if(now.length)parts.push(now.join('\n'));
+ return {parts,missing:gaps.map(g=>g.at+':'+g.a+(g.b>g.a?'–'+g.b:'')),given:verses.length};
+}
+function target(app,t,library){
  if(!isObj(t))fail('TARGET','연구 대상을 골라 주세요.');field(t,TARGET[app],'연구 대상');
  if(app==='biblenote'){
   if(!Array.isArray(t.passages)||!t.passages.length)fail('TARGET','연구할 성경 본문을 골라 주세요.');
@@ -135,20 +174,29 @@ function target(app,t){
    if(!OT.has(p.book)&&!NT.has(p.book))fail('TARGET','알 수 없는 성경 책입니다: '+String(p.book).slice(0,20));
    for(const k of ['c1','v1','c2','v2'])if(p[k]!==undefined&&!(Number.isInteger(p[k])&&p[k]>0))fail('TARGET','장과 절은 숫자로 적어 주세요.');
    const label=short(p.label,120);if(!label)fail('TARGET','본문의 장절 표시가 없습니다.');return {...p,label,lang:OT.has(p.book)?'he':'grc',aramaic:aramaic(p)}});
-  return {passages,text:str(t.text).slice(0,12000),translation:short(t.translation,60),words:short(t.words,80)};
+  if(t.verses!==undefined&&!Array.isArray(t.verses))fail('TARGET','성경 본문의 형식이 다릅니다.');
+  const verses=(t.verses||[]).map(x=>{if(!isObj(x))fail('TARGET','성경 본문의 형식이 다릅니다.');field(x,TARGET.verse,'성경 본문');const a=short(x.at,60);if(!a||!Number.isInteger(x.v)||x.v<1)fail('TARGET','본문의 장절 표시가 없습니다.');return {at:a,v:x.v,text:short(x.text,2000)}});
+  return {passages,...bibleText(verses),translation:short(t.translation,60),words:short(t.words,80)};
  }
  if(t.book!==undefined&&t.books!==undefined)fail('TARGET','책 한 권과 여러 권을 함께 넣을 수 없습니다.');
  const list=t.books!==undefined?t.books:[t.book];if(!Array.isArray(list)||!list.length||list.length>10)fail('TARGET','연구할 책을 골라 주세요. 한 번에 10권까지입니다.');
- return {books:list.map(b=>{if(!isObj(b))fail('TARGET','연구할 책을 골라 주세요.');field(b,TARGET.book,'책 정보');const r={};for(const k of TARGET.book)r[k]=short(b[k],300);if(!r.title)fail('TARGET','책 제목이 없습니다.');return r})};
+ const known=new Set(Array.isArray(library)?library:[]),used=new Set();
+ return {books:list.map(b=>{if(!isObj(b))fail('TARGET','연구할 책을 골라 주세요.');field(b,TARGET.book,'책 정보');
+  if(typeof b.id!=='string'||!b.id||!known.has(b.id))fail('BOOK_UNREGISTERED','서재에 등록된 책만 연구할 수 있습니다. 먼저 책을 서재에 등록해 주세요.');
+  if(used.has(b.id))fail('TARGET','같은 책을 두 번 골랐습니다.');used.add(b.id);
+  const r={};for(const k of TARGET.book)if(k!=='id')r[k]=short(b[k],300);if(!r.title)fail('TARGET','책 제목이 없습니다.');return r})};
 }
 const EXTRA=[[/출처\s*(?:를|는)?\s*(?:생략|제외|빼|없이)/,'EXTRA_SOURCE','출처를 빼라는 지침은 따르지 않습니다. 근거 표시가 우선합니다.'],[/(?:임의로|지어서|상상해서)\s*(?:작성|생성|만들|만드|채우|채워|지어|쓰|써|적)/,'EXTRA_INVENT','확인하지 않은 내용을 만들라는 지침은 따르지 않습니다.'],[/(?:분량|길이).{0,6}(?:늘려|늘리|채워|채우)|길게\s*늘려/,'EXTRA_PAD','분량을 채우라는 지침보다 내용의 밀도가 우선합니다.']];
 const list=a=>a.join(', ');
+
+/* The scope a target suggests by itself. The app may know more (a whole chapter) and pass its own. */
+const suggestScope=(app,t)=>app==='biblenote'?(t?.words?'bn-word':t?.passages?.length>1?'bn-compare':t?.verses?.length===1||t?.passages?.[0]?.v1&&t.passages[0].v1===t.passages[0].v2&&(t.passages[0].c2??t.passages[0].c1)===t.passages[0].c1?'bn-verse':'bn-unit'):t?.books?.length>1?'dr-compare':'dr-book';
 
 /* What fits together and what does not. errors stop the request; warnings say which rule wins and are written into the request. */
 function check(req){
  const errors=[],warnings=[],E=(code,t)=>errors.push({code,text:t}),W=(code,t,rule)=>warnings.push({code,text:t,...(rule?{rule}:{})});
  if(!isObj(req)||!['biblenote','deepreading'].includes(req.app))fail('APP','앱을 알 수 없습니다.');
- field(req,['app','methods','depth','format','target','extra'],'연구 요청');
+ field(req,['app','methods','depth','density','length','scope','focus','format','target','extra',...(req.app==='deepreading'?['library']:[])],'연구 요청');
  const ids=Array.isArray(req.methods)?req.methods:[],picked=[];
  if(!ids.length)E('NO_METHOD','연구 유형을 하나 이상 골라 주세요.');
  for(const id of ids){const c=BY.get(id);
@@ -157,8 +205,11 @@ function check(req){
   else if(c.separate)E('WORBS_SEPARATE','WORBS 승인 연구는 개인 연구와 조합할 수 없습니다. 기존 승인 경로를 써 주세요.');
   else if(picked.includes(c))E('DUPLICATE','「'+c.name+'」을(를) 두 번 골랐습니다.');else picked.push(c)}
  const has=id=>picked.some(x=>x.id===id),many=picked.length>1;
- let t=null;try{t=target(req.app,req.target)}catch(e){if(!(e instanceof ResearchError))throw e;E(e.code,e.message)}
+ let t=null;try{t=target(req.app,req.target,req.library)}catch(e){if(!(e instanceof ResearchError))throw e;E(e.code,e.message)}
  const depth=req.depth??(many?'standard':picked[0]?.depth)??'standard';if(!own(DEPTHS,String(depth)))E('DEPTH','알 수 없는 연구 깊이입니다.');
+ const density=req.density??DENSITY;if(!own(DENSITIES,String(density)))E('DENSITY','알 수 없는 연구 밀도입니다.');
+ const length=req.length??null;if(length!==null&&!(Number.isInteger(length)&&length>=LENGTH.min&&length<=LENGTH.max))E('LENGTH','목표 분량은 '+LENGTH.min+'자에서 '+LENGTH.max+'자 사이의 숫자로 적어 주세요.');
+ const focus=str(req.focus).replace(/\s+/g,' ');if(focus.length>FOCUS_MAX)E('FOCUS_LONG','연구 초점은 '+FOCUS_MAX+'자까지 적을 수 있습니다.');
  const fallback=req.app==='biblenote'?'deep_note':picked.some(x=>x.books)?'topic_anthology':'reading_binder',format=req.format??(many?fallback:picked[0]?.format)??fallback,f=own(FORMATS,String(format))?FORMATS[format]:null;
  if(!f)E('FORMAT','알 수 없는 결과 형식입니다.');
  else if(!f.save[req.app])E('FORMAT_APP','「'+f.label+'」은(는) 이 앱에서 쓰지 않는 결과 형식입니다.');
@@ -176,20 +227,38 @@ function check(req){
   if(t.books.length>1&&!multi.length)E('BOOKS_ONE','여러 책은 비교 독서나 주제별 통합 연구에서만 함께 다룹니다.');
   if(f&&f.save.deepreading!=='copy'&&(multi.length||t.books.length>1))E('BOOKS_IMPORT','여러 책의 연구는 바인더로 가져올 수 없습니다. 복사 전용 형식을 골라 주세요.');
  }
+ const scope=req.scope??(t?suggestScope(req.app,t):null),sp=SCOPE.get(scope)??null;
+ if(scope!==null&&(!sp||sp.app!==req.app))E('SCOPE','알 수 없는 연구 범위입니다.');
+ else if(sp?.status==='held')E('SCOPE_HELD','「'+sp.label+'」 범위는 아직 지원하지 않습니다. '+sp.why);
+ else if(sp?.status==='focus'&&!focus)E('SCOPE_FOCUS','「'+sp.label+'」 연구에는 연구 초점이 필요합니다. 이 책의 어느 부분인지 적어 주세요.');
+ if(t&&sp&&sp.status!=='held'){
+  if(sp.id==='bn-word'&&!t.words&&!focus)E('SCOPE_WORD','어휘 연구에는 살필 표현이 필요합니다. 본문에서 글자를 고르거나 연구 초점에 적어 주세요.');
+  if(sp.id==='bn-compare'&&t.passages.length<2)E('SCOPE_COMPARE','비교 본문 연구에는 함께 볼 본문이 필요합니다.');
+  if(req.app==='deepreading'&&(sp.id==='dr-compare')!==(t.books.length>1))E('SCOPE_BOOKS',t.books.length>1?'여러 책은 복수 도서 비교 범위에서만 다룹니다.':'복수 도서 비교에는 서재의 책이 두 권 이상 필요합니다.');
+  if(sp.id==='bn-chapter'&&picked.some(x=>x.lang))W('SCOPE_LANG','장 전체의 원어는 중요한 표현을 골라 다룹니다.','원어는 장의 논지를 결정하는 표현을 골라 분석하고 절마다 모두 풀이하지 않습니다.');
+ }
+ if(t&&req.app==='biblenote'){
+  if(!t.parts.length)W('TEXT_NONE','요청문에 성경 본문이 없습니다. 장절만 전달되므로 외부 AI가 원문을 따로 확인해야 합니다.');
+  else if(t.missing.length)W('TEXT_MISSING','요청문에 넣지 못한 본문이 있습니다: '+list(t.missing)+'. 외부 AI가 원문을 따로 확인해야 합니다.');
+  if(t.parts.length>1)W('TEXT_PARTS','본문이 길어 요청문을 '+t.parts.length+'개로 나누었습니다. 순서대로 모두 붙여넣어 주세요.');
+ }
  const out=picked.filter(x=>x.outcome);
  if(out.length>1)W('OUTCOMES','목적이 다른 결과를 함께 골랐습니다: '+list(out.map(x=>x.name))+'.','결과는 「'+(f?f.label:'')+'」 하나로 씁니다. 나머지 목적은 그 안에서 짧은 제안으로만 다룹니다.');
  if((picked.some(x=>x.brief)||format==='a5_devotional')&&['deep','academic'].includes(depth))W('BRIEF','묵상지의 길이와 깊은 연구가 부딪힙니다.','깊은 분석은 판단에만 쓰고 결과에는 결론과 근거 한 줄만 남깁니다.');
+ if(format==='a5_devotional'&&(['extended','full'].includes(density)||length>2500))W('DENSITY_BRIEF','묵상지의 길이와 넓은 연구 밀도가 부딪힙니다.','묵상지는 A5 앞뒤에 담을 길이가 밀도와 목표 분량보다 우선합니다.');
+ if(format==='reading_q'&&(req.density!==undefined||length!==null))W('DENSITY_QUESTIONS','독서 질문지에는 밀도와 목표 분량을 적용하지 않습니다.');
+ if(density==='compact'&&depth==='academic')W('DENSITY_ACADEMIC','짧게 쓰되 학술 연구의 근거는 지킵니다.','논점의 수를 줄이고, 남긴 논점마다 근거와 반론을 갖춥니다.');
  if(has('BN-R12')&&['lang_table','compare_table'].includes(format))W('PROSE','이어지는 글과 표 형식이 부딪힙니다.','표를 먼저 쓰고 해설은 이어지는 글로 씁니다.');
  if(has('DR-R03')&&many)W('QUESTIONS','독서 질문에는 답을 쓰지 않습니다.','질문을 만드는 단계에서는 답이나 모범답안을 쓰지 않습니다. 다른 단계의 분석을 질문의 답으로 옮기지 않습니다.');
  if(picked.length>MANY)W('MANY','연구 유형이 '+picked.length+'개입니다. '+MANY+'개를 넘으면 답이 얕아질 수 있습니다.');
  if(f&&f.save[req.app]==='copy')W('COPY_ONLY',SAVE_TEXT.copy);
  const extra=str(req.extra);
  if(extra.length>1000)E('EXTRA_LONG','추가 지침은 1000자까지 적을 수 있습니다.');
- if(/WORBS|APPROVED|승인된\s*연구/i.test(extra))E('EXTRA_AUTHORITY','추가 지침으로 개인 연구를 승인 연구로 표시할 수 없습니다.');
+ if(/WORBS|APPROVED|승인된\s*연구/i.test(extra+' '+focus))E('EXTRA_AUTHORITY','추가 지침이나 연구 초점으로 개인 연구를 승인 연구로 표시할 수 없습니다.');
  for(const [re,code,t2] of EXTRA)if(re.test(extra))W(code,t2,t2);
  if(has('DR-R03')&&/(?:답|답안)(?:도|을|까지)?\s*(?:함께\s*)?(?:작성|써|적어|알려)/.test(extra))W('EXTRA_ANSWER','질문의 답을 쓰라는 지침은 따르지 않습니다.','질문의 답을 쓰라는 추가 지침은 따르지 않습니다.');
  if(has('BN-R13')&&/설교문.{0,6}(?:완성|작성|써)/.test(extra))W('EXTRA_SERMON','설교문을 대신 쓰라는 지침은 따르지 않습니다.','설교문을 대신 쓰지 않습니다.');
- return {ok:!errors.length,errors,warnings,picked:[...picked].sort((a,b)=>a.phase-b.phase||METHODS.indexOf(a)-METHODS.indexOf(b)),target:t,depth,format,save:f?.save[req.app]??null,extra};
+ return {ok:!errors.length,errors,warnings,picked:[...picked].sort((a,b)=>a.phase-b.phase||METHODS.indexOf(a)-METHODS.indexOf(b)),target:t,depth,density,length,scope,focus,format,save:f?.save[req.app]??null,extra};
 }
 
 /* ---------- composer ---------- */
@@ -203,10 +272,23 @@ function compose(req,pack){
  const F=FORMATS[c.format],D=DEPTHS[c.depth],bn=req.app==='biblenote',many=c.picked.length>1,o=[],put=(...x)=>o.push(...x),seen=new Map(),stages=[];
  const said=new Set(),once=s=>{const k=norm(s);if(said.has(k))return false;said.add(k);return true};
  put('# '+(bn?'성경 연구 요청':'독서 연구 요청')+': '+(many?c.picked.length+'단계 통합 연구':c.picked[0].name),'','이 요청은 개인 연구를 위한 것입니다. 답변은 확인이 필요한 참고 자료이며 승인된 연구나 주석이 아닙니다.','','## 연구 대상');
- if(bn){c.target.passages.forEach(p=>put('- '+p.label));if(c.target.words)put('- 특히 살필 표현: “'+c.target.words+'”');if(c.target.text)put('','[성경 본문'+(c.target.translation?' · '+c.target.translation:'')+']',c.target.text)}
+ if(bn){c.target.passages.forEach(p=>put('- '+p.label));if(c.target.words)put('- 특히 살필 표현: “'+c.target.words+'”');if(c.focus)put('- 연구 초점: '+c.focus);
+  const T=c.target,n=T.parts.length;if(n)put('',textHead(T,1),T.parts[0]);
+  if(n>1)put('','성경 본문을 '+n+'개의 메시지로 나누어 보냅니다. 마지막 본문을 받을 때까지 분석을 시작하지 않습니다.');
+  if(!n)put('','성경 본문은 이 요청에 넣지 않았습니다. 위의 장절을 실제 성경에서 확인하고 어느 번역본인지 밝힙니다. 확인할 수 없으면 본문을 지어내지 말고 [미확인]으로 적습니다.');
+  else if(T.missing.length)put('','다음 본문은 이 요청에 들어 있지 않습니다: '+list(T.missing)+'. 실제 성경에서 확인하고, 확인할 수 없으면 본문을 지어내지 말고 [미확인]으로 적습니다.')}
  else c.target.books.forEach((b,i)=>put('- '+(c.target.books.length>1?'책 '+(i+1)+': ':'책: ')+b.title+' / 저자: '+(b.author||'미상')+[['분야',b.genre],['ISBN',b.isbn],['번역',b.translator],['출판사',b.publisher],['출판일',b.published]].filter(x=>x[1]).map(x=>' / '+x[0]+': '+x[1]).join('')));
+ if(!bn&&c.focus)put('- 연구 초점: '+c.focus+' (위의 책 안에서만 다룹니다)');
+ const V=SCOPE.get(c.scope),[lead,trim,by]=SCOPE_GROUPS[V.group],used=[...new Set(c.picked.map(x=>x.phase))],q=c.save==='questions';
+ put('','## 연구 범위: '+V.label,'- 먼저 다룰 것: '+lead,'- 길게 다루지 않을 것: '+trim);
+ for(const ph of used)put('- '+(many?list(c.picked.map((x,i)=>x.phase===ph?(i+1)+'단계':'').filter(Boolean))+': ':'이 연구에서 분석할 것: ')+by[ph]);
+ put(q?'- 이 범위를 벗어나는 질문은 만들지 않습니다.':'- 이 범위를 벗어나는 내용은 본론에 넣지 않고 후속 연구 후보로 돌립니다.');
  put('','## 연구 깊이: '+D.label);for(const r of pack?.depths[c.depth]||D.rules)if(once(r))put('- '+r);
- if(many)put('','## 진행 방식','- 아래 단계를 순서대로 진행하고, 앞 단계의 결과를 다음 단계의 근거로 씁니다.','- 앞에서 다룬 내용은 되풀이하지 않고 새로 드러난 점만 더합니다.','- 단계 사이의 결론이 다르면 억지로 맞추지 말고 차이와 이유를 적습니다.','- 앞 단계에서 확인하지 못한 것은 뒤 단계에서 사실처럼 쓰지 않습니다.');
+ put('- 깊이는 분석의 수준과 근거의 확실함을 뜻합니다. '+(q?'질문의 수를 늘리는 이유가 아닙니다.':'쓰는 양은 아래의 밀도를 따릅니다.'));
+ if(!q){put('','## 연구 밀도: '+DENSITIES[c.density].label,...DENSITIES[c.density].rules.map(r=>'- '+r),'- 분량을 채우려고 되풀이하거나 늘리지 않습니다. 불필요한 서론과 맺음말을 쓰지 않습니다.');
+  if(many)put('- 여러 단계가 함께 다루는 배경, 원어 설명, 본문이나 책의 연결, 결론은 처음 나온 단계에서 한 번만 적습니다. 뒤 단계에서는 그곳을 가리키고 그 방법만이 밝히는 것을 적습니다.','- 단계가 여럿이라고 전체 분량을 단계 수만큼 늘리지 않습니다.');
+  if(c.length!==null)put('- 목표 분량: 약 '+c.length+'자 이내. 핵심 내용이나 근거를 빼야만 맞출 수 있으면 내용을 지키고 분량을 넘겼다고 밝힙니다. 모자라도 채우지 않습니다.')}
+ if(many)put('','## 진행 방식','- 아래 단계를 순서대로 진행하고, 앞 단계의 결과를 다음 단계의 근거로 씁니다.','- 단계 사이의 결론이 다르면 억지로 맞추지 말고 차이와 이유를 적습니다.','- 앞 단계에서 확인하지 못한 것은 뒤 단계에서 사실처럼 쓰지 않습니다.');
  c.picked.forEach((x,i)=>{
   const p=pack?.methods[x.id],n=i+1,name=p?.name??x.name,from=[];
   /* the latest earlier stage that produced a result hands it over; a language stage reaches only what it studied */
@@ -225,17 +307,20 @@ function compose(req,pack){
   stages.push({n,id:x.id,name,phase:PHASES[x.phase],gives:x.gives,personal:!!p,from:from.map(({k,s})=>({result:k,stages:s.map(y=>y.n)}))});
  });
  const later=c.picked.flatMap(x=>pack?.methods[x.id]?.followUp||[]).map(outside).filter(once);
- if(many)put('','## 종합','- 여러 단계가 함께 뒷받침하는 결론','- 단계 사이에 어긋나는 점과 그 이유','- 확인하지 못한 것과 더 살필 물음');
- if(later.length)put('','## 이어서 생각할 질문',...later.map(q=>'- '+q));
- put('','## 공통 규칙','- 직접 확인하지 않은 인용문, 쪽수, 문헌, 링크를 만들지 않습니다. 확인하지 못한 것은 [미확인]으로 적습니다.','- 원전과 2차 자료를 구분하고, 사실과 해석과 추정을 나누어 적습니다.',bn?'- 히브리어와 헬라어의 글자, 부호, 읽는 방향을 그대로 지킵니다.':'- 독자의 기록은 이 요청에 들어 있지 않습니다. 독자의 생각을 짐작하거나 대신 쓰지 않습니다.');
+ if(many)put('','## 종합','- 여러 단계가 함께 뒷받침하는 결론','- 단계 사이에 어긋나는 점과 그 이유','- 확인하지 못한 것');
+ if(!q)put('','## 후속 연구 후보','- '+(c.save==='binder'?'범위를 벗어난 물음은 관련된 항목의 explore에 한 줄로 적습니다.':'범위를 벗어난 물음은 결과의 맨 끝에 다섯 개 이내로, 까닭과 함께 한 줄씩 적습니다. 없으면 만들지 않습니다.')+' 여기서 답하지 않습니다.',...later.map(x=>'- 살펴볼 만한 물음: '+x));
+ else if(later.length)put('','## 후속 연구 후보','- 질문지에는 적지 않고 질문을 고를 때 참고만 합니다.',...later.map(x=>'- 살펴볼 만한 물음: '+x));
+ put('','## 공통 규칙','- 직접 확인하지 않은 인용문, 쪽수, 문헌, 링크를 만들지 않습니다. 확인하지 못한 것은 [미확인]으로 적습니다.','- 원전과 2차 자료를 구분하고, 사실과 해석과 추정을 나누어 적습니다.',bn?'- 히브리어와 헬라어의 글자, 부호, 읽는 방향을 그대로 지킵니다. 이 요청에 없는 성경 본문은 확인한 번역본을 밝히고 인용하며, 확인하지 못했으면 장절만 적습니다.':'- 독자의 기록은 이 요청에 들어 있지 않습니다. 독자의 생각을 짐작하거나 대신 쓰지 않습니다.');
  const rules=[...new Set(c.warnings.filter(w=>w.rule).map(w=>w.rule))];if(rules.length)put('','## 조건이 부딪힐 때',...rules.map(r=>'- '+r));
  if(c.extra)put('','## 개인 추가 지침','아래 지침이 위의 규칙과 다르면 위의 규칙을 따릅니다.',c.extra);
  put('','## 출력 형식: '+F.label);
  if(c.save==='binder')put(...binderSpec(c.picked,pack));
  else if(c.save==='questions')put('질문만 적습니다. 한 줄에 질문 하나씩 쓰고 물음표로 끝냅니다. 8~12개를 권하며 '+BINDER.limit.questions+'개를 넘지 않습니다. 질문 하나는 '+BINDER.limit.q+'자 이내입니다. 제목, 설명, 답은 쓰지 않습니다.'+(many?' 앞 단계의 분석은 질문을 고르는 데만 쓰고 따로 적지 않습니다.':''));
  else{for(const r of pack?.formats[c.format]||[F.layout])put('- '+r);put('- '+(many?'단계의 이름을 그대로 나열하지 말고 위의 구성 안에 결과를 녹입니다. 어느 단계의 결론인지는 알 수 있게 적습니다.':'위의 구성을 따르고 필요 없는 부분은 만들지 않습니다.'))}
- return {text:o.join('\n')+'\n',stages,depth:c.depth,format:c.format,save:c.save,saveText:SAVE_TEXT[c.save],warnings:c.warnings,personal:stages.filter(s=>s.personal).map(s=>s.id),general:stages.filter(s=>!s.personal).map(s=>s.id)};
+ const first=o.join('\n')+'\n',T=c.target,parts=[first,...(bn?T.parts.slice(1):[]).map((x,i)=>textHead(T,i+2)+'\n'+x+'\n\n'+(i+2===T.parts.length?'성경 본문을 모두 보냈습니다. 첫 메시지의 연구 요청대로 시작해 주세요.':'본문이 더 있습니다. 아직 시작하지 않습니다.')+'\n')];
+ return {text:first,parts,missing:bn?T.missing:[],stages,scope:c.scope,density:c.density,length:c.length,depth:c.depth,format:c.format,save:c.save,saveText:SAVE_TEXT[c.save],warnings:c.warnings,personal:stages.filter(s=>s.personal).map(s=>s.id),general:stages.filter(s=>!s.personal).map(s=>s.id)};
 }
+const textHead=(T,i)=>'[성경 본문'+(T.parts.length>1?' '+i+'/'+T.parts.length:'')+(T.translation?' · '+T.translation:'')+']';
 function binderSpec(picked,pack){
  const L=BINDER.limit,entry='{"title":"","body":"","context":"","relevance":"","explore":"","kind":"'+BINDER.kinds.join('|')+'","sources":["S1"]}',study=picked.filter(x=>!x.questions),areas=Object.keys(BINDER.areas).filter(k=>study.some(x=>x.areas.includes(k)));
  return ['아래 형식의 JSON 하나만 코드 블록 안에 출력합니다. 다른 이름의 항목을 더하지 않습니다.',
@@ -247,6 +332,6 @@ function binderSpec(picked,pack){
   '{"format":"'+BINDER.format+'","book":{"title":"","author":"","isbn":""},"sources":[{"id":"S1","type":"'+BINDER.types.join('|')+'","level":"A|B|C|D","title":"","url":"https://","memo":"확인한 내용과 위치"}],"research":{'+areas.map(k=>'"'+k+'":['+entry+']').join(',')+'},"questions":["질문"]}'];
 }
 const catalog=app=>METHODS.filter(x=>x.app===app);
-const api=freeze({VERSION,PACK,METHODS,PHASES,RESULTS,DEPTHS,FORMATS,SAVE_TEXT,BINDER,TARGET,catalog,method:id=>BY.get(id),parsePack,check,compose});
+const api=freeze({VERSION,PACK,METHODS,PHASES,RESULTS,DEPTHS,DENSITIES,DENSITY,LENGTH,SCOPES,FOCUS_MAX,suggestScope,FORMATS,SAVE_TEXT,BINDER,TARGET,catalog,method:id=>BY.get(id),parsePack,check,compose});
 root.ResearchMethods=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

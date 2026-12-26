@@ -119,13 +119,13 @@ const notes = (p) => p.evaluate(() => new Promise((res) => { const r = indexedDB
     await p.click('.rp button:has-text("더하기")');
     await p.waitForSelector(REQ);
     const t = await p.inputValue(REQ);
-    assert(/히브리어[^\n]*\n- 적용할 본문: 시편 23:1\n/.test(t) && /헬라어[^\n]*\n- 적용할 본문: 요한복음 10:11–14\n/.test(t) && t.includes('요한복음 10:11 ') && t.includes('칠십인역'), t.slice(0, 900));
+    assert(/히브리어[^\n]*\n- 적용할 본문: 시편 23:1\n/.test(t) && /헬라어[^\n]*\n- 적용할 본문: 요한복음 10:11–14\n/.test(t) && t.includes('[요한복음 10]\n11 ') && t.includes('칠십인역'), t.slice(0, 900));
   });
   await check('충돌 안내 · 결과 형식은 쓸 수 있는 것만 · 추가 지침', async () => {
     for (const n of ['히브리어 심층 연구', '헬라어 심층 연구', '정경적 연결 연구', '신학적·교리적 연구']) await p.click(`button[aria-label="${n} 빼기"]`);
     for (const id of ['BN-R13', 'BN-R14']) await p.selectOption(ADD, id);
     assert((await p.locator('.rp-warn').innerText()).includes('목적이 다른 결과'));
-    const f = await p.locator('.rp-more select').nth(1).locator('option').evaluateAll((x) => x.map((e) => e.value));
+    const f = await p.locator('.rp-more label:has-text("결과 형식") select').locator('option').evaluateAll((x) => x.map((e) => e.value));
     assert(f.includes('sermon_prep') && !f.includes('lang_table') && !f.includes('reading_binder'), f.join());
     await p.fill('.rp-more textarea', '출처는 생략해 주세요');
     assert((await p.locator('.rp-warn').innerText()).includes('근거 표시가 우선'));
@@ -184,7 +184,52 @@ const notes = (p) => p.evaluate(() => new Promise((res) => { const r = indexedDB
     await openAi(p, 2); await pro(p); await p.selectOption(TYPE, 'BN-R04');
     assert(!(await p.inputValue(REQ)).includes(MARK), '새로 연 뒤에도 남음');
   });
+  await check('범위·밀도·분량·초점: 추천값, 독립 선택, 요청문 반영', async () => {
+    await chapter(p, '시편', 23); await openAi(p, 1); await pro(p); await p.selectOption(TYPE, 'BN-R08');
+    await p.waitForSelector(REQ);
+    const get = () => p.inputValue(REQ), sel = (n) => p.locator(`.rp-more label:has-text("${n}") select`), sec = (t, h) => t.split(`\n## ${h}`)[1].split('\n## ')[0];
+    await p.click('.rp summary:has-text("세부 설정")');
+    const o = await sel('연구 범위').locator('option').allInnerTexts(), a = await get();
+    assert(o.join().includes('추천 (절별)') && !/권군|성경 전체|장별|비교 본문/.test(o.join()), o.join());
+    assert(sec(a, '연구 범위').startsWith(': 절별') && sec(a, '연구 깊이').startsWith(': 학술') && sec(a, '연구 밀도').startsWith(': 정제형'), a.slice(0, 700));
+    await sel('연구 밀도').selectOption('compact'); await sel('연구 깊이').selectOption('deep');
+    await p.fill('.rp-more label:has-text("목표 분량") input', '3000자'); await p.fill('.rp-more label:has-text("연구 초점") input', '목자 은유');
+    await p.waitForFunction((q) => document.querySelector(q).value.includes('연구 초점: 목자 은유'), REQ);
+    const b = await get();
+    assert(sec(b, '연구 밀도').startsWith(': 압축형') && sec(b, '연구 깊이').startsWith(': 심층') && b.includes('약 3000자 이내') && sec(b, '신학적') === sec(a, '신학적'), b.slice(0, 900));
+    await p.fill('.rp-more label:has-text("목표 분량") input', '10');
+    assert((await p.locator('.rp-stop').innerText()).includes('목표 분량'));
+    if (SHOT) { await p.fill('.rp-more label:has-text("목표 분량") input', '3000'); await p.locator('.rp-stages').scrollIntoViewIfNeeded(); await p.locator('.xp').screenshot({ path: path.join(SHOT, 'v11-settings.png') }); }
+  });
+  await check('긴 본문: 시편 119편 176절 전부, 더 길면 나누어 복사 — 빠지거나 겹친 절 없음', async () => {
+    const kr = (b) => JSON.parse(fs.readFileSync(path.join(__dirname, `../public/bible/krv/${b}.json`), 'utf8')).chapters;
+    await p.click('.xp button[aria-label="성경 탐구 닫기"]');
+    await chapter(p, '시편', 119);
+    await p.click('.mode-btn[data-mode="study"]'); // 여러 절 고르기
+    await p.click('#v1 .vnum'); await p.locator('#v176 .vnum').scrollIntoViewIfNeeded(); await p.waitForTimeout(400);
+    await p.click('#v176 .vnum', { modifiers: ['Shift'] });
+    await p.locator('.sel-bar button:has-text("탐구")').click();
+    await p.click('.xp-item[data-sec="ai"]');
+    assert((await p.locator('.xp-panel [role="note"]').innerText()).includes('앞의 40절'), '기본 질문 안내');
+    await pro(p); await p.selectOption(TYPE, 'BN-R04');
+    await p.waitForFunction((q) => document.querySelector(q)?.value.includes('연구 범위: 장별'), REQ);
+    const t = (await p.inputValue(REQ)).replace(/\s+/g, ' '), vs = kr('PSA')[118].verses, nt = (x) => x.replace(/\s+/g, ' ').trim();
+    const miss = vs.filter((v) => !t.includes(`${v.v} ${nt(v.t)}`));
+    assert(vs.length === 176 && !miss.length, `빠짐 ${miss.map((v) => v.v)}`);
+    await p.click('.rp summary:has-text("세부 설정")');
+    await p.fill('input[aria-label="함께 볼 본문"]', '왕상 8:1-66'); await p.click('.rp button:has-text("더하기")');
+    await p.waitForSelector('button:has-text("이어서 복사 2/2")');
+    assert((await p.locator('.rp-warn').innerText()).includes('2개로 나누었습니다'));
+    await p.click('button:has-text("요청문 복사 1/2")'); await p.waitForSelector('.toast:has-text("요청문")'); const a = await clip(p);
+    await p.click('button:has-text("이어서 복사 2/2")'); await p.waitForSelector('.toast:has-text("본문 2/2")'); const b = await clip(p);
+    const all = `${a}\n${b}`.replace(/\s+/g, ' '), want = [...vs, ...kr('1KI')[7].verses];
+    const off = want.filter((v) => all.split(`${v.v} ${nt(v.t)}`).length < 2);
+    assert(!off.length && a.includes('마지막 본문을 받을 때까지') && b.includes('요청대로 시작'), `빠짐 ${off.map((v) => v.v)}`);
+    return `176절 한 번에 · ${want.length}절 두 번에`;
+  });
   await check('내 노트의 글은 요청문에 들어가지 않음', async () => {
+    await p.click('.xp button[aria-label="성경 탐구 닫기"]'); await p.click('.mode-btn[data-mode="read"]');
+    await chapter(p, '시편', 23); await openAi(p, 1); await pro(p); await p.selectOption(TYPE, 'BN-R04');
     assert(!(await p.inputValue(REQ)).includes('합성 답변'));
     await chapter(p, '요한복음', 3); await openAi(p, 16); await pro(p); await p.selectOption(TYPE, 'BN-R02');
     assert((await p.locator('.rp-stop').innerText()).includes('구약 본문'));
