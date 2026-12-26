@@ -2,3 +2,7 @@ node_modules
 dist
 .test-output
 dist-*
+
+# Personal research packs (JUDE-STUDIO-AI-RESEARCH-PROMPT-INTEGRATION-01): never in the repository or a build
+jude-research-pack*
+*.private.json

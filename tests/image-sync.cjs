@@ -413,7 +413,7 @@ const waitFig = async (p, title, pred, what) =>
     await desk.click('#v1 .vnum');
     await desk.click('.verse-pop button:has-text("탐구")');
     await desk.click('.xp-item[data-sec="ai"]');
-    await desk.click('.xp-ai-answer summary');
+    await desk.click('.xp-ai-open');
     const AI = '.xp-ai-editor .ProseMirror[aria-label="AI 답변"]';
     await desk.waitForSelector(AI);
     const png = await desk.evaluate(async () => {
@@ -431,7 +431,7 @@ const waitFig = async (p, title, pred, what) =>
     const html = `<div class="markdown prose"><h2>[합성] 원어 표</h2><table><thead><tr><th>원어</th><th>음역</th></tr></thead><tbody><tr><td dir="rtl">בָּרָא</td><td>bārāʾ</td></tr><tr><td>λόγος</td><td>logos</td></tr></tbody></table><figure><img src="data:image/png;base64,${png}" alt="[합성] 답변 그림"><figcaption>[합성] 답변 캡션</figcaption></figure></div>`;
     await desk.evaluate(([sel, h]) => { const el = document.querySelector(sel); el.focus(); const dt = new DataTransfer(); dt.setData('text/html', h); dt.setData('text/plain', '[합성] 원어 표'); el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true })); }, [AI, html]);
     await desk.waitForSelector('.xp-ai-editor .rt-paste');
-    await desk.locator('.xp-ai-answer button', { hasText: '새 연구 노트로 기록' }).click();
+    await desk.locator('.xp-ai-answer button', { hasText: '연구 노트로 저장' }).click();
     await desk.waitForSelector('.toast:has-text("연구 노트에 기록했습니다")');
     await desk.waitForTimeout(600);
     const dn = (await all(desk, 'studyNotes')).find((n) => (n.tags ?? []).includes('AI 답변(검증 필요)') && n.rich.includes('[합성] 원어 표'));

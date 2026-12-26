@@ -2,6 +2,10 @@ import { Extension, Mark, Node, mergeAttributes } from '@tiptap/core';
 import { TextStyle } from '@tiptap/extension-text-style';
 import Underline from '@tiptap/extension-underline';
 import { TableCell, TableHeader } from '@tiptap/extension-table';
+import { Plugin } from '@tiptap/pm/state';
+import { Decoration, DecorationSet } from '@tiptap/pm/view';
+import type { Node as PmNode } from '@tiptap/pm/model';
+import { hebrewPieces, textDir } from '../lib/bidi';
 import { formatKey, parseAddress } from '../lib/knowledge';
 import { normColor, normFont, normIndent, normLh, normSize, normSpace } from './format';
 
@@ -100,6 +104,52 @@ export const BlockAttrs = Extension.create({
       return changeIndent(ed, delta);
     };
     return { Tab: shift(1), 'Shift-Tab': shift(-1) };
+  },
+});
+
+/** 문단 방향과 히브리어 격리를 화면에만 입힌다 — 문서(저장 · 복사하는 값)에는 남지 않는다 (규칙은 lib/bidi.ts) */
+const bidiCache = new WeakMap<PmNode, { dir: 'rtl' | 'ltr'; marks: { from: number; to: number; cls: string }[] }>();
+function bidiOf(block: PmNode) {
+  let r = bidiCache.get(block);
+  if (r) return r;
+  const dir = textDir(block.textContent);
+  r = { dir, marks: [] };
+  if (dir === 'ltr') {
+    const lines: { text: string; at: number }[][] = [[]];
+    block.forEach((n, at) => {
+      if (n.isText) lines[lines.length - 1].push({ text: n.text ?? '', at });
+      else lines.push([]);
+    });
+    for (const l of lines) hebrewPieces(l.map((x) => x.text)).forEach((ps, i) => ps.forEach((q) => r!.marks.push({ from: l[i].at + q.from, to: l[i].at + q.to, cls: q.cls })));
+  }
+  bidiCache.set(block, r);
+  return r;
+}
+function bidiSet(doc: PmNode): DecorationSet {
+  const out: Decoration[] = [];
+  doc.descendants((n, pos) => {
+    if (!n.isTextblock) return true;
+    if (n.type.name === 'codeBlock') return false;
+    const b = bidiOf(n);
+    out.push(Decoration.node(pos, pos + n.nodeSize, { dir: b.dir }));
+    for (const m of b.marks) out.push(Decoration.inline(pos + 1 + m.from, pos + 1 + m.to, m.cls === 'he' ? { nodeName: 'bdi', class: 'he', dir: 'rtl' } : { class: m.cls }));
+    return false;
+  });
+  return DecorationSet.create(doc, out);
+}
+export const BidiView = Extension.create({
+  name: 'bidiView',
+  addProseMirrorPlugins() {
+    return [
+      new Plugin<DecorationSet>({
+        state: { init: (_c, s) => bidiSet(s.doc), apply: (tr, old) => (tr.docChanged ? bidiSet(tr.doc) : old) },
+        props: {
+          decorations(s) {
+            return this.getState(s);
+          },
+        },
+      }),
+    ];
   },
 });
 

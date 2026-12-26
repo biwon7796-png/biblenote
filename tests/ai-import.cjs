@@ -1,4 +1,4 @@
-/* AI 답변 가져오기(성경 탐구 → AI 연구 질문 → ‘새 연구 노트로 기록’) 서식 보존 — 실제 브라우저 검증
+/* AI 답변 가져오기(성경 탐구 → AI 연구 질문 → ‘연구 노트로 저장’) 서식 보존 — 실제 브라우저 검증
  * 사용: npm run build && npm run preview (다른 창) → npm run test:ai-import
  *
  * 같은 AI 답변을 (가) AI 답변 칸에 붙여넣고 연구 노트로 기록한 결과와 (나) 연구 노트에 직접 붙여넣은 결과를
@@ -96,13 +96,13 @@ async function openAi(p, verse = 1) {
   await p.click('.verse-pop button:has-text("탐구")');
   await p.waitForSelector('.xp');
   await p.click('.xp-item[data-sec="ai"]');
-  if (!(await p.locator('.xp-ai-answer[open]').count())) await p.click('.xp-ai-answer summary');
+  if (await p.locator(".xp-ai-open").count()) await p.click(".xp-ai-open");
   await p.waitForSelector(AI_ED);
 }
 async function recordAi(p, svc) {
   await p.selectOption('.xp select[aria-label="답변한 AI"]', svc);
   const before = (await db(p, 'studyNotes')).length;
-  await p.locator('.xp-ai-answer button', { hasText: '새 연구 노트로 기록' }).click();
+  await p.locator('.xp-ai-answer button', { hasText: '연구 노트로 저장' }).click();
   await p.waitForSelector('.toast:has-text("연구 노트에 기록했습니다")');
   await p.waitForFunction((n) => new Promise((res) => { const r = indexedDB.open('bible-study-notes'); r.onsuccess = () => { const q = r.result.transaction('studyNotes').objectStore('studyNotes').getAll(); q.onsuccess = () => { res(q.result.length > n && q.result.some((x) => (x.rich ?? '').includes('나의 정리'))); r.result.close(); }; }; }), before);
   const all = await db(p, 'studyNotes');

@@ -631,6 +631,25 @@ main(동기화 #16 · #18) 병합 · 도구 모음 사진 아이콘 추가 뒤 �
 - 배치 · 글꼴 · 색은 그대로. 420px 이하 휴대폰은 기존 배치대로 로고가 없고 ‘읽기’ 단추가 같은 홈이다. 성구 검색 · 연구 서재 · 아이디어 노트는 막대를 덮는 전체 화면이라 닫은 뒤 누른다.
 - 시험: `tests/brand-home.cjs`(`npm run test:brand-home`).
 
+### 6-18. 전문 연구 방법론과 조합 엔진 1단계 (2026-12-26 · 브랜치 `feature/bn-research-methods-01`)
+
+- 화면 변화 없음. 엔진과 시험만 있다. 구조와 규칙은 `docs/research-methods/README.md`.
+- 전문 방법론 원문은 공개 저장소에 넣지 않는다. push 전에 `tools/research/check-private.cjs`를 돌린다.
+- 시험: `npm run test:research-methods`. 병합 · 배포 · 화면 연결(2단계)은 승인 대기.
+
+### 6-19. 전문 연구 화면 2단계 (2026-12-26 · 같은 브랜치)
+
+- 탐구 → AI 연구 질문에 ‘기본 질문 / 전문 연구’ 를 두었다. 기본 질문 10종과 노트 저장 구조는 그대로다.
+- 시험: `npm run test:research-ui`(16). VERIFY: 실제 휴대폰, Safari · Firefox, 외부 AI 답변의 품질.
+- `tests/explore.cjs` 의 AI 질문 복사 항목은 Windows 에서 클립보드 줄바꿈 때문에 실패한다(이 변경 이전에도 같음).
+- 엔진 1.1: 범위 · 밀도 · 목표 분량 · 연구 초점 · 긴 본문 나누기. 시그니처는 설계만 있다: `docs/research-methods/scope-density-signature.design.md`. 병합 · 배포는 승인 대기.
+
+### 6-20. AI 답변 가져오기 개선 (2026-12-26 · 같은 브랜치 · JUDE-STUDIO-AI-RESEARCH-COMPLETE-WORKFLOW-01)
+
+- 탐구 → ‘AI 답변 가져오기’: 큰 붙여넣기 단추 → 편집기 자체가 미리보기 → ‘연구 노트로 저장’. 단추 · Ctrl+V · 휴대폰 키보드 입력이 모두 `RichEditor` 의 한 붙여넣기 경로(`handlePaste`)를 지난다. 변환기는 기존 `marked` 하나다(각주만 더함).
+- 서식이 자동으로 바뀌지 않은 글은 ‘서식으로 바꾸기’ 로 바꾼다. 되돌리기를 누르면 바꾸기 전 원문으로 돌아간다. 원본 답변은 저장하기 전까지 화면 메모리에만 두고, 노트에는 서식을 적용한 글이 저장된다.
+- 시험: `npm run test:ai-answer`(320 · 390px, 12 × 2). `tests/fixtures/ai-report-synth.md` 는 합성 자료다. VERIFY: 실제 휴대폰 키보드 · iPhone Safari 클립보드. 병합 · 배포는 HOLD.
+
 ## 7. 다음 할 일
 
 정상 운영 및 유지보수 단계. Stage 5 운영 검증을 마쳤으며 대규모 기능 개발을 종료했다.

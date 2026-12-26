@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { citation, displayGroupOf, displayTypeLabel, DISPLAY_GROUPS, formatRanges, ORIGIN_LABEL, rangeHitsChapter, statusBadge, type BookName, type DisplayGroup, type Excerpt, type Resource, type ResourceType, type Section } from './model';
+import { Mixed } from '../components/Mixed';
+import { textDir } from '../lib/bidi';
 import { getSection } from './store';
 import type { LibraryStore } from './useLibrary';
 import '../sermon/sermon.css'; // 공통 단추·탭·칩 (설교 화면과 같은 꼴)
@@ -114,8 +116,8 @@ export function ResourceReader(p: ExcerptCtx & { resource: Resource; books: Book
             {sec.kind === 'ocr' && <p className="lib-ocr-note">OCR 텍스트 — 원문과 다를 수 있습니다. 원본 {sec.page}쪽과 대조하세요.</p>}
             {sec.refs?.length ? <p className="lib-refline">{formatRanges(sec.refs, p.books)}</p> : null}
             {sec.text.split(/\n{2,}/).map((t, k) => (
-              <p key={k} dir="auto">
-                {t}
+              <p key={k} dir={textDir(t)}>
+                <Mixed text={t} />
               </p>
             ))}
           </>
@@ -221,8 +223,8 @@ export function LibraryAnnotCard(p: { r: Resource; types: ResourceType[]; books:
                 .split(/\n{2,}/)
                 .slice(0, 3)
                 .map((x, k) => (
-                  <p key={k} className="annot-plain" dir="auto">
-                    {x}
+                  <p key={k} className="annot-plain" dir={textDir(x)}>
+                    <Mixed text={x} />
                   </p>
                 ))}
             </>
