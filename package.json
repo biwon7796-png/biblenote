@@ -13,6 +13,7 @@
     "test:e2e": "node tests/e2e.cjs",
     "test:brand-home": "node tests/brand-home.cjs",
     "test:zip": "node --experimental-strip-types tests/zip.mjs",
+    "test:research-methods": "node tests/research-methods.mjs",
     "test:jbc": "node --experimental-strip-types --import ./tests/_ts-ext.mjs tests/jbc.mjs",
     "test:original-reading": "node --experimental-strip-types --import ./tests/_ts-ext.mjs tests/original-reading.mjs",
     "test:jbc-export": "node tests/jbc-export.cjs",

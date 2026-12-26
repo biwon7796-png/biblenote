@@ -631,6 +631,12 @@ main(동기화 #16 · #18) 병합 · 도구 모음 사진 아이콘 추가 뒤 �
 - 배치 · 글꼴 · 색은 그대로. 420px 이하 휴대폰은 기존 배치대로 로고가 없고 ‘읽기’ 단추가 같은 홈이다. 성구 검색 · 연구 서재 · 아이디어 노트는 막대를 덮는 전체 화면이라 닫은 뒤 누른다.
 - 시험: `tests/brand-home.cjs`(`npm run test:brand-home`).
 
+### 6-18. 전문 연구 방법론과 조합 엔진 1단계 (2026-12-26 · 브랜치 `feature/bn-research-methods-01`)
+
+- 화면 변화 없음. 엔진과 시험만 있다. 구조와 규칙은 `docs/research-methods/README.md`.
+- 전문 방법론 원문은 공개 저장소에 넣지 않는다. push 전에 `tools/research/check-private.cjs`를 돌린다.
+- 시험: `npm run test:research-methods`. 병합 · 배포 · 화면 연결(2단계)은 승인 대기.
+
 ## 7. 다음 할 일
 
 정상 운영 및 유지보수 단계. Stage 5 운영 검증을 마쳤으며 대규모 기능 개발을 종료했다.
