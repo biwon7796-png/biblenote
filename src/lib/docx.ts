@@ -14,6 +14,7 @@
  * 히브리어는 오른쪽→왼쪽 글자 묶음(w:rtl)과 문단 방향(w:bidi)으로, 발음 기호(니쿠드 · 칸틸레이션)는 글자 그대로 둔다.
  * 네트워크를 쓰지 않는다 (그림은 이 기기 그림 저장소에서).
  */
+import { textDir } from './bidi';
 import { makeZip } from './zip';
 import type { InfoRow, RenderDoc } from './docModel';
 
@@ -52,7 +53,6 @@ const TW = 56.6929; // mm → twip
 const EMU_PX = 9525;
 const RTL = /[֐-׿יִ-ﭏ]/;
 const RTL_RUN = /[֐-׿יִ-ﭏ](?:[֐-׿יִ-ﭏ\s.,;:'"()־׀׃’“”-]*[֐-׿יִ-ﭏ])?/g;
-const STRONG_LTR = /[A-Za-zÀ-ɏͰ-Ͽἀ-῿Ѐ-ӿᄀ-ᇿ㄰-㆏가-힯]/;
 
 /** XML 글자 — 허용되지 않는 제어 글자는 버린다 */
 export function xmlText(t: string): string {
@@ -125,14 +125,8 @@ function runs(text: string, p: RunProps): string {
   one(text.slice(last), false);
   return out.join('');
 }
-/** 문단 방향: 첫 ‘강한’ 글자가 히브리어면 오른쪽→왼쪽 문단 */
-function isRtlPara(text: string): boolean {
-  for (const ch of text) {
-    if (RTL.test(ch)) return true;
-    if (STRONG_LTR.test(ch)) return false;
-  }
-  return false;
-}
+/** 문단 방향: 화면 · 인쇄와 같은 규칙 (히브리어만 있는 문단이면 오른쪽→왼쪽) */
+const isRtlPara = (text: string) => textDir(text) === 'rtl';
 
 interface Ctx {
   rels: string[];

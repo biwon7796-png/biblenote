@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { VerseRef } from '../types';
 import { richForPrint } from '../editor/format';
+import { bidiHtml } from '../lib/bidi';
 import { loadFonts, loadFontsIn } from '../editor/fonts';
 import { docVars, pageSize, PAPERS, pick, presetOf, PRESETS, SP_FONTS, type SermonFont, type SermonPaper, type SermonPrintOpts, type SermonPrintPrefs } from './print';
 import { plainToHtml, typeLabel, type Sermon } from './model';
@@ -24,7 +25,7 @@ export function PulpitView(p: { sermon: Sermon; refLabel: (r: VerseRef[]) => str
   const [outlineOpen, setOutlineOpen] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
   const lock = useRef<{ release: () => Promise<void> } | null>(null);
-  const html = useMemo(() => richForPrint(s.manuscript.rich) ?? plainToHtml(s.manuscript.body), [s.manuscript]);
+  const html = useMemo(() => bidiHtml(richForPrint(s.manuscript.rich) ?? plainToHtml(s.manuscript.body)), [s.manuscript]);
   // 단락 = 연구 카드(aside)와 빈 문단을 뺀 블록 (빈 문단이 ‘현재 단락’ 막대로 잡히지 않게)
   const isBlock = (el: Element) => el.tagName !== 'ASIDE' && (!!el.textContent?.trim() || !!el.querySelector('img,hr'));
   const blocks = () => [...(scroller.current?.querySelectorAll<HTMLElement>('.pl-text > *') ?? [])].filter(isBlock);
@@ -256,7 +257,7 @@ export function PulpitView(p: { sermon: Sermon; refLabel: (r: VerseRef[]) => str
 /** 설교 인쇄 문서 — 편집 단추·연결선·관리 메뉴 없이 제목·주본문·날짜·내용만 (설정한 글꼴·크기·간격으로) */
 export type { SermonPrintOpts } from './print';
 export function SermonPrintDocument({ sermon: s, refLabel, opts }: { sermon: Sermon; refLabel: (r: VerseRef[]) => string; opts: SermonPrintOpts }) {
-  const html = richForPrint(s.manuscript.rich) ?? (s.manuscript.body ? plainToHtml(s.manuscript.body) : '');
+  const html = bidiHtml(richForPrint(s.manuscript.rich) ?? (s.manuscript.body ? plainToHtml(s.manuscript.body) : ''));
   const p = pick(opts);
   useEffect(() => {
     const k = SP_FONTS[p.font].lazy;
@@ -520,8 +521,8 @@ export async function exportSermon(s: Sermon, refLabel: (r: VerseRef[]) => strin
     blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
   } else {
     const esc = (t: string) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
-    const body = await inlineImages(richForPrint(s.manuscript.rich) ?? plainToHtml(s.manuscript.body));
-    const html = `<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>${esc(head[0])}</title><style>body{font-family:'Noto Serif KR',serif;max-width:720px;margin:40px auto;line-height:1.85;color:#2a2520;padding:0 20px}figure{margin:1em auto;max-width:100%;break-inside:avoid}figure img{display:block;max-width:100%;height:auto;margin:0 auto}figcaption{font-size:.86em;color:#7a7268;text-align:center;margin-top:.35em}aside[data-ref-card]{display:block;border-left:3px solid #8DB0DC;padding:6px 12px;margin:12px 0;color:#4d453c;font-size:.92em;background:#f6f0e3}</style></head><body><h1>${esc(head[0])}</h1><p>${esc(head[1])}</p>${s.message ? `<p><b>핵심 메시지</b> ${esc(s.message)}</p>` : ''}${body}</body></html>`;
+    const body = await inlineImages(bidiHtml(richForPrint(s.manuscript.rich) ?? plainToHtml(s.manuscript.body)));
+    const html = `<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>${esc(head[0])}</title><style>.he-a::before,.he-z::after{content:'\\200E'}body{font-family:'Noto Serif KR',serif;max-width:720px;margin:40px auto;line-height:1.85;color:#2a2520;padding:0 20px}figure{margin:1em auto;max-width:100%;break-inside:avoid}figure img{display:block;max-width:100%;height:auto;margin:0 auto}figcaption{font-size:.86em;color:#7a7268;text-align:center;margin-top:.35em}aside[data-ref-card]{display:block;border-left:3px solid #8DB0DC;padding:6px 12px;margin:12px 0;color:#4d453c;font-size:.92em;background:#f6f0e3}</style></head><body><h1>${esc(head[0])}</h1><p>${esc(head[1])}</p>${s.message ? `<p><b>핵심 메시지</b> ${esc(s.message)}</p>` : ''}${body}</body></html>`;
     blob = new Blob([html], { type: 'text/html;charset=utf-8' });
   }
   const a = document.createElement('a');

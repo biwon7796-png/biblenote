@@ -5,6 +5,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { draftOf, previewHtml, readMarkdownFiles, type MdDraft } from '../../lib/mdImport';
 import { fmList, fmOne, parseMarkdownDoc } from '../../lib/markdown';
+import { bidiHtml } from '../../lib/bidi';
 import '../../editor/rich.css';
 import './markdown.css';
 
@@ -247,7 +248,7 @@ function DraftPreview(p: { d: MdDraft; editing: boolean; setEditing: (v: boolean
       {p.editing ? (
         <textarea className="md-src" aria-label="가져올 Markdown 원문" value={d.text} onChange={(e) => p.onChange({ text: e.target.value, doc: parseMarkdownDoc(e.target.value, d.file) })} />
       ) : (
-        <div className="md-render rt" aria-label="가져올 내용 미리보기" dangerouslySetInnerHTML={{ __html: pv?.html ?? '' }} />
+        <div className="md-render rt" aria-label="가져올 내용 미리보기" dangerouslySetInnerHTML={{ __html: bidiHtml(pv?.html ?? '') }} />
       )}
     </div>
   );

@@ -444,7 +444,7 @@ const contrast = (page, fgSel, bgSel) =>
     await page.click('.rt-pop button[aria-label="오른쪽 정렬"]');
     await page.click('.rt-pop .rt-menu-wide button');
     const p = await page.evaluate((sel) => [...document.querySelector(sel).querySelectorAll('p')].find((x) => x.textContent === '서식을 지울 문장').outerHTML, editorOf(T));
-    assert(p === '<p dir="auto">서식을 지울 문장</p>', p);
+    assert(p === '<p dir="ltr">서식을 지울 문장</p>', p); // 화면에는 정해진 방향이 붙는다 (저장값은 dir="auto" — bidi-mixed.cjs)
     return p;
   });
 

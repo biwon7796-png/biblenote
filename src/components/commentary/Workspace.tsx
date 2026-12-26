@@ -17,6 +17,7 @@ import type { ScriptureRange } from '../../library/model';
 import type { MentionSpan } from '../../library/parse';
 import type { SourceItem } from '../../editor/sourceLink';
 import { richForPrint } from '../../editor/format';
+import { bidiHtml } from '../../lib/bidi';
 import { numText, paint } from '../../lib/refs';
 import { deepMarker, coreMarker, markerKind, outlineOf, type OutlineItem } from '../../lib/studyOutline';
 import { NoteItem } from '../Chapter';
@@ -205,7 +206,7 @@ export function CommentaryCenter(p: CenterProps) {
   const [outline, setOutline] = useState<OutlineItem[]>([]);
   const [tocOpen, setTocOpen] = useState(false);
   const [noMarker, setNoMarker] = useState(false);
-  const html = useMemo(() => (p.open ? richForPrint(p.open.rich) : null), [p.open]);
+  const html = useMemo(() => (p.open ? bidiHtml(richForPrint(p.open.rich) ?? '') || null : null), [p.open]);
 
   const [infoOpen, setInfoOpen] = useState(false);
   useEffect(() => setInfoOpen(false), [p.open?.id]);

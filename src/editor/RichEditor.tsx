@@ -20,7 +20,7 @@ import Link from '@tiptap/extension-link';
 import CodeBlock from '@tiptap/extension-code-block';
 import Code from '@tiptap/extension-code';
 import HorizontalRule from '@tiptap/extension-horizontal-rule';
-import { BlockAttrs, BnTableCell, BnTableHeader, BnTextStyle, BnUnderline, RefCard, WikiLink, changeIndent } from './extensions';
+import { BidiView, BlockAttrs, BnTableCell, BnTableHeader, BnTextStyle, BnUnderline, RefCard, WikiLink, changeIndent } from './extensions';
 import { WikiSuggest, type WikiProps } from './WikiSuggest';
 import { DEFAULT_SIZE, FONTS, HIGHLIGHTS, LINE_HEIGHTS, SIZES, SPACINGS, TEXT_COLORS, docToPlain, normColor, plainToDoc, sanitizeRich } from './format';
 import { NodeSelection } from '@tiptap/pm/state';
@@ -134,6 +134,7 @@ export const RichEditor = forwardRef<RichEditorHandle, EditorProps>(function Ric
       Subscript,
       Superscript,
       BlockAttrs,
+      BidiView,
       RefCard,
       // 그림 · 다이어그램 (본문에는 참조만, 파일은 이 기기 저장소 — images.ts)
       BnImage,

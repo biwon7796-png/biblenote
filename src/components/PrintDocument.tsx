@@ -3,6 +3,8 @@ import type { ChapterText, StudyNote, Underline, VerseNote } from '../types';
 import { segmentVerse } from '../lib/segments';
 import { shortQuote } from './Chapter';
 import { richForPrint } from '../editor/format';
+import { Mixed } from './Mixed';
+import { bidiHtml } from '../lib/bidi';
 import '../editor/rich.css';
 
 export type Paper = 'A4' | 'A5';
@@ -111,7 +113,7 @@ export function PrintDocument({ text, bookName, unit, notice, underlines, notes,
                     {n.refs?.length && refLabel ? <span className="pd-study-ref"> ({refLabel(n)})</span> : null}
                   </h3>
                 )}
-                {rich ? <div className="rt" dangerouslySetInnerHTML={{ __html: rich }} /> : n.body.trim() && <p>{n.body.trim()}</p>}
+                {rich ? <div className="rt" dangerouslySetInnerHTML={{ __html: bidiHtml(rich) }} /> : n.body.trim() && <p><Mixed text={n.body.trim()} /></p>}
               </div>
             );
           })}

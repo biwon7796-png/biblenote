@@ -10,6 +10,7 @@ import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import { docVars, pick, sermonPageCss, SP_FONTS, type SermonPrintPrefs } from '../../sermon/print';
 import type { RenderDoc } from '../../lib/docModel';
+import { bidiHtml } from '../../lib/bidi';
 import '../../editor/rich.css';
 import '../../sermon/sermon.css';
 import './export.css';
@@ -34,7 +35,7 @@ function withHrefs(html: string): string {
 export function DocPrintDocument(p: { docs: RenderDoc[]; title: string; prefs: SermonPrintPrefs; pageBreak: boolean }) {
   const pr = pick(p.prefs);
   const many = p.docs.length > 1;
-  const htmls = useMemo(() => p.docs.map((d) => withHrefs(d.html)), [p.docs]);
+  const htmls = useMemo(() => p.docs.map((d) => bidiHtml(withHrefs(d.html))), [p.docs]);
   useEffect(() => {
     void import('../../editor/fonts').then((f) => {
       const k = SP_FONTS[pr.font].lazy;
