@@ -113,3 +113,31 @@ dd .xo-tag { margin-left: 6px; }
 .io-card { margin-top: 6px; padding: 8px 14px 10px; border-radius: 8px; background: color-mix(in srgb, var(--brand) 6%, transparent); color: var(--ink); -webkit-user-select: text; user-select: text; break-inside: avoid; }
 .io-card .xo-facts { font-size: 14px; }
 .io-card .xo-facts dt { font-size: 13px; }
+
+/* 전문 연구 — AI 칸 안에서 연구 유형을 고르고 엮는다 */
+.rp-mode { display: flex; gap: 6px; }
+.rp-mode { scroll-margin-top: 8px; }
+.rp-mode .sm-btn { flex: 1; min-height: 36px; }
+.rp-mode .sm-btn.on { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.rp { display: flex; flex-direction: column; gap: 8px; }
+.rp p { margin: 0; line-height: 1.6; word-break: keep-all; overflow-wrap: anywhere; }
+.rp select { width: 100%; min-width: 0; min-height: 36px; }
+.rp summary { cursor: pointer; color: var(--ink-2); padding: 6px 0; }
+.rp-stages { list-style: none; counter-reset: rp; margin: 0; padding: 0; border-top: 1px solid var(--rule); }
+.rp-stages li { counter-increment: rp; padding: 6px 0 8px; border-bottom: 1px solid var(--rule); }
+.rp-name { display: flex; align-items: center; gap: 6px; font-size: 14px; }
+.rp-stages li:not(:only-child) .rp-name::before { content: counter(rp) '.'; color: var(--brand); font-weight: 600; }
+.rp-stop { border-left: 3px solid var(--brand); padding: 4px 10px; line-height: 1.6; }
+.rp-warn { margin: 0; padding-left: 1.2em; line-height: 1.6; }
+.rp-more { display: flex; flex-direction: column; gap: 8px; padding: 2px 0 8px; }
+.rp-more label { display: flex; flex-direction: column; gap: 3px; color: var(--ink-2); }
+.rp .lib-addref { display: flex; gap: 6px; }
+.rp .lib-addref .rx-search { flex: 1; min-width: 0; }
+.rp .lib-addref .sm-btn { flex: none; }
+.rp-out { margin-top: 4px; }
+@media (max-width: 640px) {
+  .rp-mode .sm-btn, .rp select, .rp .sm-btn, .rp .rx-search { min-height: 44px; }
+  .rp select, .rp .rx-search, .rp textarea { font-size: 16px; }
+  .rp .icon-btn { min-width: 40px; min-height: 40px; }
+  .rp summary { padding: 11px 0; }
+}

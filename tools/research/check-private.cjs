@@ -8,10 +8,12 @@ if(!args.length){console.error('pack file missing');process.exit(2)}
 /* DeepReading's area names are part of its public import format, so they do not count as private text. */
 const AREAS=/\b(?:overview|background|author|people|contents|concepts|topics|critique|related)\b/g;
 const WIN=16,norm=s=>s.normalize('NFC').replace(/\\u([0-9a-f]{4})/gi,(_,h)=>String.fromCharCode(parseInt(h,16))).replace(AREAS,' ').replace(/[\s"'`\\,.·・()\[\]{}:;–—-]/g,'').toLowerCase();
-const wins=new Set(),short=new Set();const walk=v=>{if(typeof v==='string'){const s=norm(v);if(s.length>=WIN)for(let i=0;i+WIN<=s.length;i++)wins.add(s.slice(i,i+WIN));else if(s.length>=12)short.add(s)}else if(v&&typeof v==='object')Object.values(v).forEach(walk)};
+/* A short run of plain English ("systematic theology") is common vocabulary, not private text: it needs a longer match. */
+const EN=28,ascii=s=>/^[\x00-\x7f]*$/.test(s);
+const wins=new Set(),short=new Set();const walk=v=>{if(typeof v==='string'){const s=norm(v);if(s.length>=WIN)for(let i=0;i+WIN<=s.length;i++){const w=s.slice(i,i+WIN);if(!ascii(w))wins.add(w);else if(i+EN<=s.length)wins.add(s.slice(i,i+EN))}else if(s.length>=12&&!ascii(s))short.add(s)}else if(v&&typeof v==='object')Object.values(v).forEach(walk)};
 for(const f of args){const p=JSON.parse(fs.readFileSync(f,'utf8'));for(const m of p.methods){const {id,name,version,...parts}=m;walk(parts)}walk(p.depths);walk(p.formats)}
 const root=execFileSync('git',['rev-parse','--show-toplevel'],{encoding:'utf8'}).trim(),git=(...a)=>execFileSync('git',a,{cwd:root,maxBuffer:1<<30});
-let n=0,bad=0;const look=(where,buf)=>{if(buf.length>8e6||buf.subarray(0,4000).includes(0))return;n++;const s=norm(buf.toString('utf8'));let hit=0;for(let i=0;i+WIN<=s.length;i++)if(wins.has(s.slice(i,i+WIN)))hit++;for(const x of short)if(s.includes(x))hit++;if(/"format"\s*:\s*"jude-research-pack\/1"/.test(buf.toString('utf8')))hit++;if(hit){bad++;console.log('MATCH',where,hit)}};
+let n=0,bad=0;const look=(where,buf)=>{if(buf.length>8e6||buf.subarray(0,4000).includes(0))return;n++;const s=norm(buf.toString('utf8'));let hit=0;for(let i=0;i+WIN<=s.length;i++)if(wins.has(s.slice(i,i+WIN))||wins.has(s.slice(i,i+EN)))hit++;for(const x of short)if(s.includes(x))hit++;if(/"format"\s*:\s*"jude-research-pack\/1"/.test(buf.toString('utf8')))hit++;if(hit){bad++;console.log('MATCH',where,hit)}};
 const changed=new Set(git('diff','--name-only','-z',base).toString().split('\0').concat(git('ls-files','-z','--others','--exclude-standard').toString().split('\0')).filter(Boolean));
 for(const f of changed){const p=path.join(root,f);if(fs.existsSync(p))look('file '+f,fs.readFileSync(p))}
 const commits=git('rev-list',base+'..HEAD').toString().split('\n').filter(Boolean);

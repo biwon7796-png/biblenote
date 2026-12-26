@@ -1,6 +1,6 @@
-# 전문 연구 방법론과 조합 엔진 (JUDE-STUDIO-AI-RESEARCH-PROMPT-INTEGRATION-01, 1단계)
+# 전문 연구 방법론과 조합 엔진 (JUDE-STUDIO-AI-RESEARCH-PROMPT-INTEGRATION-01)
 
-BibleNote와 DeepReading이 같은 엔진 파일을 씁니다. 화면에는 아직 연결하지 않았습니다. 한쪽을 고치면 다른 쪽에 그대로 복사하고 두 시험의 SHA를 함께 고칩니다.
+BibleNote와 DeepReading이 같은 엔진 파일을 씁니다. BibleNote는 화면까지 연결했고(2단계), DeepReading 화면은 아직 없습니다. 한쪽을 고치면 다른 쪽에 그대로 복사하고 두 시험의 SHA를 함께 고칩니다.
 
 | 앱 | 엔진 | 시험 |
 |---|---|---|
@@ -48,6 +48,16 @@ DeepReading에서는 항목 제목 앞에 `[연구 이름]`을 적어 출처를 
 ## 개인 기록
 
 요청문은 정해진 항목(본문 장절과 본문, 책의 서지 정보)만 받습니다. 인용문, 독서 기록, 생각을 넣으면 오류로 멈춥니다. 개인 기록을 넣는 기능은 만들지 않았습니다.
+
+## BibleNote 화면
+
+탐구 → AI 연구 질문 → 전문 연구. 처음 화면은 기존 기본 질문입니다. 화면은 `ResearchPicker.tsx`, 엔진 연결은 `index.ts`입니다.
+
+- 개인 방법론 파일은 메모리에만 둡니다. 저장소, 백업, 동기화에 쓰지 않으며 앱을 새로 열면 사라집니다.
+- 답변을 기록할 때 요청문 전문 대신 본문, 연구 이름, 설정만 노트에 남깁니다. 노트는 동기화될 수 있기 때문입니다.
+- 시험: `npm run test:research-ui`.
+
+범위, 밀도, 시그니처의 설계안은 `scope-density-signature.design.md`에 있습니다.
 
 ## 출판 연결 후보
 

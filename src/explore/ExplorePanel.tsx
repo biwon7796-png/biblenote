@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { sanitizeRich } from '../editor/format';
 import '../editor/rich.css';
 import type { TranslationIndex, VerseRef } from '../types';
@@ -8,6 +8,7 @@ import { parseRefs, bookId } from '../library/parse';
 import { rangeHitsVerse, type Resource, type ScriptureRange } from '../library/model';
 import { searchText, versesForRange, type Scope, type VerseHit } from './search';
 import { hubOf, osisOf } from './refs';
+import type { Prepared } from '../research-methods/ResearchPicker';
 import links from './links.json';
 import { baseRefsOf, loadXrefBook, mergeXrefs, type XrefItem } from '../lib/crossRefs';
 import { getAllLinks } from '../lib/passageLinks';
@@ -19,6 +20,8 @@ import './explore.css';
 const RichEditor = lazy(() => import('../editor/RichEditor').then((m) => ({ default: m.RichEditor })));
 // 원어 본문 · 낱말 풀이 — ‘원어 탐구’ 를 펼칠 때 불러온다
 const OriginalView = lazy(() => import('./OriginalView').then((m) => ({ default: m.OriginalView })));
+// 전문 연구 — ‘전문 연구’ 를 고를 때 불러온다
+const ResearchPicker = lazy(() => import('../research-methods/ResearchPicker').then((m) => ({ default: m.ResearchPicker })));
 const noop = () => {};
 
 const SITE = 'https://www.malsumforest.com';
@@ -299,6 +302,12 @@ export function ExploreMenu(p: {
   const aiQ0 = () => `[성경 본문] ${longLabel} (개역한글판)\n${verseLines}${refs.length > 40 ? '\n…' : ''}\n\n[질문] ${AI_TYPES.find((t) => t.k === aiType)!.ask}${words ? `\n특히 “${words}” 에 주목해 주세요.` : ''}\n\n답변에는 근거와 출처를 밝히고, 불확실한 내용은 불확실하다고 표시해 주세요.`;
   const [aiQ, setAiQ] = useState(aiQ0);
   useEffect(() => setAiQ(aiQ0()), [aiType]); // eslint-disable-line react-hooks/exhaustive-deps
+  // 전문 연구: 고른 유형으로 만든 요청문 (기본 질문과 따로 둔다)
+  const [pro, setPro] = useState(false);
+  const [proSeen, setProSeen] = useState(false);
+  const [ready, setReady] = useState<Prepared | null>(null);
+  const [proQ, setProQ] = useState('');
+  const onReady = useCallback((r: Prepared | null) => (setReady(r), setProQ(r?.text ?? '')), []);
   // AI 답변: 붙여넣은 서식(rich)과 글자(body) — 연구 노트에 그대로 옮긴다
   const [aiA, setAiA] = useState<{ rich: string; body: string }>({ rich: '', body: '' });
   const [aiOpen, setAiOpen] = useState(false);
@@ -359,12 +368,15 @@ export function ExploreMenu(p: {
   };
   const esc = (t: string) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
   const recordAi = () => {
-    if (!aiFilled) return;
+    if (!aiFilled || (pro && !ready)) return;
     const date = new Date().toISOString().slice(0, 10);
-    const qType = AI_TYPES.find((t) => t.k === aiType)!.label;
+    const qType = pro ? ready!.title : AI_TYPES.find((t) => t.k === aiType)!.label;
+    const what = pro ? '전문 연구 설정' : 'AI 연구 질문';
+    // 전문 연구는 요청문 전문 대신 연구 이름과 설정만 남긴다 (개인 방법론이 노트 · 백업 · 동기화로 새지 않게)
+    const asked = pro ? ready!.record.join('\n') : aiQ;
     // 저장 형식 그대로(sanitizeRich) — 편집기 · 백업 복원 · 동기화가 같은 HTML 을 본다
-    const html = sanitizeRich(`<p dir="auto"><strong>AI 연구 질문 — ${esc(qType)}</strong></p><blockquote dir="auto">${aiQ.split('\n').filter(Boolean).map((l) => `<p dir="auto">${esc(l)}</p>`).join('')}</blockquote><p dir="auto"><strong>AI 답변</strong> — ${esc(aiSvc)}, ${date} · 검증되지 않은 참고 자료 (전문 주석·승인된 연구 아님)</p>${aiA.rich}<hr><p dir="auto"><strong>나의 정리</strong></p><p dir="auto"></p>`);
-    const plain = `AI 연구 질문 — ${qType}\n${aiQ}\n\nAI 답변 — ${aiSvc}, ${date} · 검증되지 않은 참고 자료\n${aiA.body}\n\n나의 정리\n`;
+    const html = sanitizeRich(`<p dir="auto"><strong>${what} — ${esc(qType)}</strong></p><blockquote dir="auto">${asked.split('\n').filter(Boolean).map((l) => `<p dir="auto">${esc(l)}</p>`).join('')}</blockquote><p dir="auto"><strong>AI 답변</strong> — ${esc(aiSvc)}, ${date} · 검증되지 않은 참고 자료 (전문 주석·승인된 연구 아님)</p>${aiA.rich}<hr><p dir="auto"><strong>나의 정리</strong></p><p dir="auto"></p>`);
+    const plain = `${what} — ${qType}\n${asked}\n\nAI 답변 — ${aiSvc}, ${date} · 검증되지 않은 참고 자료\n${aiA.body}\n\n나의 정리\n`;
     p.onRecord(refs, { html, plain, title: `${label} — AI 연구 (${qType})`, tags: ['AI 답변(검증 필요)'] });
   };
 
@@ -496,18 +508,44 @@ export function ExploreMenu(p: {
         {item('ai', 'AI 연구 질문', '질문을 만들어 복사 — 외부 AI 는 직접 열기')}
         {open_ === 'ai' && (
           <div className="xp-panel">
-            <select aria-label="AI 질문 유형" value={aiType} onChange={(e) => setAiType(e.target.value)}>
-              {AI_TYPES.map((x) => (
-                <option key={x.k} value={x.k}>
-                  {x.label}
-                </option>
-              ))}
-            </select>
-            <textarea className="sm-textarea" rows={7} value={aiQ} aria-label="AI 연구 질문 미리보기" onChange={(e) => setAiQ(e.target.value)} />
-            <p className="sm-muted">자동으로 보내지 않습니다. 성경 본문(개역한글판)만 들어가고 개인 연구·설교 자료는 넣지 않습니다.</p>
+            <div className="rp-mode" role="group" aria-label="AI 연구 방식">
+              <button type="button" className={`sm-btn ${pro ? '' : 'on'}`} aria-pressed={!pro} onClick={() => setPro(false)}>
+                기본 질문
+              </button>
+              <button type="button" className={`sm-btn ${pro ? 'on' : ''}`} aria-pressed={pro} onClick={(e) => (setPro(true), setProSeen(true), e.currentTarget.parentElement?.scrollIntoView({ block: 'start' }))}>
+                전문 연구
+              </button>
+            </div>
+            {!pro && (
+              <>
+                <select aria-label="AI 질문 유형" value={aiType} onChange={(e) => setAiType(e.target.value)}>
+                  {AI_TYPES.map((x) => (
+                    <option key={x.k} value={x.k}>
+                      {x.label}
+                    </option>
+                  ))}
+                </select>
+                <textarea className="sm-textarea" rows={7} value={aiQ} aria-label="AI 연구 질문 미리보기" onChange={(e) => setAiQ(e.target.value)} />
+                <p className="sm-muted">자동으로 보내지 않습니다. 성경 본문(개역한글판)만 들어가고 개인 연구·설교 자료는 넣지 않습니다.</p>
+              </>
+            )}
+            {proSeen && (
+              <div hidden={!pro}>
+                <Suspense fallback={<p className="sm-muted">연구 유형을 읽는 중…</p>}>
+                  <ResearchPicker refs={refs} words={words} index={p.index} translationId={p.translationId} verseText={p.verseText} onReady={onReady} />
+                </Suspense>
+              </div>
+            )}
+            {pro && ready && (
+              <>
+                <b className="rp-out">AI에 보낼 요청문 (연구 결과가 아닙니다)</b>
+                <textarea className="sm-textarea" rows={7} value={proQ} aria-label="AI 요청문 미리보기" onChange={(e) => setProQ(e.target.value)} />
+                <p className="sm-muted">{ready.personal ? '자동으로 보내지 않습니다. 이 요청문에는 나의 연구 방법론이 들어 있어, 외부 AI에 붙여넣으면 그 서비스에 전달됩니다.' : '자동으로 보내지 않습니다.'} 묵상·연구 노트는 넣지 않습니다.</p>
+              </>
+            )}
             <div className="btn-row">
-              <button type="button" className="sm-btn primary" onClick={() => void copy(aiQ, '질문')}>
-                질문 복사
+              <button type="button" className="sm-btn primary" disabled={pro && !ready} onClick={() => void (pro ? copy(proQ, '요청문') : copy(aiQ, '질문'))}>
+                {pro ? '요청문 복사' : '질문 복사'}
               </button>
               {AI_SITES.map((s) => (
                 <button key={s.k} type="button" className="sm-btn" onClick={() => open(s.url)}>
@@ -530,7 +568,7 @@ export function ExploreMenu(p: {
                 </div>
               )}
               <p className="sm-muted">붙여넣은 바로 아래 단추로 방식을 바꿀 수 있습니다 — 원본 서식 · 연구 노트 서식(처음 값) · 서식 맞추기 · 텍스트만.</p>
-              <button type="button" className="sm-btn" disabled={!aiFilled} onClick={recordAi}>
+              <button type="button" className="sm-btn" disabled={!aiFilled || (pro && !ready)} onClick={recordAi}>
                 새 연구 노트로 기록
               </button>
             </details>

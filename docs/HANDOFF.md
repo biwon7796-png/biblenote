@@ -637,6 +637,13 @@ main(동기화 #16 · #18) 병합 · 도구 모음 사진 아이콘 추가 뒤 �
 - 전문 방법론 원문은 공개 저장소에 넣지 않는다. push 전에 `tools/research/check-private.cjs`를 돌린다.
 - 시험: `npm run test:research-methods`. 병합 · 배포 · 화면 연결(2단계)은 승인 대기.
 
+### 6-19. 전문 연구 화면 2단계 (2026-12-26 · 같은 브랜치)
+
+- 탐구 → AI 연구 질문에 ‘기본 질문 / 전문 연구’ 를 두었다. 기본 질문 10종과 노트 저장 구조는 그대로다.
+- 시험: `npm run test:research-ui`(14). VERIFY: 실제 휴대폰, Safari · Firefox, 외부 AI 답변의 품질.
+- `tests/explore.cjs` 의 AI 질문 복사 항목은 Windows 에서 클립보드 줄바꿈 때문에 실패한다(이 변경 이전에도 같음).
+- 범위 · 밀도 · 시그니처는 설계안만 있다: `docs/research-methods/scope-density-signature.design.md`. 병합 · 배포는 승인 대기.
+
 ## 7. 다음 할 일
 
 정상 운영 및 유지보수 단계. Stage 5 운영 검증을 마쳤으며 대규모 기능 개발을 종료했다.
