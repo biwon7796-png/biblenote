@@ -4,6 +4,8 @@ import type { StudyNote } from '../types';
 import { IconClose } from './Icons';
 import type { RichEditorHandle } from '../editor/RichEditor';
 import { sanitizeRich } from '../editor/format';
+import { bidiHtml } from '../lib/bidi';
+import { Mixed } from './Mixed';
 import '../editor/rich.css';
 
 // 편집기(Tiptap)는 연구 노트를 열 때 따로 불러온다 → 첫 화면(성경 본문) 로딩에는 영향 없음
@@ -179,6 +181,6 @@ function StudyEntry({
 
 /** 편집기를 불러오는 아주 짧은 동안 보여 줄 읽기 전용 본문 (자리 흔들림 방지) */
 function ReadOnlyBody({ note }: { note: StudyNote }) {
-  if (note.rich) return <div className="study-body-fallback rt" dangerouslySetInnerHTML={{ __html: sanitizeRich(note.rich) }} />;
-  return <div className="study-body-fallback">{note.body}</div>;
+  if (note.rich) return <div className="study-body-fallback rt" dangerouslySetInnerHTML={{ __html: bidiHtml(sanitizeRich(note.rich)) }} />;
+  return <div className="study-body-fallback"><Mixed text={note.body} /></div>;
 }

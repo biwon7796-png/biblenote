@@ -66,6 +66,7 @@
     "test:read-pager": "node tests/read-pager.cjs",
     "build:xrefs": "node scripts/build-xrefs.mjs",
     "test:save-safety-unit": "node --experimental-strip-types tests/save-safety.mjs",
+    "test:bidi": "node tests/bidi-mixed.cjs",
     "test:save-safety": "node tests/save-safety.cjs",
     "data:litmap": "node scripts/litmap/build.mjs"
   },

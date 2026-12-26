@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import type { StudyNote } from '../../types';
 import { richForPrint } from '../../editor/format';
+import { Mixed } from '../Mixed';
+import { bidiHtml } from '../../lib/bidi';
 import { numText, paint } from '../../lib/refs';
 
 /** 활성 강조 상자가 절 상자보다 왼쪽으로 더 칠해지는 폭 — research.css `.verse.v-active` box-shadow 와 같은 값 */
@@ -211,7 +213,7 @@ export function AnnotationCard(p: {
       </button>
       {p.open && (
         <div className="annot-body" id={id}>
-          {html ? <div className="rt" dangerouslySetInnerHTML={{ __html: html }} /> : <p className="annot-plain">{p.note.body.trim() || '아직 내용이 없습니다.'}</p>}
+          {html ? <div className="rt" dangerouslySetInnerHTML={{ __html: bidiHtml(html) }} /> : <p className="annot-plain"><Mixed text={p.note.body.trim() || '아직 내용이 없습니다.'} /></p>}
           <button type="button" className="link-btn annot-edit" onClick={p.onEdit}>
             연구 모드에서 편집 ›
           </button>

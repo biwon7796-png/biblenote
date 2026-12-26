@@ -3,6 +3,8 @@ import type { Editor } from '@tiptap/react';
 import type { StudyNote, VerseRef } from '../types';
 import { colorOf as studyColor, numText, paint } from '../lib/refs';
 import { richForPrint } from '../editor/format';
+import { Mixed } from '../components/Mixed';
+import { bidiHtml } from '../lib/bidi';
 import { loadedEditor, loadEditor } from '../editor/load';
 import { lazy, Suspense } from 'react';
 import { Popover } from '../components/Popover';
@@ -1004,7 +1006,7 @@ export function StudyPeek(p: {
           <>
             <h2>{p.note.title || '제목 없음'}</h2>
             <span className="rx-ref">{p.label}</span>
-            <div className="sm-peek-body">{html ? <div className="rt" dangerouslySetInnerHTML={{ __html: html }} /> : <p className="annot-plain">{p.note.body || '내용 없음'}</p>}</div>
+            <div className="sm-peek-body">{html ? <div className="rt" dangerouslySetInnerHTML={{ __html: bidiHtml(html) }} /> : <p className="annot-plain"><Mixed text={p.note.body || '내용 없음'} /></p>}</div>
             {p.usedIn.length > 0 && (
               <p className="sm-muted sm-used">
                 이 연구를 쓴 설교: {p.usedIn.map((s) => s.title || '제목 없는 설교').join(', ')}

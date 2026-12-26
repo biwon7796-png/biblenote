@@ -42,7 +42,10 @@
 .rt [data-indent='7'] { margin-inline-start: 10.5em; }
 .rt [data-indent='8'] { margin-inline-start: 12em; }
 /* 히브리어(RTL) 문단: 정렬을 따로 고르지 않았다면 오른쪽부터 */
-.rt [dir='auto']:dir(rtl):not([style*='text-align']) { text-align: right; }
+.rt [dir='auto']:dir(rtl):not([style*='text-align']), .rt [dir='rtl']:not(bdi):not([style*='text-align']) { text-align: right; }
+/* 한글 문장 속 히브리어 (lib/bidi.ts): 앞뒤 부호 · 숫자가 딸려 가지 않게 떼어 둔다. 서식이 갈린 표현은 처음과 끝에 경계만 둔다 (복사되지 않음) */
+bdi.he { unicode-bidi: isolate; }
+.he-a::before, .he-z::after { content: '\200E'; }
 
 /* ── 편집 영역 ── */
 .study-body.ProseMirror {
