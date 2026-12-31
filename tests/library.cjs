@@ -4,6 +4,7 @@
  */
 const { chromium, devices } = require('playwright');
 require('./_noguide.cjs');
+const { openCtx } = require('./_ctx.cjs');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
@@ -365,7 +366,7 @@ const CAFE = fx('library.json', JSON.stringify({ libraryName: '[합성] 북카�
     await page.locator('.pdfv').evaluate((e) => e.scrollIntoView({ block: 'start' }));
     await shot(page, 'library-04-pdf-viewer.png');
     await page.click('.pdfv-foot button:has-text("선택한 글 발췌")');
-    await page.waitForSelector('.rx-editor .rx-sources', { timeout: 15000 });
+    await openCtx(page); await page.waitForSelector('.rx-editor .rx-sources', { timeout: 15000 });
     const n = (await storeAll(page, 'studyNotes')).find((x) => x.sources?.some((s) => s.resourceId === pdfId));
     assert(n && n.sources[0].page === 3 && n.sources[0].printed === '2' && n.sources[0].text.includes('Abraham') && /<blockquote/.test(n.rich), JSON.stringify(n?.sources));
     return `3쪽(책 2쪽) 발췌 → 연구 노트 · 북마크 [${r.pdf.bookmarks}]`;
@@ -521,7 +522,7 @@ const CAFE = fx('library.json', JSON.stringify({ libraryName: '[합성] 북카�
     await page.click('.lib-tab-reader .lib-exbar button:has-text("새 연구 노트")');
     await page.waitForSelector('.rx-tab[data-tab="mine"]');
     await page.click('.rx-tab[data-tab="mine"]');
-    await page.waitForSelector('.rx-editor .rx-sources');
+    await openCtx(page); await page.waitForSelector('.rx-editor .rx-sources');
     const n = (await storeAll(page, 'studyNotes')).find((x) => x.title === '[합성] 모리아 산 단락 연구 — 발췌');
     noteId = n.id;
     assert(n.sources[0].text.includes('시험하신다') && n.sources[0].author === '시험 저자' && n.sources[0].locator.includes('시험의 시작') && /<blockquote dir="auto"><p dir="auto">[^<]*시험하신다/.test(n.rich) && /— 시험 저자, 『\[합성\] 모리아 산 단락 연구』/.test(n.rich), n.rich.slice(0, 300));
@@ -738,7 +739,7 @@ const CAFE = fx('library.json', JSON.stringify({ libraryName: '[합성] 북카�
       await page.locator('.lib-row', { hasText: '개인 독서 노트' }).locator('.lib-row-main').click();
       await page.waitForSelector('.lib-detail .lib-text p:not(.sm-muted)');
       await page.click('.lib-detail .lib-exbar button:has-text("새 연구 노트")');
-      await page.waitForSelector('.rx-editor .rx-sources');
+      await openCtx(page); await page.waitForSelector('.rx-editor .rx-sources');
       const n = (await storeAll(page, 'studyNotes')).find((x) => x.title === '[합성] 개인 독서 노트 — 발췌');
       await openLib(page);
       await page.locator('.lib-row', { hasText: '[합성] 악성 HTML' }).locator('.lib-row-main').click();

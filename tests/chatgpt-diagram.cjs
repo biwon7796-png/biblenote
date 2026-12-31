@@ -235,6 +235,7 @@ const LABELS = ['아브라함', '이삭', '야곱', '유다', '요셉', '에브�
   await check('인쇄 실제 PDF (장 인쇄 A4) — 다이어그램 그림 2 · PDF 글자에 CSS 0', async () => {
     await p.waitForSelector('.verse');
     await p.click('button[aria-label="출력"]');
+    await p.selectOption('[aria-label="출력 디자인"]', 'classic');
     await p.waitForSelector('.pp-sheet');
     await p.click('.seg button:has-text("A4")');
     await p.waitForTimeout(400);

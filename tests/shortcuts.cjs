@@ -76,6 +76,8 @@ const hangul = (p, o) => p.evaluate((o) => (document.activeElement ?? document.b
   });
   await check('Ctrl+P 는 출력 창, 창 안에서는 브라우저 인쇄에 맡김', async () => {
     await p.keyboard.press('Control+p'); await p.waitForSelector('.print-dialog');
+    // 새 디자인은 미리보기와 같은 쪽을 직접 인쇄한다 — 브라우저에 맡기는 것은 기존 디자인
+    await p.selectOption('[aria-label="출력 디자인"]', 'classic');
     const taken = await p.evaluate(() => { const e = new KeyboardEvent('keydown', { key: 'p', code: 'KeyP', ctrlKey: true, bubbles: true, cancelable: true }); document.body.dispatchEvent(e); return e.defaultPrevented; });
     assert(!taken); await p.keyboard.press('Alt+2'); await wait(p); assert(await modeOf(p) === 'read', '창 뒤에서 모드가 바뀜');
     await p.keyboard.press('Escape'); await wait(p);

@@ -5,6 +5,7 @@
  */
 const { chromium, devices } = require('playwright');
 require('./_noguide.cjs');
+const { openCtx } = require('./_ctx.cjs');
 const URL = process.env.APP_URL || 'http://localhost:4173/';
 const results = [];
 async function check(name, fn) {
@@ -27,7 +28,7 @@ async function goJohn1(p) {
   await p.waitForFunction(() => document.querySelector('.ch-book')?.textContent === '요한복음' && document.querySelector('.ch-num')?.textContent === '1');
   await ready(p);
 }
-const openNote = async (p, id) => { await p.click(`.rx-item[data-rx="${id}"] .rx-item-main`); await p.waitForSelector(`.rx-editor[data-rx-editor="${id}"]`); };
+const openNote = async (p, id) => { await p.click(`.rx-item[data-rx="${id}"] .rx-item-main`); await p.waitForSelector(`.rx-editor[data-rx-editor="${id}"]`); await openCtx(p); };
 const restart = async (p) => { await p.reload(); await ready(p); await p.click('.mode-btn[data-mode="study"]'); await p.waitForSelector('.rx-item'); };
 const row = (p, k) => p.locator(`[data-testid="auto-links"] .rx-related-row[data-kind="${k}"]`);
 const waitAuto = (p, k, ms = 8000) => row(p, k).first().waitFor({ timeout: ms });
@@ -178,9 +179,8 @@ const SEED = [
       await q.waitForSelector('.rx-item');
       await q.click('.rx-item[data-rx="al-c"] .rx-item-main');
       await q.waitForSelector('.rx-editor[data-rx-editor="al-c"]');
-      // 모바일·태블릿 읽기 모드: 관련 기록 묶음은 접혀 있다 — 펼쳐서 자동 연결 패널을 확인한다
-      const grp = q.locator('[data-testid="rx-group"] > summary');
-      if (await grp.count()) await grp.click();
+      // 모바일·태블릿 읽기 모드: 연구 정보 패널은 닫혀 있다 — 열어서 자동 연결 패널을 확인한다
+      await openCtx(q);
       const d = q.locator('[data-testid="auto-links"]');
       await d.waitFor({ timeout: 10000 });
       const open0 = await d.evaluate((e) => e.open);

@@ -14,6 +14,7 @@
   print-color-adjust: exact;
 }
 .pd-A5 { --plh: 1.8; font-size: 10pt; }
+.pd-B5 { --plh: 1.82; font-size: 10.3pt; }
 .pd-head { text-align: center; margin: 0 0 2.1em; line-height: 1.15; break-after: avoid; }
 .pd-book { display: block; font-size: 0.82em; font-weight: 600; letter-spacing: 0.42em; padding-left: 0.42em; color: #4d453c; margin-bottom: 0.2em; }
 .pd-num { font-size: 2.7em; }
@@ -67,3 +68,7 @@
 }
 
 .pd-study-ref { font-weight: 400; color: #8a8174; font-size: 0.9em; }
+.pd-sources { margin-top: 2em; padding-top: .8em; border-top: .5pt solid var(--ed-line, #cfc6b6); font-size: .75em; break-inside: auto; }
+.pd-sources h2 { margin: 0 0 .6em; font: 600 1em var(--ed-head, 'Noto Sans KR', sans-serif); color: var(--ed-accent, #4d453c); break-after: avoid; }
+.pd-sources ol { margin: 0; padding-left: 1.4em; }
+.pd-sources li { break-inside: avoid; margin-bottom: .35em; overflow-wrap: anywhere; }

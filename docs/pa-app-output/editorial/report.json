@@ -1,0 +1,12 @@
+{
+  "task": "BN-UNIFIED-EDITORIAL-RENDERER-01",
+  "checks": [],
+  "sourceSha256": "5b76e6372773aca94806042de7874d2ae9e1f45b581bf5d0f2b3d0fb12e93d49",
+  "samples": [],
+  "asset": {
+    "id": "JS-PUB-061",
+    "legacyId": "PA-BS-18",
+    "sha256": "9436c505ab4c1007cfd194f1e704f61825361a8c7ac863daa227bb91fbec1b5a",
+    "source": "F:\\Jude Studio Asset Library\\08_PUBLISHING\\JS-PUB-061\\design-spec.json"
+  }
+}

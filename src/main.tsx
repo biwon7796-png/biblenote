@@ -13,6 +13,7 @@ import './styles/ui-font.css';
 import './styles/read-pager.css';
 import App from './App';
 import { installImageHydrator } from './editor/images';
+import { keepUsedFonts } from './lib/offlineFonts';
 
 if (/iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) {
   document.querySelector('meta[name=viewport]')?.setAttribute('content', 'width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover');
@@ -20,6 +21,7 @@ if (/iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'Mac
 
 // 연구 노트 그림: 어느 화면(편집 · 주석 · 자료함 · 강단 · 인쇄)이든 img[data-img] 에 이 기기의 이미지를 채운다
 installImageHydrator();
+keepUsedFonts();
 
 
 createRoot(document.getElementById('root')!).render(

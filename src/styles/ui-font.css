@@ -5,7 +5,7 @@
 .tb-title, .tb-tools, .save-status, .mode-bar, .toast, .sheet, .popover, .picker, .print-dialog,
 .sel-toolbar, .mini-pop, .verse-pop, .pen-pop, .mark-pop,
 .ch-hint, .ch-listen, .ch-other, .ch-notice,
-.rx-list, .rx-tabs, .rx-head, .rx-meta, .rx-tagline, .rx-editor-empty, .rx-menu, .rx-body-label,
+.rx-list, .rx-tabs, .rx-head, .rx-meta, .rx-tagline, .rx-editor-empty, .rx-menu, .rx-ctx,
 .sm-side, .sm-ref-tabs, .sm-ref-mat-head, .sm-ref-mat-foot, .sm-ref-empty, .sm-ref-outline h4, .sm-views, .annot-head, .annot-filter {
   font-family: var(--ui);
 }

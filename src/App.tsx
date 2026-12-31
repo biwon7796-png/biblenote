@@ -19,6 +19,7 @@ import { TopBar } from './components/TopBar';
 import { useSync } from './sync/useSync';
 import { SelectionToolbar, type DeleteKind } from './components/SelectionToolbar';
 import { kindOf, mergeChanges, type Changes, type MarkKind } from './lib/marks';
+import { keepReading } from './lib/readingPos';
 import { StudyPanel } from './components/StudyPanel';
 import { PenDots, Popover } from './components/Popover';
 import { PrintDialog } from './components/PrintDialog';
@@ -26,7 +27,9 @@ const inlineOriginal = () => import('./explore/InlineOriginal');
 const InlineBar = lazy(() => inlineOriginal().then((m) => ({ default: m.InlineBar })));
 const InlineVerse = lazy(() => inlineOriginal().then((m) => ({ default: m.InlineVerse })));
 const JbcExportDialog = lazy(() => import('./components/JbcExportDialog').then((m) => ({ default: m.JbcExportDialog })));
+import { loadPaperAtelierFonts, type PaInput } from './editorial/paperAtelier';
 import { PrintDocument, pageCss, type PrintOptions } from './components/PrintDocument';
+import './editorial/editorial.css';
 import { SettingsPanel } from './components/SettingsPanel';
 import { loadEditor } from './editor/load';
 import { whenImagesReady } from './editor/images';
@@ -106,6 +109,16 @@ function useMedia(q: string) {
   return m;
 }
 
+function useWindowWidth() {
+  const [w, setW] = useState(() => window.innerWidth);
+  useEffect(() => {
+    const f = () => setW(window.innerWidth);
+    window.addEventListener('resize', f);
+    return () => window.removeEventListener('resize', f);
+  }, []);
+  return w;
+}
+
 export default function App() {
   const [settings, setSettings] = useState<Settings | null>(null);
   const [index, setIndex] = useState<TranslationIndex | null>(null);
@@ -156,7 +169,7 @@ export default function App() {
   const [printOpen, setPrintOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [jbcOpen, setJbcOpen] = useState(false);
-  const [printOpts, setPrintOpts] = useState<PrintOptions>({ paper: 'A4', from: 1, to: 999, includeNotes: true, includeStudy: true });
+  const [printOpts, setPrintOpts] = useState<PrintOptions>({ paper: 'A4', from: 1, to: 999, includeScripture: true, includeNotes: true, includeStudy: true, includeSources: true, design: 'PA-BS-18' });
   const [toastMsg, setToastMsg] = useState<{ text: string; undo?: () => void } | null>(null);
   const rootRef = useRef<HTMLElement>(null);
   const restoredFor = useRef<string | null>(null);
@@ -294,9 +307,13 @@ export default function App() {
     }
     el.textContent = pageCss(effectiveOpts.paper, label);
   }, [effectiveOpts.paper, label]);
+  // 화면 지면도 출력과 같은 서체로 (받지 못하면 기존 서체로 계속)
+  const modernPage = !!settings && Object.values(settings.editorialDesign ?? { read: 'PA-BS-18' }).includes('PA-BS-18');
+  useEffect(() => { if (modernPage) void loadPaperAtelierFonts().catch(() => {}); }, [modernPage]);
   const openPrint = () => {
     flushSaves();
-    setPrintOpts((o) => ({ ...o, from: verseNumbers[0] ?? 1, to: verseNumbers[verseNumbers.length - 1] ?? 1 }));
+    const activeMode = settingsRef.current?.viewMode === 'study' || settingsRef.current?.viewMode === 'annotate' ? 'study' : 'read';
+    setPrintOpts((o) => ({ ...o, design: settingsRef.current?.editorialDesign?.[activeMode] ?? 'PA-BS-18', from: verseNumbers[0] ?? 1, to: verseNumbers[verseNumbers.length - 1] ?? 1 }));
     setPrintOpen(true);
   };
 
@@ -421,6 +438,12 @@ export default function App() {
   const [xrefReturn, setXrefReturn] = useState<{ chapter: ChapterRef; verse: number; scrollY: number } | null>(null);
   useEffect(() => setXrefPop(null), [key, xrefOn]);
   const refLabel = useCallback((n: StudyNote) => formatRefs(n.refs, index, { book: n.book, chapter: n.chapter }), [index]);
+  const paInput = useMemo<PaInput | null>(
+    () => (printOpen && text && ref && notes.data
+      ? { text, bookName: bookName(index, ref.book), unit, notice: index?.copyright ?? index?.notice ?? '', notes: notes.data.notes, underlines: notes.data.underlines, studyNotes: chapterStudies, opts: effectiveOpts, refLabel }
+      : null),
+    [printOpen, text, ref, notes.data, index, unit, chapterStudies, effectiveOpts, refLabel],
+  );
   const byVerse = useMemo(() => {
     const m = new Map<number, VerseStudy[]>();
     if (!ref || pure) return m;
@@ -449,9 +472,25 @@ export default function App() {
   const [plusPop, setPlusPop] = useState<{ verse: number; el: HTMLElement } | null>(null);
   const [badgePop, setBadgePop] = useState<{ ids: string[]; el: HTMLElement } | null>(null);
   const [pendingScroll, setPendingScroll] = useState<string | null>(null);
-  const [panelW, setPanelW] = useState(() => ({ list: 0, editor: 0 }));
+  const [panelW, setPanelW] = useState(() => ({ list: 0, editor: 0, ctx: 0 }));
   const listW = panelW.list || s.panels.list || Math.round(Math.min(380, Math.max(230, window.innerWidth * 0.2)));
   const editorW = panelW.editor || s.panels.editor || Math.round(Math.min(640, Math.max(340, window.innerWidth * 0.35)));
+  // 연구 정보 패널: 넓은 화면은 옆 단(열림 기억), 자리가 없으면 겹침, 휴대폰은 아래 시트
+  const vw = useWindowWidth();
+  const ctxWant = Math.max(240, Math.min(420, panelW.ctx || s.panels.ctx || 280));
+  const ctxRoom = !wide ? vw - 400 : fullscreen ? vw - 480 : vw - (s.panels.listOpen ? listW : 40) - editorW - 320;
+  const ctxMode = !wide && vw < 700 ? 'sheet' : ctxRoom >= 240 ? 'side' : 'drawer';
+  const ctxW = ctxMode === 'side' ? Math.min(ctxWant, ctxRoom) : ctxWant;
+  const ctxKeep = wide && ctxMode === 'side';
+  const [ctxTemp, setCtxTemp] = useState(false);
+  const ctxOpen = ctxKeep ? !!s.panels.ctxOpen : ctxTemp;
+  const ctxCol = research && ctxKeep && ctxOpen && !fullscreen ? ctxW : 0;
+  const ctxBack = useRef<(() => void) | null>(null);
+  useLayoutEffect(() => {
+    ctxBack.current?.();
+    ctxBack.current = null;
+  }, [ctxOpen]);
+  useEffect(() => setCtxTemp(false), [activeId, ctxMode, mode]);
 
   // 연구 모드에 들어오면 편집기 모듈을 미리 불러 둔다 (새 노트에서 제목 → Enter → 본문이 바로 이어지도록)
   useEffect(() => {
@@ -653,6 +692,17 @@ export default function App() {
     [index],
   );
   const commitPanels = (p: Partial<Settings['panels']>) => update({ panels: { ...s.panels, ...p } }, true);
+  const ctxPanel = {
+    open: ctxOpen,
+    mode: ctxMode,
+    width: ctxW,
+    onOpen: (on: boolean) => {
+      ctxBack.current = keepReading();
+      if (ctxKeep) commitPanels({ ctxOpen: on });
+      else setCtxTemp(on);
+    },
+    onWidth: (w: number, done: boolean) => (setPanelW((x) => ({ ...x, ctx: w })), done && commitPanels({ ctx: w })),
+  } as const;
 
   // ══ 주석 모드 3단 연구 작업실 (BN-COMMENTARY-WORKSPACE-01) ════════════
   // 성경 본문(왼쪽 · 기존 화면) / 개인 주석 · 연구(가운데) / 연구 연결(오른쪽). 화면 설정만 이 기기에 기억하고, 연구 자료는 읽기만 한다.
@@ -1553,7 +1603,7 @@ export default function App() {
     place();
     addEventListener('resize', place);
     return () => removeEventListener('resize', place);
-  }, [barShown, wide, research, listW, editorW, s.panels.listOpen, s.panels.editorOpen]);
+  }, [barShown, wide, research, listW, editorW, ctxCol, s.panels.listOpen, s.panels.editorOpen]);
   const exploreSelected = () => ref && selected.size > 0 && setExplore({ refs: selRefs([...selected].sort((a, b) => a - b)) });
   const selRanges: ScriptureRange[] = ref ? verseRuns([...selected].sort((a, b) => a - b)).map(([a, b]) => ({ book: ref.book, c1: ref.chapter, v1: a, ...(b !== a ? { v2: b } : {}) })) : [];
   const exCtx = { hasSermon: !!activeSermon, hasActiveStudy: mode === 'study' && !!activeNote, onExcerpt: (t: ExcerptTarget, ex: Excerpt) => void onExcerpt(t, ex) };
@@ -1847,13 +1897,14 @@ export default function App() {
       />
       <div
         className={`layout ${mode === 'read' && !pure && wide && studyVisible ? 'with-panel' : ''} ${research && wide ? 'research' : ''} ${sermonMode && wide ? `research sermon sm-${sermonView}` : ''} ${pure ? 'pure' : ''} ${wsOn ? `annot-ws ws-${wsTier} ws-screen-${wsScreen} ${wsZen ? 'ws-zen' : ''} ${wsRightOpen ? '' : 'ws-right-folded'}` : ''}`}
+        data-editorial-design={s.editorialDesign?.[mode === 'study' || mode === 'annotate' ? 'study' : 'read'] ?? 'PA-BS-18'}
         style={
           wsOn
             ? ({ ['--ws-center' as string]: `${wsCenterW}px`, ['--ws-right' as string]: wsRightOpen ? `${wsRightW}px` : '40px' } as React.CSSProperties)
             : research && wide
             ? ({
                 ['--rx-list' as string]: s.panels.listOpen ? `${listW}px` : '40px',
-                ['--rx-editor' as string]: s.panels.editorOpen ? `${editorW}px` : '40px',
+                ['--rx-editor' as string]: s.panels.editorOpen ? `${editorW + ctxCol}px` : '40px',
               } as React.CSSProperties)
             : sermonMode && wide
               ? ({
@@ -1937,6 +1988,7 @@ export default function App() {
         <main className="page">
           {ready && text && notes.data ? (
             <Chapter
+              design={s.editorialDesign?.[mode === 'study' || mode === 'annotate' ? 'study' : 'read'] ?? 'PA-BS-18'}
               text={text}
               bookName={bookName(index, ref!.book)}
               unit={unit}
@@ -2155,6 +2207,7 @@ export default function App() {
                   <ResearchLibraryTab {...exCtx} lib={lib} books={index?.books ?? []} book={ref.book} chapter={ref.chapter} chapterLabel={label} onOpenLibrary={openLibrary} />
                 ) : activeNote ? (
                   <ResearchEditor
+                    ctx={ctxPanel}
                     key={`${activeNote.id}:${editorRev}`}
                     note={activeNote}
                     num={numMap.get(activeNote.id) ?? null}
@@ -2260,6 +2313,7 @@ export default function App() {
       {research && !wide && editorSheet && activeNote && (
         <Suspense fallback={null}>
         <ResearchEditor
+          ctx={ctxPanel}
           note={activeNote}
           num={numMap.get(activeNote.id) ?? null}
           color={studyColor(activeNote)}
@@ -2803,7 +2857,7 @@ export default function App() {
         />
       )}
 
-      {printOpen && text && notes.data && (
+      {printOpen && text && notes.data && paInput && (
         <PrintDialog
           opts={effectiveOpts}
           setOpts={setPrintOpts}
@@ -2811,6 +2865,7 @@ export default function App() {
           hasStudy={chapterStudies.some((n) => n.title.trim() || n.body.trim())}
           onClose={() => setPrintOpen(false)}
           onPrint={() => void whenImagesReady(document.getElementById('print-root')).then(() => window.print())}
+          paperAtelier={paInput}
         >
           <PrintDocument
             text={text}
@@ -2846,7 +2901,7 @@ export default function App() {
             notes={notes.data.notes}
             studyNotes={chapterStudies}
             refLabel={refLabel}
-            opts={printOpen ? effectiveOpts : { ...effectiveOpts, from: verseNumbers[0], to: verseNumbers[verseNumbers.length - 1] }}
+            opts={printOpen ? effectiveOpts : { ...effectiveOpts, includeScripture: true, from: verseNumbers[0], to: verseNumbers[verseNumbers.length - 1] }}
           />,
           document.getElementById('print-root')!,
         )}

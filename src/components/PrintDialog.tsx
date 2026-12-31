@@ -1,6 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { PAPER, type Paper, type PrintOptions } from './PrintDocument';
 import { IconClose } from './Icons';
+import { EDITORIAL_DESIGNS } from '../editorial/design';
+import { PaperAtelierPreview, type PaperAtelierPreviewHandle } from './PaperAtelierPreview';
+import type { PaInput } from '../editorial/paperAtelier';
+import { printContent } from '../lib/printContent';
 
 const MM = 96 / 25.4;
 
@@ -12,21 +16,31 @@ interface Props {
   onClose: () => void;
   onPrint: () => void;
   children: ReactNode;
+  paperAtelier: PaInput;
 }
 
-export function PrintDialog({ opts, setOpts, verseNumbers, hasStudy, onClose, onPrint, children }: Props) {
+export function PrintDialog({ opts, setOpts, verseNumbers, hasStudy, onClose, onPrint, children, paperAtelier }: Props) {
   const first = verseNumbers[0], last = verseNumbers[verseNumbers.length - 1];
   const whole = opts.from === first && opts.to === last;
   const [pages, setPages] = useState(1);
+  const [engineReady, setEngineReady] = useState(false);
+  const engineRef = useRef<PaperAtelierPreviewHandle>(null);
+  const useEngine = opts.design === 'PA-BS-18';
+  const { empty } = printContent(paperAtelier.text, paperAtelier.notes, paperAtelier.studyNotes, opts);
+  const print = () => { if (empty) return; if (useEngine) void engineRef.current?.print(); else onPrint(); };
   useEffect(() => {
-    const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    const k = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+      // 기존 디자인은 브라우저 인쇄에 그대로 맡긴다. 새 디자인은 미리보기와 같은 쪽을 내보내야 하므로 직접 인쇄한다
+      if (useEngine && e.key.toLowerCase() === 'p' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); print(); }
+    };
     document.addEventListener('keydown', k);
     document.body.classList.add('modal-open');
     return () => {
       document.removeEventListener('keydown', k);
       document.body.classList.remove('modal-open');
     };
-  }, [onClose]);
+  }, [onClose, useEngine, onPrint, empty]);
   const set = (p: Partial<PrintOptions>) => setOpts({ ...opts, ...p });
 
   return (
@@ -63,7 +77,7 @@ export function PrintDialog({ opts, setOpts, verseNumbers, hasStudy, onClose, on
           <fieldset>
             <legend>용지</legend>
             <div className="seg">
-              {(['A4', 'A5'] as Paper[]).map((p) => (
+              {(['A4', 'A5', 'B5'] as Paper[]).map((p) => (
                 <button key={p} type="button" aria-pressed={opts.paper === p} onClick={() => set({ paper: p })}>
                   {p}
                 </button>
@@ -72,7 +86,17 @@ export function PrintDialog({ opts, setOpts, verseNumbers, hasStudy, onClose, on
           </fieldset>
 
           <fieldset>
+            <legend>디자인</legend>
+            <select aria-label="출력 디자인" value={opts.design} onChange={(e) => set({ design: e.target.value as PrintOptions['design'] })}>
+              {EDITORIAL_DESIGNS.map((d) => <option key={d.id} value={d.id}>{d.label}</option>)}
+            </select>
+          </fieldset>
+
+          <fieldset>
             <legend>내용</legend>
+            <label className="check">
+              <input type="checkbox" checked={opts.includeScripture} onChange={(e) => set({ includeScripture: e.target.checked })} /> 성경 본문
+            </label>
             <label className="check">
               <input type="checkbox" checked={opts.includeNotes} onChange={(e) => set({ includeNotes: e.target.checked })} /> 본문 필기
             </label>
@@ -80,22 +104,25 @@ export function PrintDialog({ opts, setOpts, verseNumbers, hasStudy, onClose, on
               <input type="checkbox" checked={opts.includeStudy} onChange={(e) => set({ includeStudy: e.target.checked })} /> 연구 노트
               {!hasStudy && <small> (없음)</small>}
             </label>
+            <label className="check">
+              <input type="checkbox" checked={opts.includeSources !== false} onChange={(e) => set({ includeSources: e.target.checked })} /> 참고문헌 · 인용 출처
+            </label>
           </fieldset>
 
           <p className="pdlg-hint">
             인쇄 창에서 대상(프린터)을 <b>‘PDF로 저장’</b>으로 고르면 PDF 파일이 만들어집니다. 펜 색이 흐리게 나오면 인쇄 창의 ‘배경 그래픽’을 켜 주세요.
           </p>
           <div className="pdlg-actions">
-            <span className="pdlg-pages">{opts.paper} · 약 {pages}쪽</span>
-            <button type="button" className="btn primary" onClick={onPrint}>
+            <span className="pdlg-pages">{opts.paper} · {empty ? '출력할 내용 없음' : `${useEngine && engineReady ? '' : '약 '}${pages}쪽`}</span>
+            <button type="button" className="btn primary" onClick={print} disabled={empty || (useEngine && !engineReady)}>
               인쇄 · PDF 저장
             </button>
           </div>
         </div>
         <div className="pdlg-preview" aria-label="인쇄 미리보기">
-          <PagedPreview paper={opts.paper} onPages={setPages} deps={JSON.stringify(opts)}>
-            {children}
-          </PagedPreview>
+          {empty ? <p className="bn-pa-status pdlg-empty" role="status">출력할 내용이 없습니다. 왼쪽 ‘내용’에서 하나 이상 골라 주세요.</p>
+            : useEngine ? <PaperAtelierPreview ref={engineRef} input={paperAtelier} onPages={setPages} onReady={setEngineReady} />
+            : <PagedPreview paper={opts.paper} onPages={setPages} deps={JSON.stringify(opts)}>{children}</PagedPreview>}
         </div>
       </div>
     </div>

@@ -504,7 +504,7 @@ const contrast = (page, fgSel, bgSel) =>
 
   // ── 출력 ──
   await check('인쇄 미리보기에 서식 반영', async () => {
-    await page.click('button[aria-label="출력"]');
+    await page.click('button[aria-label="출력"]'); await page.selectOption('[aria-label="출력 디자인"]', 'classic');
     await page.waitForSelector('.pp-sheet');
     await page.waitForTimeout(400);
     const r = await page.evaluate(() => {

@@ -198,7 +198,8 @@ const read = (p, id) => p.evaluate((id) => {
   await p.evaluate(() => document.getElementById('v3').scrollIntoView({ block: 'center', behavior: 'instant' }));
   await settle(p, 600);
   await check('색 고르기 단추: 선명한 기준색 그대로 · 고른 단추 표시는 저장 ID 로', async () => {
-    const r = await p.evaluate(() => [...document.querySelectorAll('[data-rx-editor="rc0"] .rx-color')].map((e) => ({ bg: getComputedStyle(e).backgroundColor, on: e.getAttribute('aria-checked') })));
+    await p.click('[data-rx-editor="rc0"] [data-testid="rx-color"]');
+    const r = await p.evaluate(() => [...document.querySelectorAll('.rx-color-pop .rx-color')].map((e) => ({ bg: getComputedStyle(e).backgroundColor, on: e.getAttribute('aria-checked') })));
     assert(r.length === 8, `단추 ${r.length}`);
     r.forEach((x, i) => {
       const c = parse(x.bg), want = hex2(PALETTE[i][1]);
@@ -346,13 +347,15 @@ const read = (p, id) => p.evaluate((id) => {
     await p.click('.mode-btn[data-mode="study"]');
     await p.click('.rx-item[data-rx="rc1"] .rx-item-main');
     await p.waitForSelector('[data-rx-editor="rc1"]');
-    await p.locator('[data-rx-editor="rc1"] .rx-color').nth(5).click();
+    await p.click('[data-rx-editor="rc1"] [data-testid="rx-color"]');
+    await p.locator('.rx-color-pop .rx-color').nth(5).click();
     await settle(p, 1200);
     const after = await stored(p);
     assert(after[1] === PALETTE[5][0], `저장값 ${after[1]}`);
     const rc = await p.evaluate(() => getComputedStyle(document.querySelector('.rx-item[data-rx="rc1"]')).getPropertyValue('--rc').trim());
     assert(rc.toUpperCase() === PALETTE[5][1], `화면 ${rc}`);
-    await p.locator('[data-rx-editor="rc1"] .rx-color').nth(1).click();
+    await p.click('[data-rx-editor="rc1"] [data-testid="rx-color"]');
+    await p.locator('.rx-color-pop .rx-color').nth(1).click();
     await settle(p, 1200);
     assert((await stored(p))[1] === PALETTE[1][0], '되돌리기 실패');
     return `${PALETTE[5][0]} 저장 → 화면 ${rc}`;

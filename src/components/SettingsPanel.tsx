@@ -10,6 +10,7 @@ import type { Shortcuts } from '../keys/engine';
 import { THEMES, deviceTheme } from '../theme';
 import { STUDIO_URL } from '../lib/studio';
 import { HEADING_MODES, LITMAP_ATTRIBUTION, LITMAP_SUPPORT, headingMode } from '../litmap/headings';
+import { EDITORIAL_DESIGNS, type EditorialDesign } from '../editorial/design';
 
 interface Props {
   /** 좁은 화면(머리 막대에 ? 단추가 없을 때): 사용 안내 메뉴 열기 */
@@ -82,6 +83,14 @@ export function SettingsPanel({ settings, update, index, persisted, onClose, onR
         )}
         <section className="sheet-sec">
           <h3>읽기</h3>
+          {(['read', 'study'] as const).map((profile) => (
+            <label className="editorial-setting" key={profile}>
+              <span>{profile === 'read' ? '성경 읽기 디자인' : '주석 디자인'}</span>
+              <select value={settings.editorialDesign?.[profile] ?? 'PA-BS-18'} onChange={(e) => update({ editorialDesign: { read: settings.editorialDesign?.read ?? 'PA-BS-18', study: settings.editorialDesign?.study ?? 'PA-BS-18', [profile]: e.target.value as EditorialDesign } })}>
+                {EDITORIAL_DESIGNS.map((d) => <option key={d.id} value={d.id}>{d.label}</option>)}
+              </select>
+            </label>
+          ))}
           <label className="slider">
             <span>본문 크기</span>
             <input type="range" min={16} max={28} step={1} value={settings.fontSize} onChange={(e) => update({ fontSize: +e.target.value })} />

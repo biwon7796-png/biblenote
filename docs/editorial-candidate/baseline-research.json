@@ -1,0 +1,4 @@
+{
+  "code": 1,
+  "output": "\n[PC 1440×900 — 연구 연결]\nnode:internal/process/promises:394\r\n    triggerUncaughtException(err, true /* fromPromise */);\r\n    ^\r\n\r\npage.waitForSelector: Timeout 30000ms exceeded.\r\nCall log:\r\n\u001b[2m  - waiting for locator('.verse') to be visible\u001b[22m\r\n\r\n    at ready (F:\\Projects\\BibleNote-Unified-Editorial-Renderer-01\\tests\\research.cjs:33:14)\r\n    at F:\\Projects\\BibleNote-Unified-Editorial-Renderer-01\\tests\\research.cjs:110:9 {\r\n  log: [ \"  - waiting for locator('.verse') to be visible\" ],\r\n  name: 'TimeoutError'\r\n}\r\n\r\nNode.js v24.14.1\r\n"
+}

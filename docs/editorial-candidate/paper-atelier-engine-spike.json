@@ -1,0 +1,41 @@
+{
+  "source": "F:/Jude Lee OS/03_WORKING/JUDE_STUDIO_FINAL_PUBLISHING_RELEASE_01/src/dist",
+  "sourceHashes": {
+    "editorial-model.js": "59ea485bd25ff8341305c8ef5e091ecbd0a00e62a7d5a6c10043a02dbcefc62f",
+    "editorial-layout.js": "aa19606a37329afd2d7b63b1a78e4690fbeb3423bb9dde65051dcc5b8d887715",
+    "editorial-render.js": "1fe5051fd376f29194fde45ec077bd273a4678b8d3c2ba36f66700520e4de66f",
+    "editorial.css": "63d1443b0b9cf4bcf0b9789ed17fcf48f06554add6b2a9402964dba898d02840"
+  },
+  "results": [
+    {
+      "paper": "A5",
+      "sizeMm": [
+        148,
+        210
+      ],
+      "pages": 7,
+      "warnings": [],
+      "footnotes": 1,
+      "verseCount": 31,
+      "missingVerses": [],
+      "text": "창세기 1장태초에 하나님이 천지를 창조하시니라1땅이 혼돈하고 공허하며 흑암이 깊음 위에 있고 하나님의 신은 수면에 운행하시니라2하나님이 가라사대 빛이 있으라 하시",
+      "pdf": "F:\\Projects\\BibleNote-Unified-Editorial-Renderer-01\\docs\\editorial-candidate\\paper-atelier-a5-proof.pdf",
+      "rtlExtract": "יתִׁשאֵרְּבἘνἀρχῇ"
+    },
+    {
+      "paper": "B5",
+      "sizeMm": [
+        176,
+        250
+      ],
+      "pages": 6,
+      "warnings": [],
+      "footnotes": 1,
+      "verseCount": 31,
+      "missingVerses": [],
+      "text": "창세기 1장태초에 하나님이 천지를 창조하시니라1땅이 혼돈하고 공허하며 흑암이 깊음 위에 있고 하나님의 신은 수면에 운행하시니라2하나님이 가라사대 빛이 있으라 하시",
+      "pdf": "F:\\Projects\\BibleNote-Unified-Editorial-Renderer-01\\docs\\editorial-candidate\\paper-atelier-b5-proof.pdf",
+      "rtlExtract": "יתִׁשאֵרְּבἘνἀρχῇ"
+    }
+  ]
+}

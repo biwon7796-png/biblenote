@@ -55,7 +55,8 @@ export default defineConfig({
         // 처음 쓸 때 받은 글자 묶음만 아래 runtimeCaching 으로 오프라인 저장한다.
         // (히브리어·헬라어 글꼴은 수십 KB 라 위 globPatterns 로 미리 저장)
         // 원어 본문(public/original, 약 19MB)은 미리 받지 않고, 내보내기 · 원어 탐구 · 원어 보기에서 처음 읽은 책만 아래 runtimeCaching 으로 저장한다
-        globIgnores: ['**/original/**', '**/noto-sans-kr-*', '**/nanum-myeongjo-*', '**/nanum-pen-script-*', '**/assets/mmd/**', '**/assets/KaTeX_*'],
+        // 출력 디자인의 제목 서체(editorial-engine, 약 2.5MB)는 오프라인 화면·출력이 같도록 미리 저장한다
+        globIgnores: ['**/original/**', '**/assets/noto-sans-kr-*', '**/nanum-myeongjo-*', '**/nanum-pen-script-*', '**/assets/mmd/**', '**/assets/KaTeX_*'],
         runtimeCaching: [
           {
             urlPattern: ({ url, sameOrigin }) => sameOrigin && /\/original\/[^/]+(\/[^/]+)?\.json$/.test(url.pathname),
@@ -78,6 +79,8 @@ export default defineConfig({
             handler: 'CacheFirst',
             options: {
               cacheName: 'biblenote-note-fonts',
+              // 글꼴은 요청 방식(Origin)과 무관하게 같은 파일이다 — 서버가 Vary: Origin 을 보내도 저장본을 찾게 한다
+              matchOptions: { ignoreVary: true },
               expiration: { maxEntries: 600 },
               cacheableResponse: { statuses: [200] },
             },

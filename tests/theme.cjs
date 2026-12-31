@@ -412,6 +412,11 @@ const SIZES = [
   await check('인쇄 · PDF 는 흰 지면 그대로 — 다크에서 인쇄 매체: 흰 바탕 · 앱 화면 숨김 · 인쇄 미리보기 지면도 원래 색 · PDF 생성', async () => {
     // 인쇄 대화상자 미리보기 (화면) — 다크에서도 종이 그대로
     await pc.click('button[aria-label="출력"]');
+    // 새 기본 디자인(PA-BS-18): 어두운 테마에서도 지면은 희고 글자는 진하다
+    await pc.waitForSelector('.bn-pa-scroll[data-ready="true"]', { timeout: 30000 });
+    const pa = await pc.evaluate(() => { const g = document.querySelector('.bn-pa-preview .ed-page'); return { bg: getComputedStyle(g).backgroundColor, ink: getComputedStyle(g.querySelector('.ed-para')).color }; });
+    assert(ratio(pa.bg.match(/\d+/g).map(Number), [255, 255, 255]) < 1.1 && ratio(pa.ink.match(/\d+/g).map(Number), [255, 255, 255]) >= 7, `새 지면 ${JSON.stringify(pa)}`);
+    await pc.selectOption('[aria-label="출력 디자인"]', 'classic');
     await pc.waitForSelector('.pp-sheet', { timeout: 10000 });
     await pc.waitForTimeout(500);
     const sheet = await pc.evaluate(() => { const s = document.querySelector('.pp-sheet'); const line = s.querySelector('.pd-line, p'); return { bg: getComputedStyle(s).backgroundColor, ink: line && getComputedStyle(line).color }; });

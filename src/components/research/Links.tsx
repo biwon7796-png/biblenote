@@ -224,7 +224,7 @@ export function AnnotationCard(p: {
 }
 
 /** 패널 경계 끌기로 너비 조절 (최소·최대 제한, 놓을 때 저장) */
-export function Resizer({ side, width, min, max, onChange, onCommit }: { side: 'left' | 'right'; width: number; min: number; max: number; onChange: (w: number) => void; onCommit: (w: number) => void }) {
+export function Resizer({ side, label, width, min, max, onChange, onCommit }: { side: 'left' | 'right'; label?: string; width: number; min: number; max: number; onChange: (w: number) => void; onCommit: (w: number) => void }) {
   const drag = useRef<{ x: number; w: number } | null>(null);
   const cur = useRef(width);
   cur.current = width;
@@ -233,7 +233,7 @@ export function Resizer({ side, width, min, max, onChange, onCommit }: { side: '
       className={`rx-resizer ${side}`}
       role="separator"
       aria-orientation="vertical"
-      aria-label={side === 'left' ? '연구 목록 너비 조절' : '연구 편집기 너비 조절'}
+      aria-label={label ?? (side === 'left' ? '연구 목록 너비 조절' : '연구 편집기 너비 조절')}
       aria-valuenow={Math.round(width)}
       aria-valuemin={min}
       aria-valuemax={max}
@@ -256,6 +256,7 @@ export function Resizer({ side, width, min, max, onChange, onCommit }: { side: '
         const step = e.key === 'ArrowLeft' ? -16 : e.key === 'ArrowRight' ? 16 : 0;
         if (!step) return;
         e.preventDefault();
+        e.stopPropagation(); // 장 넘김 단축키(←→)로 이어지지 않게
         const w = Math.max(min, Math.min(max, width + (side === 'left' ? step : -step)));
         onChange(w);
         onCommit(w);

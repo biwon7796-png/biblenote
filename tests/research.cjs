@@ -3,6 +3,7 @@
  */
 const { chromium, devices } = require('playwright');
 require('./_noguide.cjs');
+const { openCtx } = require('./_ctx.cjs');
 const fs = require('fs');
 const path = require('path');
 
@@ -402,8 +403,10 @@ const overflow = (page) => page.evaluate(() => document.documentElement.scrollWi
     return '전체 화면 ↔ 3단, 본문 위치 그대로';
   });
   await check('검색 · 태그 · 정렬 · 현재 장/전체', async () => {
+    await openCtx(page);
     await page.fill('.rx-tag-input', '토기장이');
     await page.keyboard.press('Enter');
+    await page.click('[aria-label="연구 정보 닫기"]');
     await page.fill('.rx-search', '주권');
     const a = await page.locator('.rx-item').count();
     await page.fill('.rx-search', '');
@@ -690,7 +693,7 @@ const overflow = (page) => page.evaluate(() => document.documentElement.scrollWi
 
   // ── 인쇄 · 성능 ──
   await check('인쇄 미리보기 회귀 (연구 노트 + 연결 범위 표기)', async () => {
-    await page.click('button[aria-label="출력"]');
+    await page.click('button[aria-label="출력"]'); await page.selectOption('[aria-label="출력 디자인"]', 'classic');
     await page.waitForSelector('.pp-sheet');
     await page.waitForTimeout(400);
     const t = await page.locator('.pp-flow .pd-study').first().innerText();

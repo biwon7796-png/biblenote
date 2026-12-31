@@ -1,0 +1,185 @@
+{
+  "task": "BN-UNIFIED-EDITORIAL-RENDERER-01",
+  "checks": [
+    {
+      "name": "desktop reading chapter complete",
+      "ok": true,
+      "detail": "Genesis 1: 31 verses"
+    },
+    {
+      "name": "desktop no horizontal overflow",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "desktop PA-BS-18 default",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "commentary preserves verse links",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "commentary preserves note editor",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "commentary inline note retained",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "commentary design independent",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "reading design retained",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "print inherits reading design",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "screen and publication palette consistent",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "selected verse range excludes unrelated research and sources",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "desktop runtime errors",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "tablet reading chapter complete",
+      "ok": true,
+      "detail": "Genesis 1: 31 verses"
+    },
+    {
+      "name": "tablet no horizontal overflow",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "tablet PA-BS-18 default",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "dark preference keeps PA-BS-18 paper readable",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "tablet runtime errors",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "mobile reading chapter complete",
+      "ok": true,
+      "detail": "Genesis 1: 31 verses"
+    },
+    {
+      "name": "mobile no horizontal overflow",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "mobile PA-BS-18 default",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "mobile runtime errors",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "KRV source unchanged",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "PA-BS-18 original unchanged",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "no Supabase migrations changed",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "authentication and sync implementation unchanged",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "A5 PDF dimensions",
+      "ok": true,
+      "detail": "[148,210]"
+    },
+    {
+      "name": "A5 scripture, study and sources",
+      "ok": true,
+      "detail": "4 pages"
+    },
+    {
+      "name": "A5 Greek and Hebrew glyphs preserved",
+      "ok": true,
+      "detail": "Ἐνἀρχῇיתִׁשאֵרְּב"
+    },
+    {
+      "name": "B5 PDF dimensions",
+      "ok": true,
+      "detail": "[176,250]"
+    },
+    {
+      "name": "B5 scripture, study and sources",
+      "ok": true,
+      "detail": "3 pages"
+    },
+    {
+      "name": "B5 Greek and Hebrew glyphs preserved",
+      "ok": true,
+      "detail": "Ἐνἀρχῇיתִׁשאֵרְּב"
+    }
+  ],
+  "sourceSha256": "5b76e6372773aca94806042de7874d2ae9e1f45b581bf5d0f2b3d0fb12e93d49",
+  "samples": [
+    "desktop-reading-pa-bs-18.png",
+    "desktop-research-pa-bs-18.png",
+    "desktop-commentary-pa-bs-18.png",
+    "desktop-commentary-classic-before-after.png",
+    "publication-a5-preview.png",
+    "a5-pa-bs-18.pdf",
+    "publication-b5-preview.png",
+    "b5-pa-bs-18.pdf",
+    "desktop-reading-classic-before-after.png",
+    "tablet-reading-pa-bs-18.png",
+    "tablet-commentary-pa-bs-18.png",
+    "mobile-reading-pa-bs-18.png",
+    "mobile-commentary-pa-bs-18.png"
+  ],
+  "asset": {
+    "id": "JS-PUB-061",
+    "legacyId": "PA-BS-18",
+    "sha256": "9436c505ab4c1007cfd194f1e704f61825361a8c7ac863daa227bb91fbec1b5a",
+    "source": "F:\\Jude Studio Asset Library\\08_PUBLISHING\\JS-PUB-061\\design-spec.json"
+  },
+  "pdfRtlExtraction": "Hebrew glyphs present; PDF text extraction returns visual RTL order. Logical-order copy/paste requires separate review.",
+  "a5Pages": 4,
+  "b5Pages": 3
+}

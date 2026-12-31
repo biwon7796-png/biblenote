@@ -123,6 +123,8 @@ export interface DisplaySettings {
 }
 
 export interface Settings {
+  /** 읽기·주석 화면의 검증된 조판 선택. 기존 설정 저장소에 선택값만 더한다. */
+  editorialDesign?: { read: 'PA-BS-18' | 'classic'; study: 'PA-BS-18' | 'classic' };
   fontSize: number;
   lineHeight: number;
   /** 마지막으로 고른 밑줄 색 (다음 밑줄에 그대로 쓰임) */
@@ -139,7 +141,7 @@ export interface Settings {
   pureReading: boolean;
   display: DisplaySettings;
   /** 연구 모드 패널 너비(px)·접힘 */
-  panels: { list: number; editor: number; listOpen: boolean; editorOpen: boolean };
+  panels: { list: number; editor: number; listOpen: boolean; editorOpen: boolean; /** 연구 정보 패널 너비·펼침 (넓은 화면) — 없으면 기본 너비·닫힘 */ ctx?: number; ctxOpen?: boolean };
   /** 설교 준비 모드: 열려 있던 설교와 패널(목록·작업실) 너비·접힘 */
   activeSermonId: string | null;
   /** 성경 읽기 배치 (데스크톱 읽기 모드) — scroll(1단 · 기본) · c2 · c3 · fit(한 장 맞춤) */
@@ -214,6 +216,7 @@ export const HIGHLIGHT_PENS = [
 ] as const;
 
 export const DEFAULT_SETTINGS: Settings = {
+  editorialDesign: { read: 'PA-BS-18', study: 'PA-BS-18' },
   fontSize: 21,
   lineHeight: 1.9,
   underlineColor: PENS[0].hex,
