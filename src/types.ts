@@ -123,6 +123,8 @@ export interface DisplaySettings {
 }
 
 export interface Settings {
+  /** 읽기·주석 화면의 검증된 조판 선택. 기존 설정 저장소에 선택값만 더한다. */
+  editorialDesign?: { read: 'PA-BS-18' | 'classic'; study: 'PA-BS-18' | 'classic' };
   fontSize: number;
   lineHeight: number;
   /** 마지막으로 고른 밑줄 색 (다음 밑줄에 그대로 쓰임) */
@@ -214,6 +216,7 @@ export const HIGHLIGHT_PENS = [
 ] as const;
 
 export const DEFAULT_SETTINGS: Settings = {
+  editorialDesign: { read: 'PA-BS-18', study: 'PA-BS-18' },
   fontSize: 21,
   lineHeight: 1.9,
   underlineColor: PENS[0].hex,

@@ -334,7 +334,7 @@ const counts = (page) => page.evaluate(() => ({
 
   // ── 인쇄 ──
   await check('출력 대화상자·쪽 미리보기', async () => {
-    await page.click('button[aria-label="출력"]');
+    await page.click('button[aria-label="출력"]'); await page.selectOption('[aria-label="출력 디자인"]', 'classic');
     await page.waitForSelector('.pp-sheet');
     await page.evaluate(() => document.fonts.ready);
     await page.waitForTimeout(500);
@@ -550,7 +550,7 @@ const counts = (page) => page.evaluate(() => ({
     return `${n}개`;
   });
   await check('모바일 출력 미리보기', async () => {
-    await mp.tap('button[aria-label="출력"]');
+    await mp.tap('button[aria-label="출력"]'); await mp.selectOption('[aria-label="출력 디자인"]', 'classic');
     await mp.waitForSelector('.pp-sheet');
     await mp.waitForTimeout(400);
     await shot(mp, '12-모바일-출력.png');

@@ -690,7 +690,7 @@ const overflow = (page) => page.evaluate(() => document.documentElement.scrollWi
 
   // ── 인쇄 · 성능 ──
   await check('인쇄 미리보기 회귀 (연구 노트 + 연결 범위 표기)', async () => {
-    await page.click('button[aria-label="출력"]');
+    await page.click('button[aria-label="출력"]'); await page.selectOption('[aria-label="출력 디자인"]', 'classic');
     await page.waitForSelector('.pp-sheet');
     await page.waitForTimeout(400);
     const t = await page.locator('.pp-flow .pd-study').first().innerText();

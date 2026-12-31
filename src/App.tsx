@@ -26,7 +26,9 @@ const inlineOriginal = () => import('./explore/InlineOriginal');
 const InlineBar = lazy(() => inlineOriginal().then((m) => ({ default: m.InlineBar })));
 const InlineVerse = lazy(() => inlineOriginal().then((m) => ({ default: m.InlineVerse })));
 const JbcExportDialog = lazy(() => import('./components/JbcExportDialog').then((m) => ({ default: m.JbcExportDialog })));
+import { loadPaperAtelierFonts, type PaInput } from './editorial/paperAtelier';
 import { PrintDocument, pageCss, type PrintOptions } from './components/PrintDocument';
+import './editorial/editorial.css';
 import { SettingsPanel } from './components/SettingsPanel';
 import { loadEditor } from './editor/load';
 import { whenImagesReady } from './editor/images';
@@ -156,7 +158,7 @@ export default function App() {
   const [printOpen, setPrintOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [jbcOpen, setJbcOpen] = useState(false);
-  const [printOpts, setPrintOpts] = useState<PrintOptions>({ paper: 'A4', from: 1, to: 999, includeNotes: true, includeStudy: true });
+  const [printOpts, setPrintOpts] = useState<PrintOptions>({ paper: 'A4', from: 1, to: 999, includeScripture: true, includeNotes: true, includeStudy: true, includeSources: true, design: 'PA-BS-18' });
   const [toastMsg, setToastMsg] = useState<{ text: string; undo?: () => void } | null>(null);
   const rootRef = useRef<HTMLElement>(null);
   const restoredFor = useRef<string | null>(null);
@@ -294,9 +296,13 @@ export default function App() {
     }
     el.textContent = pageCss(effectiveOpts.paper, label);
   }, [effectiveOpts.paper, label]);
+  // 화면 지면도 출력과 같은 서체로 (받지 못하면 기존 서체로 계속)
+  const modernPage = !!settings && Object.values(settings.editorialDesign ?? { read: 'PA-BS-18' }).includes('PA-BS-18');
+  useEffect(() => { if (modernPage) void loadPaperAtelierFonts().catch(() => {}); }, [modernPage]);
   const openPrint = () => {
     flushSaves();
-    setPrintOpts((o) => ({ ...o, from: verseNumbers[0] ?? 1, to: verseNumbers[verseNumbers.length - 1] ?? 1 }));
+    const activeMode = settingsRef.current?.viewMode === 'study' || settingsRef.current?.viewMode === 'annotate' ? 'study' : 'read';
+    setPrintOpts((o) => ({ ...o, design: settingsRef.current?.editorialDesign?.[activeMode] ?? 'PA-BS-18', from: verseNumbers[0] ?? 1, to: verseNumbers[verseNumbers.length - 1] ?? 1 }));
     setPrintOpen(true);
   };
 
@@ -421,6 +427,12 @@ export default function App() {
   const [xrefReturn, setXrefReturn] = useState<{ chapter: ChapterRef; verse: number; scrollY: number } | null>(null);
   useEffect(() => setXrefPop(null), [key, xrefOn]);
   const refLabel = useCallback((n: StudyNote) => formatRefs(n.refs, index, { book: n.book, chapter: n.chapter }), [index]);
+  const paInput = useMemo<PaInput | null>(
+    () => (printOpen && text && ref && notes.data
+      ? { text, bookName: bookName(index, ref.book), unit, notice: index?.copyright ?? index?.notice ?? '', notes: notes.data.notes, underlines: notes.data.underlines, studyNotes: chapterStudies, opts: effectiveOpts, refLabel }
+      : null),
+    [printOpen, text, ref, notes.data, index, unit, chapterStudies, effectiveOpts, refLabel],
+  );
   const byVerse = useMemo(() => {
     const m = new Map<number, VerseStudy[]>();
     if (!ref || pure) return m;
@@ -1847,6 +1859,7 @@ export default function App() {
       />
       <div
         className={`layout ${mode === 'read' && !pure && wide && studyVisible ? 'with-panel' : ''} ${research && wide ? 'research' : ''} ${sermonMode && wide ? `research sermon sm-${sermonView}` : ''} ${pure ? 'pure' : ''} ${wsOn ? `annot-ws ws-${wsTier} ws-screen-${wsScreen} ${wsZen ? 'ws-zen' : ''} ${wsRightOpen ? '' : 'ws-right-folded'}` : ''}`}
+        data-editorial-design={s.editorialDesign?.[mode === 'study' || mode === 'annotate' ? 'study' : 'read'] ?? 'PA-BS-18'}
         style={
           wsOn
             ? ({ ['--ws-center' as string]: `${wsCenterW}px`, ['--ws-right' as string]: wsRightOpen ? `${wsRightW}px` : '40px' } as React.CSSProperties)
@@ -1937,6 +1950,7 @@ export default function App() {
         <main className="page">
           {ready && text && notes.data ? (
             <Chapter
+              design={s.editorialDesign?.[mode === 'study' || mode === 'annotate' ? 'study' : 'read'] ?? 'PA-BS-18'}
               text={text}
               bookName={bookName(index, ref!.book)}
               unit={unit}
@@ -2803,7 +2817,7 @@ export default function App() {
         />
       )}
 
-      {printOpen && text && notes.data && (
+      {printOpen && text && notes.data && paInput && (
         <PrintDialog
           opts={effectiveOpts}
           setOpts={setPrintOpts}
@@ -2811,6 +2825,7 @@ export default function App() {
           hasStudy={chapterStudies.some((n) => n.title.trim() || n.body.trim())}
           onClose={() => setPrintOpen(false)}
           onPrint={() => void whenImagesReady(document.getElementById('print-root')).then(() => window.print())}
+          paperAtelier={paInput}
         >
           <PrintDocument
             text={text}
@@ -2846,7 +2861,7 @@ export default function App() {
             notes={notes.data.notes}
             studyNotes={chapterStudies}
             refLabel={refLabel}
-            opts={printOpen ? effectiveOpts : { ...effectiveOpts, from: verseNumbers[0], to: verseNumbers[verseNumbers.length - 1] }}
+            opts={printOpen ? effectiveOpts : { ...effectiveOpts, includeScripture: true, from: verseNumbers[0], to: verseNumbers[verseNumbers.length - 1] }}
           />,
           document.getElementById('print-root')!,
         )}

@@ -1,0 +1,49 @@
+/* Shared screen/print recipe from verified JS-PUB-061 (PA-BS-18). */
+.editorial-pa-bs-18 {
+  --ed-paper: #FCFDFD;
+  --ed-ink: #16202A;
+  --ed-muted: #526373;
+  --ed-accent: #1B4965;
+  --ed-accent-bg: #E8F1F6;
+  --ed-line: #CFDCE4;
+  --ed-head: 'Noto Sans KR', system-ui, sans-serif;
+  --ed-body: 'Noto Serif KR', Georgia, serif;
+  --ed-script: Georgia, serif;
+  color: var(--ed-ink);
+  background: var(--ed-paper);
+  font-family: var(--ed-body);
+  word-break: keep-all;
+}
+.chapter.editorial-pa-bs-18 { border-inline: 1px solid #CFDCE4; }
+.chapter.editorial-pa-bs-18 .ch-head { border-top: 2px solid var(--ed-accent); padding-top: 22px; }
+.chapter.editorial-pa-bs-18 .ch-head h1,
+.chapter.editorial-pa-bs-18 .ch-book { font-family: var(--ed-head); color: var(--ed-accent); }
+.chapter.editorial-pa-bs-18 .ch-num { color: var(--ed-ink); font-weight: 500; }
+.chapter.editorial-pa-bs-18 .vnum { color: var(--ed-accent); }
+.chapter.editorial-pa-bs-18 .verse-line { color: var(--ed-ink); }
+.chapter.editorial-pa-bs-18 .ch-notice { color: var(--ed-muted); }
+.chapter.editorial-pa-bs-18 .superscription { color: var(--ed-muted); }
+.chapter.editorial-pa-bs-18 .note-text { color: var(--ed-ink); }
+.layout[data-editorial-design='PA-BS-18'] .rx-editor .rt { color: #16202A; font-family: 'Noto Serif KR', Georgia, serif; }
+.layout[data-editorial-design='PA-BS-18'] .rx-editor .rt h1,
+.layout[data-editorial-design='PA-BS-18'] .rx-editor .rt h2,
+.layout[data-editorial-design='PA-BS-18'] .rx-editor .rt h3 { color: #1B4965; font-family: 'Noto Sans KR', system-ui, sans-serif; }
+.layout[data-editorial-design='PA-BS-18'] .rx-editor .rt blockquote { border-left-color: #1B4965; background: #E8F1F6; }
+.pd.editorial-pa-bs-18 { color: var(--ed-ink); background: var(--ed-paper); font-family: var(--ed-body); }
+.pd.editorial-pa-bs-18 .pd-head { border-top: 1.5pt solid var(--ed-accent); padding-top: 9pt; }
+.pd.editorial-pa-bs-18 .pd-book,
+.pd.editorial-pa-bs-18 .pd-study-h,
+.pd.editorial-pa-bs-18 .pd-study-entry > h3 { font-family: var(--ed-head); color: var(--ed-accent); }
+.pd.editorial-pa-bs-18 .pd-num,
+.pd.editorial-pa-bs-18 .pd-line { color: var(--ed-ink); }
+.pd.editorial-pa-bs-18 .pd-vn,
+.pd.editorial-pa-bs-18 .pd-range,
+.pd.editorial-pa-bs-18 .pd-notice { color: var(--ed-muted); }
+.pd.editorial-pa-bs-18 .pd-study { border-color: var(--ed-line); }
+.pd.editorial-pa-bs-18 .pd-study-h::before { content: '¶'; margin-right: .6em; color: var(--ed-accent); }
+.pd.editorial-pa-bs-18 .pd-study-entry > p { color: var(--ed-ink); }
+.pd.editorial-pa-bs-18 .rt blockquote { border-left-color: var(--ed-accent); }
+.pd .rt [dir='rtl'], .pd .rt [lang='he'], .chapter [dir='rtl'], .chapter [lang='he'] { direction: rtl; unicode-bidi: isolate; font-family: 'Noto Serif Hebrew', serif; }
+.pd .rt [lang='el'], .chapter [lang='el'] { font-family: 'Gentium Book Plus', var(--ed-script, Georgia), serif; }
+@media (max-width: 760px) { .chapter.editorial-pa-bs-18 { border-inline: 0; } }
+@media print { .pd.editorial-pa-bs-18 { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }

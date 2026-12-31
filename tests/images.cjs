@@ -550,7 +550,7 @@ const selectFig = async (p, sel, i = 0) => {
     await p.waitForSelector('.verse');
     const out = [];
     for (const paper of ['A4', 'A5']) {
-      await p.click('button[aria-label="출력"]');
+      await p.click('button[aria-label="출력"]'); await p.selectOption('[aria-label="출력 디자인"]', 'classic');
       await p.waitForSelector('.pp-sheet');
       await p.click(`.seg button:has-text("${paper}")`);
       await p.waitForTimeout(400);

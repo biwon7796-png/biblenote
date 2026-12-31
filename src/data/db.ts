@@ -95,7 +95,7 @@ export async function loadSettings(): Promise<Settings> {
   // 새로 생긴 묶음 설정은 기본값 위에 합친다 (예전 설정에는 없음)
   // 사용 안내가 생기기 전부터 쓰던 사용자: 자동 안내를 띄우지 않는다 (도움말 단추에서 언제든 보기)
   const guide = v.guide ? { ...DEFAULT_SETTINGS.guide, ...v.guide } : row ? { auto: true, seen: [...ALL_TOUR_IDS] } : { ...DEFAULT_SETTINGS.guide, seen: [] };
-  return { ...DEFAULT_SETTINGS, ...v, guide, display: { ...DEFAULT_SETTINGS.display, ...v.display }, panels: { ...DEFAULT_SETTINGS.panels, ...v.panels }, sermonPanels: { ...DEFAULT_SETTINGS.sermonPanels, ...v.sermonPanels } };
+  return { ...DEFAULT_SETTINGS, ...v, guide, editorialDesign: { ...DEFAULT_SETTINGS.editorialDesign!, ...v.editorialDesign }, display: { ...DEFAULT_SETTINGS.display, ...v.display }, panels: { ...DEFAULT_SETTINGS.panels, ...v.panels }, sermonPanels: { ...DEFAULT_SETTINGS.sermonPanels, ...v.sermonPanels } };
 }
 export async function saveSettings(s: Settings) {
   await (await getDB()).put('meta', { key: 'settings', value: s });

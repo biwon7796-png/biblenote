@@ -190,7 +190,7 @@ const zoom = (file, name, y = 0) => execFileSync('pdftoppm', ['-png', '-r', '220
   });
 
   await check('연구 노트 인쇄(PDF A4) — 원어 글꼴 내장 · 글자 보존', async () => {
-    await p.click('button[aria-label="출력"]');
+    await p.click('button[aria-label="출력"]'); await p.selectOption('[aria-label="출력 디자인"]', 'classic');
     await p.waitForSelector('.pp-sheet');
     await p.waitForSelector('#print-root .pd', { state: 'attached' });
     await p.evaluate(() => document.fonts.ready);

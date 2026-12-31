@@ -5,6 +5,7 @@ import { segmentVerse } from '../lib/segments';
 import { autosize, handleIndentKey } from '../lib/util';
 import { PenDots } from './Popover';
 import type { VerseHeading } from '../litmap/headings';
+import type { EditorialDesign } from '../editorial/design';
 
 export interface ChapterHandlers {
   /** 표시된 글자를 누름 — 그 자리의 밑줄·형광펜 */
@@ -52,6 +53,7 @@ export interface XrefMarks {
 }
 
 interface Props extends ChapterHandlers {
+  design: EditorialDesign;
   text: ChapterText;
   bookName: string;
   unit: string;
@@ -108,7 +110,7 @@ export function Chapter(props: Props) {
   const first = props.headings?.get(firstVerse);
 
   return (
-    <article className={`chapter mode-${props.study.mode}${text.verses.some((v) => v.v >= 100) ? ' num3' : ''}`} ref={props.rootRef as React.RefObject<HTMLElement>} lang="ko">
+    <article className={`chapter mode-${props.study.mode}${props.design === 'PA-BS-18' ? ' editorial-pa-bs-18' : ''}${text.verses.some((v) => v.v >= 100) ? ' num3' : ''}`} data-editorial-profile={props.study.mode === 'study' || props.study.mode === 'annotate' ? 'commentary' : 'reading'} data-editorial-design={props.design} ref={props.rootRef as React.RefObject<HTMLElement>} lang="ko">
       <header className="ch-head">
         <h1>
           <span className="ch-book">{props.bookName}</span>
