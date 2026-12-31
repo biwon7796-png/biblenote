@@ -116,6 +116,9 @@
   - 로그인해도 이 기기에서 처음이면 **‘이 기기 자료로 동기화 시작’ 을 직접 누르기 전에는 아무것도 보내거나 받지 않음** (올라갈 자료 수 · 백업 단추를 먼저 보여 줌).
 - 배포 설정: `.github/workflows/deploy-pages.yml` 빌드 환경에 공개용 URL · publishable 키 (저장소 Variables 가 있으면 그것을 우선).
 - 익명 로그인: 대시보드에서 꺼야 함 (켜져 있어도 `bn_limited` 가 익명 계정의 동기화를 막음).
+- **새 계정 만들기 막음** (`0004`, 2026-12-02): `auth.users` 에 새 줄을 넣지 못하게 하는 트리거 — 새 Google 사용자 · 이메일 가입 · 익명 로그인 모두 실패, 기존 계정 로그인은 그대로. 실제 API 로 익명 · 이메일 가입 실패 확인. 다시 열기: `drop trigger bn_block_new_signups on auth.users;` (일반 공개는 별도 승인).
+- 허용 목록: Captain 의 Google 계정 1개 (2026-12-02 등록).
+- 실제 기기 시험 순서와 합성 자료: [`docs/sync-test/`](sync-test/README.md).
 
 ## 7-1. 아직 하지 않은 것 (HOLD)
 
