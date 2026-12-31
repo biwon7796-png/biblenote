@@ -14,7 +14,15 @@
   font-family: var(--ed-body);
   word-break: keep-all;
 }
-.chapter.editorial-pa-bs-18 { border-inline: 1px solid #CFDCE4; }
+/* 화면에서는 고른 읽기 테마의 지면·글자색을 따른다 (흰색·종이 = 검증된 원래 색, 인쇄 지면은 늘 원래 색) */
+:root:is([data-theme='sepia'], [data-theme='sage'], [data-theme='dark']) .chapter.editorial-pa-bs-18 {
+  --ed-paper: var(--paper);
+  --ed-ink: var(--ink);
+  --ed-muted: var(--muted);
+  --ed-line: var(--rule);
+}
+:root[data-theme='dark'] .chapter.editorial-pa-bs-18 { --ed-accent: #8FBAD6; }
+.chapter.editorial-pa-bs-18 { border-inline: 1px solid var(--ed-line); }
 .chapter.editorial-pa-bs-18 .ch-head { border-top: 2px solid var(--ed-accent); padding-top: 22px; }
 .chapter.editorial-pa-bs-18 .ch-head h1,
 .chapter.editorial-pa-bs-18 .ch-book { font-family: var(--ed-head); color: var(--ed-accent); }
@@ -24,11 +32,13 @@
 .chapter.editorial-pa-bs-18 .ch-notice { color: var(--ed-muted); }
 .chapter.editorial-pa-bs-18 .superscription { color: var(--ed-muted); }
 .chapter.editorial-pa-bs-18 .note-text { color: var(--ed-ink); }
-.layout[data-editorial-design='PA-BS-18'] .rx-editor .rt { color: #16202A; font-family: 'Noto Serif KR', Georgia, serif; }
+.layout[data-editorial-design='PA-BS-18'] .rx-editor .rt { color: var(--rx-ed-ink, #16202A); font-family: 'Noto Serif KR', Georgia, serif; }
 .layout[data-editorial-design='PA-BS-18'] .rx-editor .rt h1,
 .layout[data-editorial-design='PA-BS-18'] .rx-editor .rt h2,
-.layout[data-editorial-design='PA-BS-18'] .rx-editor .rt h3 { color: #1B4965; font-family: 'Noto Sans KR', system-ui, sans-serif; }
-.layout[data-editorial-design='PA-BS-18'] .rx-editor .rt blockquote { border-left-color: #1B4965; background: #E8F1F6; }
+.layout[data-editorial-design='PA-BS-18'] .rx-editor .rt h3 { color: var(--rx-ed-accent, #1B4965); font-family: 'Noto Sans KR', system-ui, sans-serif; }
+.layout[data-editorial-design='PA-BS-18'] .rx-editor .rt blockquote { border-left-color: var(--rx-ed-accent, #1B4965); background: var(--rx-ed-quote, #E8F1F6); }
+:root:is([data-theme='sepia'], [data-theme='sage'], [data-theme='dark']) .rx-editor { --rx-ed-ink: var(--ink); --rx-ed-quote: rgba(var(--tint), 0.06); }
+:root[data-theme='dark'] .rx-editor { --rx-ed-accent: #8FBAD6; }
 .pd.editorial-pa-bs-18 { color: var(--ed-ink); background: var(--ed-paper); font-family: var(--ed-body); }
 .pd.editorial-pa-bs-18 .pd-head { border-top: 1.5pt solid var(--ed-accent); padding-top: 9pt; }
 .pd.editorial-pa-bs-18 .pd-book,

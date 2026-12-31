@@ -1,0 +1,34 @@
+{
+  "laptop": {
+    "editorTop": 91,
+    "bodyTop": 651,
+    "chrome": 560,
+    "bodyShown": 149,
+    "share": 21,
+    "overflow": 0
+  },
+  "desktop": {
+    "editorTop": 91,
+    "bodyTop": 651,
+    "chrome": 560,
+    "bodyShown": 249,
+    "share": 31,
+    "overflow": 0
+  },
+  "mobile": {
+    "editorTop": 94,
+    "bodyTop": 291,
+    "chrome": 197,
+    "bodyShown": 553,
+    "share": 74,
+    "overflow": 0
+  },
+  "tablet": {
+    "editorTop": 96,
+    "bodyTop": 264,
+    "chrome": 168,
+    "bodyShown": 916,
+    "share": 84,
+    "overflow": 0
+  }
+}

@@ -5,6 +5,7 @@
  */
 const { chromium, devices } = require('playwright');
 require('./_noguide.cjs');
+const { openCtx } = require('./_ctx.cjs');
 const URL = process.env.APP_URL || 'http://localhost:4173/';
 const SHOT = process.env.SHOT_DIR || '';
 const results = [];
@@ -43,7 +44,7 @@ async function openList(p) {
   if (await p.locator('.mode-extra', { hasText: '연구 목록' }).count()) await p.locator('.mode-extra', { hasText: '연구 목록' }).click();
   await p.waitForSelector('.rx-item');
 }
-const openNote = async (p, id) => { await p.click(`.rx-item[data-rx="${id}"] .rx-item-main`); await p.waitForSelector(`.rx-editor[data-rx-editor="${id}"]`); };
+const openNote = async (p, id) => { await p.click(`.rx-item[data-rx="${id}"] .rx-item-main`); await p.waitForSelector(`.rx-editor[data-rx-editor="${id}"]`); await openCtx(p); };
 const css = (loc, props) => loc.evaluate((e, props) => { const c = getComputedStyle(e); return Object.fromEntries(props.map((k) => [k, c[k]])); }, props);
 const over = (p) => p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
 const lum = (rgb) => { const k = /^color\(/.test(rgb) ? 1 : 255; const [r, g, b] = rgb.match(/\d+(\.\d+)?/g).slice(0, 3).map(Number).map((v) => { v /= k; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
@@ -177,8 +178,6 @@ const back = (p) => p.locator('[data-testid="related-records"] > .rx-related-row
     const { c: mc, p: q, errors: me } = await setup(browser, opt);
     await check(`${name}: 펼쳐도 가로 넘침·잘림 없음 · 해제는 ‘연결 정리’로만 · 링크 이동 · 오류 없음`, async () => {
       await openNote(q, 'lu-a');
-      const g = q.locator('[data-testid="rx-group"] > summary');
-      if (await g.count()) await g.click();
       const ap = q.locator('[data-testid="auto-links"]');
       if (!(await ap.evaluate((e) => e.open))) await ap.locator('> summary').click();
       const closed = q.locator('.rx-editor details.rx-fold:not([open]) > summary');

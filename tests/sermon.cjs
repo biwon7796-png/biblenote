@@ -4,6 +4,7 @@
  */
 const { chromium, devices } = require('playwright');
 require('./_noguide.cjs');
+const { openCtx } = require('./_ctx.cjs');
 const fs = require('fs');
 const path = require('path');
 
@@ -501,6 +502,8 @@ const ms = '.sm-ms-scroll .ProseMirror';
     await mode(page, 'study');
     await page.waitForSelector('.rx-item');
     await page.locator('.rx-item', { hasText: '사랑의 동기' }).locator('.rx-item-main').click();
+    assert(/설교 ‘\[테스트\] 하나님의 사랑’/.test(await page.locator('[data-testid="rx-used-brief"]').innerText()), '머리의 간단한 설교 정보');
+    await openCtx(page);
     await page.waitForSelector('.rx-used');
     const t = await page.locator('.rx-used').innerText();
     assert(t.includes('[테스트] 하나님의 사랑'), t);

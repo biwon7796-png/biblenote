@@ -141,7 +141,7 @@ export interface Settings {
   pureReading: boolean;
   display: DisplaySettings;
   /** 연구 모드 패널 너비(px)·접힘 */
-  panels: { list: number; editor: number; listOpen: boolean; editorOpen: boolean };
+  panels: { list: number; editor: number; listOpen: boolean; editorOpen: boolean; /** 연구 정보 패널 너비·펼침 (넓은 화면) — 없으면 기본 너비·닫힘 */ ctx?: number; ctxOpen?: boolean };
   /** 설교 준비 모드: 열려 있던 설교와 패널(목록·작업실) 너비·접힘 */
   activeSermonId: string | null;
   /** 성경 읽기 배치 (데스크톱 읽기 모드) — scroll(1단 · 기본) · c2 · c3 · fit(한 장 맞춤) */

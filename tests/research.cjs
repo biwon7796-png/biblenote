@@ -3,6 +3,7 @@
  */
 const { chromium, devices } = require('playwright');
 require('./_noguide.cjs');
+const { openCtx } = require('./_ctx.cjs');
 const fs = require('fs');
 const path = require('path');
 
@@ -402,8 +403,10 @@ const overflow = (page) => page.evaluate(() => document.documentElement.scrollWi
     return '전체 화면 ↔ 3단, 본문 위치 그대로';
   });
   await check('검색 · 태그 · 정렬 · 현재 장/전체', async () => {
+    await openCtx(page);
     await page.fill('.rx-tag-input', '토기장이');
     await page.keyboard.press('Enter');
+    await page.click('[aria-label="연구 정보 닫기"]');
     await page.fill('.rx-search', '주권');
     const a = await page.locator('.rx-item').count();
     await page.fill('.rx-search', '');

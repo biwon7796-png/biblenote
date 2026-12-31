@@ -7,6 +7,7 @@
  */
 const { chromium, devices } = require('playwright');
 require('./_noguide.cjs');
+const { openCtx } = require('./_ctx.cjs');
 const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
@@ -113,6 +114,7 @@ const srcList = (p, scope) => p.evaluate((scope) => {
     return s.summary.trim();
   });
   await check('05b 링크 미확인 출처에 직접 URL 입력 → 본문의 그 글자에 링크 (위험한 주소는 거절)', async () => {
+    await openCtx(p, RX('sl-a'));
     await p.locator(`${RX('sl-a')} [data-testid="web-sources"] > summary`).click();
     promptAnswer = 'javascript:alert(1)';
     await p.locator(`${RX('sl-a')} [data-testid="web-source-enter"]`).first().click();
@@ -347,6 +349,7 @@ const srcList = (p, scope) => p.evaluate((scope) => {
     await m.click('.rx-item[data-rx="sl-m"] .rx-item-main'); await m.waitForSelector(RX('sl-m'));
     await check(`${name}: 출처 목록 접힘 → 탭으로 펼침 · 넘침 없음 · 터치 영역 · 콘솔 오류 없음`, async () => {
       const sum = m.locator(`${RX('sl-m')} [data-testid="web-sources"] > summary`);
+      await openCtx(m, RX('sl-m'));
       await sum.scrollIntoViewIfNeeded();
       assert(!(await m.locator(`${RX('sl-m')} [data-testid="web-sources"]`).evaluate((e) => e.open)), '처음부터 펼쳐짐');
       await sum.tap();

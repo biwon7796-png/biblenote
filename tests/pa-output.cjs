@@ -134,6 +134,7 @@ async function marksAndFonts(browser) {
     return { ul: [...v.querySelectorAll('.bn-mark')].filter((x) => x.style.textDecorationLine === 'underline').map((x) => x.textContent).join(''), hl: [...h.querySelectorAll('.bn-mark')].filter((x) => x.style.backgroundColor).map((x) => x.textContent).join(''), u: f('붉은 밑줄')?.textDecorationColor, mark: f('노란 형광')?.backgroundColor, color: f('파란 글자')?.color, it: f('겹친 기울임')?.fontStyle, note: f('연결된 필기')?.color };
   });
   const v = JSON.parse(fs.readFileSync(path.join(ROOT, 'dist/bible/krv/GEN.json'), 'utf8')).chapters[0].verses;
+  check('연구 구분선이 제 자리에 나옴', await page.evaluate(() => { const d = [...document.querySelectorAll('.bn-pa-preview .ed-divider')]; return d.length === 1 && d[0].offsetHeight > 0; }));
   check('본문 밑줄·형광펜 위치', solid(css.ul) === solid(v[0].t.slice(0, 7)) && solid(css.hl) === solid(v[1].t.slice(2, 12)), JSON.stringify(css));
   check('연구 서식(밑줄색·형광·글자색·기울임)·필기 색', css.u === 'rgb(184, 50, 50)' && css.mark === 'rgb(251, 227, 142)' && css.color === 'rgb(48, 94, 168)' && css.it === 'italic' && css.note === 'rgb(184, 50, 50)', JSON.stringify(css));
   const cdp = await page.context().newCDPSession(page);

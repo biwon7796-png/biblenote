@@ -4,6 +4,7 @@
  */
 const { chromium, devices } = require('playwright');
 require('./_noguide.cjs');
+const { openCtx } = require('./_ctx.cjs');
 const URL = process.env.APP_URL || 'http://localhost:4173/';
 const results = [];
 async function check(name, fn) {
@@ -65,26 +66,26 @@ const bodyTop = (p) => p.evaluate(() => document.querySelector('.rx-editor .rx-s
     await openNote(p, 'mr-a');
     assert((await mode(p)) === 'read', '읽기 모드 아님');
     await p.waitForSelector('.rx-editor .ProseMirror');
-    for (const s of ['.rt-toolbar', '.rx-colors', '.rx-range-btn', '.rx-tag-input', 'input.rx-title', '[aria-label="연구 노트 관리"]']) assert((await p.locator(`.rx-editor ${s}`).count()) === 0, `${s} 보임`);
+    for (const s of ['.rt-toolbar', '.rx-color-btn', '.rx-range-btn', '.rx-tag-input', 'input.rx-title', '[aria-label="연구 노트 관리"]']) assert((await p.locator(`.rx-editor ${s}`).count()) === 0, `${s} 보임`);
     assert((await p.locator('.rx-editor .ProseMirror').first().getAttribute('contenteditable')) === 'false', '입력 가능');
     assert((await p.locator('[data-testid="rx-edit"]').count()) === 1, '편집 버튼 없음');
     return '읽기';
   });
   await check('제목 · 본문 범위 간결 표시, 태그·관련 기록은 개수와 함께 접힘', async () => {
     assert(/율법과 자유/.test(await p.locator('[data-testid="rx-read-title"]').innerText()), '제목');
-    assert((await p.locator('.rx-meta .rx-ref').innerText()).length < 30, '범위 표시가 김');
-    const g = p.locator('[data-testid="rx-group"]');
-    const sum = await g.locator('> summary').innerText();
-    assert(/태그 12/.test(sum) && /참조한 기록 8/.test(sum), `요약 ${sum}`);
-    assert((await g.evaluate((e) => e.open)) === false, '묶음이 펼쳐져 있음');
-    await g.locator('> summary').click();
+    assert((await p.locator('.rx-editor .rx-ref').innerText()).length < 30, '범위 표시가 김');
+    const g = p.locator('[data-testid="rx-ctx"]');
+    const sum = (await g.innerText()).replace(/\s+/g, ' ');
+    assert(/태그 12/.test(sum) && /연결 \d+/.test(sum), `요약 ${sum}`);
+    assert((await g.getAttribute('aria-expanded')) === 'false', '연구 정보가 열려 있음');
+    await openCtx(p);
     const t = p.locator('[data-testid="rx-tags-fold"]');
     assert(/태그 12/.test(await t.locator('summary').innerText()), '태그 개수');
     assert((await t.evaluate((e) => e.open)) === false, '태그가 펼쳐져 있음');
     const back = p.locator('.rx-related-row[data-kind="back"]').first();
     assert(/이 노트를 가리키는 기록 8/.test(await back.locator('summary').innerText()), '역링크 개수');
     assert((await back.evaluate((e) => e.open)) === false, '역링크가 펼쳐져 있음');
-    await g.locator('> summary').click();
+    await p.click('[aria-label="연구 정보 닫기"]');
     return sum;
   });
   await check('태그·관련 기록이 많아도 본문이 줄지 않는다 (본문 시작 위치가 태그·기록 없는 노트와 같은 수준)', async () => {
@@ -113,7 +114,7 @@ const bodyTop = (p) => p.evaluate(() => document.querySelector('.rx-editor .rx-s
     await p.locator('.rx-scroll a.bn-wikilink').first().click();
     await p.waitForSelector('.rx-editor[data-rx-editor="mr-t"]');
     await reopen(p, 'mr-a');
-    await p.locator('[data-testid="rx-group"] > summary').click();
+    await openCtx(p);
     const back = p.locator('.rx-related-row[data-kind="back"]').first();
     await back.locator('summary').click();
     await back.locator('button[data-note-id="mr-b0"]').click();
@@ -124,7 +125,7 @@ const bodyTop = (p) => p.evaluate(() => document.querySelector('.rx-editor .rx-s
   await check('집중 읽기(⤢): 제목·본문만 남기고, 다시 누르면 복원', async () => {
     await p.click('[data-testid="rx-zen"]');
     assert(await p.locator('.rx-editor.zen').count(), 'zen 아님');
-    for (const s of ['.rx-meta', '.rx-group']) assert(!(await p.locator(`.rx-editor ${s}`).first().isVisible().catch(() => false)), `${s} 보임`);
+    for (const s of ['.rx-meta', '.rx-ref']) assert(!(await p.locator(`.rx-editor ${s}`).first().isVisible().catch(() => false)), `${s} 보임`);
     assert(await p.locator('[data-testid="rx-read-title"]').isVisible(), '제목 숨김');
     await p.click('[data-testid="rx-zen"]');
     assert(await p.locator('.rx-meta').isVisible(), '복원 안 됨');
@@ -133,7 +134,7 @@ const bodyTop = (p) => p.evaluate(() => document.querySelector('.rx-editor .rx-s
   await check('편집 전환: 기존 편집 기능 전체(서식·색·범위·태그) · 입력 · 저장 · 읽기로 돌아오면 반영 · 새로고침 후에도 유지', async () => {
     await p.click('[data-testid="rx-edit"]');
     assert((await mode(p)) === 'edit', '편집 모드 아님');
-    for (const s of ['.rt-toolbar', '.rx-colors', '.rx-range-btn', '.rx-tag-input', 'input.rx-title']) assert((await p.locator(`.rx-editor ${s}`).count()) >= 1, `${s} 없음`);
+    for (const s of ['.rt-toolbar', '.rx-color-btn', '.rx-range-btn', '.rx-tag-input', 'input.rx-title']) assert((await p.locator(`.rx-editor ${s}`).count()) >= 1, `${s} 없음`);
     assert((await p.locator('.rx-editor .ProseMirror').first().getAttribute('contenteditable')) === 'true', '입력 불가');
     await p.evaluate(() => document.querySelector('.rx-scroll .ProseMirror').focus()); await p.keyboard.press('Control+Home'); await p.keyboard.type('읽기시험문장 ');
     await p.waitForTimeout(1500);
@@ -178,7 +179,7 @@ const bodyTop = (p) => p.evaluate(() => document.querySelector('.rx-editor .rx-s
       await q.goto(URL); await ready(q); await put(q, SEED); await q.reload(); await ready(q);
       await goJohn1(q); await openList(q); await openNote(q, 'mr-a');
       assert((await mode(q)) === 'read', '읽기 아님');
-      await q.locator('[data-testid="rx-group"] > summary').click();
+      await openCtx(q);
       for (const f of await q.locator('.rx-editor details.rx-fold > summary').all()) await f.click();
       const o = await over(q);
       const b = await q.locator('.rx-editor').boundingBox();
