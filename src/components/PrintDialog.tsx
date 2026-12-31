@@ -31,7 +31,8 @@ export function PrintDialog({ opts, setOpts, verseNumbers, hasStudy, onClose, on
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
-      if (e.key.toLowerCase() === 'p' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); print(); }
+      // 기존 디자인은 브라우저 인쇄에 그대로 맡긴다. 새 디자인은 미리보기와 같은 쪽을 내보내야 하므로 직접 인쇄한다
+      if (useEngine && e.key.toLowerCase() === 'p' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); print(); }
     };
     document.addEventListener('keydown', k);
     document.body.classList.add('modal-open');

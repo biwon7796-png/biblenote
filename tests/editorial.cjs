@@ -64,6 +64,7 @@ const shot = async (page, name) => { await page.screenshot({ path: path.join(OUT
         await shot(page, 'desktop-research-pa-bs-18');
         await page.click('[data-mode="annotate"]');
         await page.waitForSelector('.chapter.mode-annotate[data-editorial-profile="commentary"]');
+        if (await page.getByRole('button', { name: '인라인 보기' }).count()) await page.getByRole('button', { name: '인라인 보기' }).click();
         await page.getByRole('button', { name: '모두 펼치기' }).click();
         check('commentary inline note retained', await page.getByText('핵심 연구', { exact: true }).count() > 0);
         await shot(page, 'desktop-commentary-pa-bs-18');

@@ -267,6 +267,8 @@ const studies = (p) => p.evaluate(() => new Promise((res) => { const r = indexed
     await ready(mp);
     await check(`${name}: 길게 누르기로 다중 선택 시작 · ‘범위’ 로 일괄 선택·해제 · 넘침 없음 · 본문 텍스트 선택 유지`, async () => {
       await goChapter(mp, '예레미야', 18);
+      await mp.locator('#v2 .vnum').scrollIntoViewIfNeeded();
+      await mp.waitForTimeout(300);
       const box = await mp.locator('#v2 .vnum').boundingBox();
       // 길게 누르기 (터치): 연구 모드로 전환되며 2절 선택
       const cdp = await ctx.newCDPSession(mp);

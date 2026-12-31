@@ -508,7 +508,7 @@ const ms = '.sm-ms-scroll .ProseMirror';
     const t = await page.locator('.rx-used').innerText();
     assert(t.includes('[테스트] 하나님의 사랑'), t);
     await shot(page, 'sermon-07-source-tracking.png');
-    await page.click('.rx-used-item');
+    await page.click('.rx-used .rx-used-item');
     await page.waitForSelector('[data-sermon-work]');
     assert((await page.locator('.mode-btn[data-mode="sermon"]').getAttribute('aria-pressed')) === 'true' || (await page.locator('.mode-btn[data-mode="sermon"].on').count()) === 1, '설교 모드 아님');
     assert((await page.locator('.sm-title').inputValue()) === '[테스트] 하나님의 사랑', '다른 설교');

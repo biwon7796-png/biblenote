@@ -15,20 +15,20 @@
     "share": 83,
     "overflow": 0
   },
-  "tablet": {
-    "editorTop": 96,
-    "bodyTop": 235,
-    "chrome": 139,
-    "bodyShown": 945,
-    "share": 87,
-    "overflow": 0
-  },
   "mobile": {
     "editorTop": 94,
     "bodyTop": 262,
     "chrome": 168,
     "bodyShown": 582,
     "share": 78,
+    "overflow": 0
+  },
+  "tablet": {
+    "editorTop": 96,
+    "bodyTop": 235,
+    "chrome": 139,
+    "bodyShown": 945,
+    "share": 87,
     "overflow": 0
   }
 }

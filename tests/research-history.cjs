@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { chromium, devices } = require('playwright');
 require('./_noguide.cjs');
+const { openCtx } = require('./_ctx.cjs');
 
 const origin = process.env.APP_URL || 'http://127.0.0.1:4173/';
 const out = path.join(__dirname, '../.test-output/research-history');
@@ -191,6 +192,7 @@ async function check(name, run) {
     await check('같은 장의 노트가 바뀔 때 집계를 새로고침 없이 반영', async () => {
       await page.keyboard.press('Escape');
       await page.locator('.rx-item').filter({ hasText: '합성 연결' }).locator('.rx-item-main').click();
+      await openCtx(page);
       const input = page.locator('input[aria-label="태그 추가"]');
       await input.fill('새 사용자 태그');
       await input.press('Enter');

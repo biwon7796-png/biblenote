@@ -4,7 +4,7 @@ const { chromium } = (() => { try { return require(process.env.PLAYWRIGHT_MODULE
 const fs = require('node:fs'), path = require('node:path'), assert = require('node:assert/strict');
 const { createHash } = require('node:crypto');
 const fx = require('./pa-fixture.cjs');
-const ROOT = path.resolve(__dirname, '..'), OUT = path.join(ROOT, 'docs/pa-app-output');
+const ROOT = path.resolve(__dirname, '..'), OUT = process.env.PA_OUT || path.join(ROOT, 'docs/pa-app-output');
 const ENGINE = process.env.PA_ENGINE || 'F:/Jude Lee OS/03_WORKING/JUDE_STUDIO_FINAL_PUBLISHING_RELEASE_01/src/dist';
 const PORT = Number(process.env.PORT || 4181), URL_ = `http://127.0.0.1:${PORT}/`;
 fs.mkdirSync(OUT, { recursive: true });
