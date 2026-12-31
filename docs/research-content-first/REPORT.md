@@ -1,10 +1,16 @@
 # 연구 화면 본문 중심 개선 — 검증 보고서
 
-BN-RESEARCH-CONTENT-FIRST-UI-01 · 2026-12-31 · 상태 **HOLD** (CAPTAIN 승인 전, 병합·푸시·배포하지 않음)
+BN-RESEARCH-CONTENT-FIRST-UI-01 · 2026-12-31 · 상태 **HOLD** (화면만 승인됨, 병합·푸시·배포하지 않음)
 
 - 브랜치: `claude/bn-research-content-first-ui-01` (기준: `origin/main` 5b69f76)
 - 앞서 만든 출력 엔진 통합본(PA-BS-18)을 최신 main 위로 옮긴 뒤 그 위에서 작업했습니다.
 - `UNVERIFIED_PHYSICAL_PRINT`, `ownerProductionApproved: false` 는 그대로입니다.
+
+## 승인 기록
+
+- **화면: 승인** — 2026-12-31, 사용자(CAPTAIN/OWNER)가 확인. 대상 커밋 `84f328a`
+- **출력물(종이 인쇄): 미승인** — `UNVERIFIED_PHYSICAL_PRINT`, `ownerProductionApproved: false` 유지
+- **병합·배포: 승인되지 않음** — HOLD 유지
 
 ## 첫 화면에서 연구 본문이 차지하는 비율
 
